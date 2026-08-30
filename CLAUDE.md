@@ -20,7 +20,24 @@ itinerary itself.
 - Key algorithms (clustering, TSP) must have standalone runnable test scripts that
   can be fed data and verified in isolation.
 - Keep frontend components small and focused; separate map logic from itinerary-card logic.
-- Small commit granularity — commit each working feature separately.
+- Small commit granularity — commit each working feature separately (see Version control).
+
+## Version control
+Work is committed and pushed as it happens, so the project's state is never lost and any
+change can be reverted.
+
+- Remote: `https://github.com/chengxuan316-png/smart-travel-itinerary-planner` (private,
+  remote `origin`, default branch `main`).
+- Commit each working, verified feature or module as its own commit — do not batch
+  several modules into one commit, and do not leave verified work uncommitted.
+- Push after committing. Never end a work session with unpushed commits.
+- Write clean commit messages: a `type: summary` subject line (`feat:`, `fix:`, `chore:`,
+  `docs:`, `data:`, `test:`, `refactor:`) under ~72 characters, plus a body explaining
+  what changed and why when the reason isn't obvious from the subject.
+- Commit only after the module is verified per the Development approach below — a commit
+  should represent a state the project actually runs in.
+- Never commit secrets, `.env` files, `backend/.venv/`, or `frontend/node_modules/`; the
+  root `.gitignore` covers these, and only `.env.example` placeholders are tracked.
 
 ## Development approach
 - Iterate in small steps: implement one module at a time, get it running and verified
