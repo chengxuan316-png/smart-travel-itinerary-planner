@@ -10,8 +10,8 @@ def test_parses_the_reference_request():
     assert prefs.days == 5
     assert prefs.budget_tier == "medium"
     assert "cafe" in prefs.tag_weights
-    # "relaxed" caps the day at 3 stops; "minimal walking" trims one more.
-    assert prefs.daily_intensity_cap == 2
+    # "relaxed" caps the day at 4 stops; "minimal walking" trims one more.
+    assert prefs.daily_intensity_cap == 3
 
 
 def test_explicit_days_wins_over_text():
@@ -25,9 +25,14 @@ def test_days_falls_back_to_text_then_default():
 
 
 def test_pacing_language_sets_intensity_cap():
-    assert parse_preferences("Tokyo, relaxed pace").daily_intensity_cap == 3
-    assert parse_preferences("Tokyo, packed schedule").daily_intensity_cap == 6
+    assert parse_preferences("Tokyo, relaxed pace").daily_intensity_cap == 4
+    assert parse_preferences("Tokyo, packed schedule").daily_intensity_cap == 7
     assert parse_preferences("Tokyo trip").daily_intensity_cap == 4
+
+
+def test_low_mobility_phrasing_trims_one_stop():
+    assert parse_preferences("Tokyo, relaxed, minimal walking").daily_intensity_cap == 3
+    assert parse_preferences("Tokyo, packed, minimal walking").daily_intensity_cap == 6
 
 
 def test_budget_phrases_map_to_tiers():

@@ -49,20 +49,22 @@ _INTEREST_KEYWORDS: List[tuple] = [
     ("photo", "photo-spot", 1.5),
 ]
 
-#: Pacing language -> maximum stops per day.
+#: Pacing language -> maximum stops per day. Calibrated so a "relaxed" day
+#: is still a real day out (roughly a morning and an afternoon plus a stop
+#: either side), not a near-empty one.
 _PACE_KEYWORDS: List[tuple] = [
-    ("very relaxed", 2),
-    ("super relaxed", 2),
-    ("relaxed", 3),
-    ("slow", 3),
-    ("easy", 3),
-    ("leisurely", 3),
-    ("moderate", 4),
-    ("balanced", 4),
-    ("packed", 6),
-    ("busy", 6),
-    ("intense", 6),
-    ("see everything", 6),
+    ("very relaxed", 3),
+    ("super relaxed", 3),
+    ("relaxed", 4),
+    ("slow", 4),
+    ("easy", 4),
+    ("leisurely", 4),
+    ("moderate", 5),
+    ("balanced", 5),
+    ("packed", 7),
+    ("busy", 7),
+    ("intense", 7),
+    ("see everything", 7),
 ]
 
 #: Phrases asking for less movement also reduce the number of daily stops.
