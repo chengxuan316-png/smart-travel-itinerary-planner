@@ -1,122 +1,60 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useState } from 'react';
+import ItineraryPanel from './components/ItineraryPanel';
+import PreferenceInput from './components/PreferenceInput';
+import { ItineraryError, fetchItinerary } from './api/itineraryClient';
+import type { ItineraryResponse } from './types/itinerary';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isPlanning, setIsPlanning] = useState(false);
+  const [, setHoveredStopId] = useState<string | null>(null);
+
+  const handlePlan = useCallback(async (text: string, days: number) => {
+    setIsPlanning(true);
+    setError(null);
+    try {
+      setItinerary(await fetchItinerary(text, days));
+    } catch (caught) {
+      setItinerary(null);
+      setError(
+        caught instanceof ItineraryError
+          ? caught.message
+          : 'Something went wrong while planning. Try again.',
+      );
+    } finally {
+      setIsPlanning(false);
+    }
+  }, []);
+
+  const handleHoverStop = useCallback((poiId: string | null) => {
+    setHoveredStopId(poiId);
+  }, []);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+    <div className="layout">
+      <aside className="sidebar">
+        <header className="masthead">
+          <h1>Itinerary Planner</h1>
           <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+            Days are grouped by geography, then each day&rsquo;s stops are ordered
+            by a route solver — not written by a language model.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        </header>
 
-      <div className="ticks"></div>
+        <PreferenceInput onPlan={handlePlan} isPlanning={isPlanning} />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <ItineraryPanel
+          itinerary={itinerary}
+          error={error}
+          isPlanning={isPlanning}
+          onHoverStop={handleHoverStop}
+        />
+      </aside>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <main className="map-area">
+        <div className="map-placeholder">Map goes here</div>
+      </main>
+    </div>
+  );
 }
-
-export default App
