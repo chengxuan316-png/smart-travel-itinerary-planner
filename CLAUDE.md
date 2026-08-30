@@ -12,6 +12,52 @@ itinerary itself.
 - Optimization: Google OR-Tools, scikit-learn
 - LLM: Anthropic Claude API (NLU only)
 
+## Current state
+Phase 1 is complete and runs end to end: free text → preferences → candidate filtering →
+day clustering → per-day route ordering → map and itinerary cards.
+
+Deliberately not real yet, by phase scope:
+- The NLU layer is a **rule-based mock** (`app/nlu/mock_parser.py`). It must keep running
+  with **zero API keys configured**. Replacing it with a real Claude call means returning
+  the same `Preferences` shape — nothing downstream should need to change.
+- Travel time is estimated as great-circle distance over an average city speed. No road
+  network, no transit, no traffic.
+- The map is the one piece never verified running: it needs a Mapbox token that the
+  project does not have. The app is built to work without one.
+
+## Project structure
+```
+backend/app/
+  api/          routes.py (thin HTTP adapter), schemas.py (wire contract)
+  models/       poi.py, preferences.py
+  nlu/          mock_parser.py
+  candidates/   filter.py — hard constraints + match scoring
+  optimization/ distance.py, clustering.py, tsp.py, pipeline.py
+backend/scripts/  run_clustering.py, run_tsp.py — standalone algorithm runners
+backend/tests/
+frontend/src/  components/, api/itineraryClient.ts, types/itinerary.ts
+data/tokyo_pois.json  — 35 POIs across 8 districts
+```
+
+`pipeline.py` is the only module importing across the NLU, candidate, and optimization
+layers. Keep it that way: it is what lets every other module be tested on its own.
+
+## Commands
+```bash
+cd backend && source .venv/bin/activate
+
+python -m pytest                                    # full suite
+uvicorn app.main:app --reload                       # API on :8000
+python scripts/run_clustering.py --days 5 --text "..."
+python scripts/run_tsp.py --district Asakusa
+
+cd frontend && npm run dev                          # UI on :5173
+./node_modules/.bin/tsc --noEmit -p tsconfig.app.json   # typecheck
+```
+
+Backend runs on **Python 3.9** — `list[str]` is fine, but `X | None` unions are not; use
+`Optional[X]` and `List[X]` from `typing`.
+
 ## Code conventions
 - Keep each module single-responsibility; separate optimization logic from the API
   layer so it can be tested independently.
@@ -45,6 +91,29 @@ change can be reverted.
 - Explain the purpose before adding any new dependency.
 - Phase 1 is single-city + local dataset + basic optimization only. Do not implement
   later-phase features early.
+
+## Decisions that are easy to break by accident
+These look like bugs or oversights and are not. Changing any of them is a real decision,
+not a cleanup.
+
+- **`distance.py` is the routing seam.** Every travel cost goes through it. Never
+  re-implement distance maths in `clustering.py` or `tsp.py` — the Phase 2 swap to a real
+  travel-time matrix must stay a one-file change.
+- **A day's route is an open path, not a closed tour.** `tsp.py` adds a zero-cost dummy
+  node so OR-Tools' closed-tour model yields a path; dropping that would make every day
+  loop back to its first stop.
+- **GeoJSON coordinates are `[lng, lat]`** — the reverse of `POI.lat/lng` used everywhere
+  else. Mapbox requires it. Do not "fix" it.
+- **`days` is an explicit API field**, not only parsed from the text. It sets the cluster
+  count, and the rule-based parser is too fragile to be its only source.
+- **`cluster_by_day` takes an unused `preferences` argument.** It is a deliberate seam for
+  later must-visit and day-balancing logic.
+- **Must-visit POIs bypass budget and exclusion filters** and carry a large score bonus so
+  they are never trimmed or displaced. An explicit request outranks an inferred constraint.
+
+Tuned constants, calibrated against real output — change them on evidence, not taste:
+`EXACT_SOLVE_MAX_POIS = 8` (tsp.py), `MAX_REDISTRIBUTION_KM = 4.0` (clustering.py), and
+the pacing → stops-per-day table in `mock_parser.py`.
 
 ## Later phases (do NOT implement yet — recorded as direction only)
 - Phase 2: time-window constraints (VRPTW via OR-Tools), real travel-time matrix
