@@ -63,12 +63,55 @@ button {
   position: relative;
 }
 
+.map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
 .map-placeholder {
   display: grid;
   place-items: center;
   height: 100%;
+  padding: 2rem;
   color: var(--ink-faint);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.map-placeholder p {
+  max-width: 30rem;
+  margin: 0;
+  text-align: center;
+}
+
+.map-placeholder code {
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.85em;
+  color: var(--ink-soft);
+}
+
+.map-marker {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.map-marker.is-hovered {
+  transform: scale(1.45);
+  z-index: 1;
 }
 
 /* ---- input ---- */

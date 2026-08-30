@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import ItineraryPanel from './components/ItineraryPanel';
+import MapView from './components/MapView';
 import PreferenceInput from './components/PreferenceInput';
 import { ItineraryError, fetchItinerary } from './api/itineraryClient';
 import type { ItineraryResponse } from './types/itinerary';
@@ -8,7 +9,7 @@ export default function App() {
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
-  const [, setHoveredStopId] = useState<string | null>(null);
+  const [hoveredStopId, setHoveredStopId] = useState<string | null>(null);
 
   const handlePlan = useCallback(async (text: string, days: number) => {
     setIsPlanning(true);
@@ -53,7 +54,7 @@ export default function App() {
       </aside>
 
       <main className="map-area">
-        <div className="map-placeholder">Map goes here</div>
+        <MapView itinerary={itinerary} hoveredStopId={hoveredStopId} />
       </main>
     </div>
   );
