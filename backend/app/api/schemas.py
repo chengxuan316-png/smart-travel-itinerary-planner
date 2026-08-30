@@ -1,0 +1,79 @@
+"""Request and response models for the itinerary API.
+
+These are the wire contract with the frontend. `frontend/src/types/itinerary.ts`
+mirrors them.
+"""
+
+from typing import Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+from app.models.preferences import Preferences
+
+
+class ItineraryRequest(BaseModel):
+    """A free-text trip request.
+
+    `days` is explicit rather than inferred only from `text`: it decides how
+    many clusters the optimizer builds, and a rule-based extraction is too
+    fragile to be the sole source for a value the whole solve depends on.
+    The parser still reads `text` for everything else.
+    """
+
+    text: str = Field(default="", max_length=2000)
+    days: int = Field(ge=1, le=14)
+
+
+class Stop(BaseModel):
+    """One POI at its solved position in a day."""
+
+    poi_id: str
+    name: str
+    lat: float
+    lng: float
+    district: str
+    category: str
+    tags: List[str]
+    opening_hours: str
+    avg_stay_minutes: int
+    price_tier: str
+    order_index: int
+
+
+class RouteGeometry(BaseModel):
+    """GeoJSON LineString for a day's route.
+
+    Coordinates are [lng, lat] — GeoJSON order, which is the reverse of the
+    lat/lng order used everywhere else in this codebase. Mapbox expects it
+    this way; do not "fix" it.
+    """
+
+    type: str = "LineString"
+    coordinates: List[List[float]]
+
+
+class DayPlan(BaseModel):
+    day_index: int
+    district_label: str
+    stops: List[Stop]
+    route_geojson: Optional[RouteGeometry] = None
+    total_distance_km: float
+    total_travel_minutes: int
+    total_stay_minutes: int
+
+
+class ItineraryMeta(BaseModel):
+    """How the itinerary was produced — useful for debugging and for showing
+    that the route was solved rather than generated."""
+
+    num_pois_in_dataset: int
+    num_candidate_pois: int
+    num_scheduled_pois: int
+    clustering_method: str
+    tsp_method_per_day: Dict[int, str]
+
+
+class ItineraryResponse(BaseModel):
+    preferences: Preferences
+    day_plans: List[DayPlan]
+    meta: ItineraryMeta

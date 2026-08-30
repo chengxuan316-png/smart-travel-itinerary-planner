@@ -1,4 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+
+from app.api.schemas import ItineraryRequest, ItineraryResponse
+from app.optimization.clustering import InsufficientCandidatesError
+from app.optimization.pipeline import build_itinerary
 
 router = APIRouter(prefix="/api")
 
@@ -6,3 +10,14 @@ router = APIRouter(prefix="/api")
 @router.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@router.post("/itinerary", response_model=ItineraryResponse)
+def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
+    """Solve an itinerary for a free-text request."""
+    try:
+        return build_itinerary(request.text, request.days)
+    except InsufficientCandidatesError as error:
+        # The request is well-formed but unsatisfiable — the filters left
+        # too few places to fill the requested days.
+        raise HTTPException(status_code=422, detail=str(error))
