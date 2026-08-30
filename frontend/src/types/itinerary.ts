@@ -1,0 +1,73 @@
+/**
+ * Mirrors backend/app/api/schemas.py. Keep the two in sync.
+ */
+
+export interface Preferences {
+  city: string;
+  days: number;
+  daily_intensity_cap: number;
+  tag_weights: Record<string, number>;
+  must_visit: string[];
+  exclude: string[];
+  budget_tier: string;
+}
+
+export interface Stop {
+  poi_id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  district: string;
+  category: string;
+  tags: string[];
+  opening_hours: string;
+  avg_stay_minutes: number;
+  price_tier: string;
+  order_index: number;
+}
+
+/** GeoJSON LineString. Coordinates are [lng, lat] — the reverse of Stop. */
+export interface RouteGeometry {
+  type: 'LineString';
+  coordinates: [number, number][];
+}
+
+export interface DayPlan {
+  day_index: number;
+  district_label: string;
+  stops: Stop[];
+  route_geojson: RouteGeometry | null;
+  total_distance_km: number;
+  total_travel_minutes: number;
+  total_stay_minutes: number;
+}
+
+export interface ItineraryMeta {
+  num_pois_in_dataset: number;
+  num_candidate_pois: number;
+  num_scheduled_pois: number;
+  clustering_method: string;
+  tsp_method_per_day: Record<string, string>;
+}
+
+export interface ItineraryResponse {
+  preferences: Preferences;
+  day_plans: DayPlan[];
+  meta: ItineraryMeta;
+}
+
+/** One colour per day, reused by the map and the itinerary cards so a
+ *  route line and its card are unmistakably the same day. */
+export const DAY_COLORS = [
+  '#e05252',
+  '#2f8f6b',
+  '#3b6fd4',
+  '#c9822b',
+  '#8a5bc4',
+  '#0f8ea8',
+  '#b5406f',
+] as const;
+
+export function dayColor(dayIndex: number): string {
+  return DAY_COLORS[(dayIndex - 1) % DAY_COLORS.length];
+}
