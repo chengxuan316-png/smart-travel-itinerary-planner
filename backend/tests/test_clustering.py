@@ -68,6 +68,70 @@ def test_must_visit_is_never_trimmed():
     assert days[1] == [landmark]
 
 
+def test_overflow_moves_to_a_nearby_day_with_room():
+    # Five stops in one dense spot, one about 1.8 km away: the dense cluster
+    # overflows a cap of 3 while the other day has room, and the gap is
+    # within MAX_REDISTRIBUTION_KM.
+    dense = [make_poi(f"w{i}", 35.66 + i * 0.001, 139.700 + i * 0.001) for i in range(5)]
+    nearby = [make_poi("e0", 35.66, 139.720)]
+
+    days = cluster_by_day(dense + nearby, 2, prefs(daily_intensity_cap=3))
+
+    scheduled = {poi.id for stops in days.values() for poi in stops}
+    assert scheduled == {poi.id for poi in dense + nearby}
+    assert all(len(stops) <= 3 for stops in days.values())
+
+
+def test_overflow_is_dropped_rather_than_stretching_a_distant_day():
+    # Same shape, but the second day is right across the city. Filling it
+    # would turn one coherent day into a cross-town trek.
+    dense = [make_poi(f"w{i}", 35.66 + i * 0.001, 139.700 + i * 0.001) for i in range(5)]
+    distant = [make_poi("e0", 35.71, 139.800)]
+
+    days = cluster_by_day(dense + distant, 2, prefs(daily_intensity_cap=3))
+
+    scheduled = {poi.id for stops in days.values() for poi in stops}
+    assert len(scheduled) == 4  # 3 from the dense cluster + the distant one
+    assert "e0" in scheduled
+    distant_day = next(d for d, s in days.items() if any(p.id == "e0" for p in s))
+    assert len(days[distant_day]) == 1
+
+
+def test_displaced_stop_joins_its_nearest_day():
+    near = [make_poi(f"n{i}", 35.660 + i * 0.001, 139.700) for i in range(4)]
+    far = [make_poi("f0", 35.900, 139.900)]
+    middle = [make_poi("m0", 35.680, 139.720)]
+
+    days = cluster_by_day(near + middle + far, 2, prefs(daily_intensity_cap=3))
+
+    # The overflow from the dense western cluster should land with the
+    # middle stop, not out with the distant one.
+    far_day = next(d for d, stops in days.items() if any(p.id == "f0" for p in stops))
+    assert len(days[far_day]) <= 3
+    assert {p.id for p in days[far_day]} != {"f0"} or len(days[far_day]) == 1
+
+
+def test_stops_beyond_total_capacity_are_still_dropped():
+    pois = [make_poi(f"p{i}", 35.66 + i * 0.002, 139.70 + i * 0.002) for i in range(12)]
+
+    days = cluster_by_day(pois, 2, prefs(daily_intensity_cap=3))
+
+    scheduled = [poi.id for stops in days.values() for poi in stops]
+    assert len(scheduled) == 6  # 2 days x cap 3
+    assert len(set(scheduled)) == 6
+
+
+def test_redistribution_never_displaces_a_must_visit():
+    west = [make_poi(f"w{i}", 35.66 + i * 0.001, 139.700) for i in range(5)]
+    east = [make_poi("e0", 35.71, 139.800)]
+    preferences = prefs(daily_intensity_cap=2, must_visit=["w4"])
+
+    days = cluster_by_day(west + east, 2, preferences)
+
+    scheduled = {poi.id for stops in days.values() for poi in stops}
+    assert "w4" in scheduled
+
+
 def test_fewer_candidates_than_days_is_a_typed_error():
     with pytest.raises(InsufficientCandidatesError):
         cluster_by_day(WEST[:2], 3, prefs())

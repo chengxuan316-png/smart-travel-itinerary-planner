@@ -16,8 +16,15 @@ from sklearn.cluster import KMeans
 from app.candidates.filter import score_poi
 from app.models.poi import POI
 from app.models.preferences import Preferences
+from app.optimization.distance import haversine_km
 
 RANDOM_SEED = 42
+
+#: How far a displaced stop may sit from the centre of the day it joins.
+#: Filling a day is only worth it while the day still reads as one area —
+#: beyond this the stop is dropped rather than stretching the day across
+#: the city.
+MAX_REDISTRIBUTION_KM = 4.0
 
 
 class InsufficientCandidatesError(ValueError):
@@ -31,17 +38,60 @@ def _centroid(pois: Sequence[POI]) -> Tuple[float, float]:
     )
 
 
-def _trim_to_cap(pois: List[POI], cap: int, preferences: Preferences) -> List[POI]:
-    """Keep the `cap` best-matching stops, in the dataset's original order.
+def _apply_cap(
+    grouped: Dict[int, List[POI]], cap: int, preferences: Preferences
+) -> Dict[int, List[POI]]:
+    """Enforce the per-day cap, moving displaced stops to their nearest day
+    with room rather than discarding them.
 
-    Must-visit POIs carry a large score bonus, so they are never trimmed.
+    KMeans balances clusters by geography, not by size, so a dense district
+    can overflow while a sparse day sits below the cap. Dropping the
+    overflow would lose good stops the traveller has capacity for.
+
+    Stops are ranked by match score, so must-visit POIs (which carry a large
+    bonus) are never the ones displaced. Anything still homeless once every
+    day is full is dropped — the trip genuinely has no room for it.
     """
-    if len(pois) <= cap:
-        return pois
+    kept: Dict[int, List[POI]] = {}
+    overflow: List[POI] = []
 
-    ranked = sorted(pois, key=lambda poi: -score_poi(poi, preferences))
-    kept = set(poi.id for poi in ranked[:cap])
-    return [poi for poi in pois if poi.id in kept]
+    for day_index, day_pois in grouped.items():
+        ranked = sorted(day_pois, key=lambda poi: -score_poi(poi, preferences))
+        kept[day_index] = ranked[:cap]
+        overflow.extend(ranked[cap:])
+
+    if not overflow:
+        return kept
+
+    # Placed against the cluster the day settled on, so a displaced stop
+    # joins the day it is geographically closest to.
+    centroids = {
+        day_index: _centroid(day_pois)
+        for day_index, day_pois in kept.items()
+        if day_pois
+    }
+
+    # Best matches get first choice of the remaining room.
+    overflow.sort(key=lambda poi: -score_poi(poi, preferences))
+    for poi in overflow:
+        candidates = [
+            day_index
+            for day_index, day_pois in kept.items()
+            if len(day_pois) < cap and day_index in centroids
+        ]
+        if not candidates:
+            break
+        nearest = min(
+            candidates,
+            key=lambda day_index: haversine_km(
+                poi.lat, poi.lng, *centroids[day_index]
+            ),
+        )
+        if haversine_km(poi.lat, poi.lng, *centroids[nearest]) > MAX_REDISTRIBUTION_KM:
+            continue
+        kept[nearest].append(poi)
+
+    return kept
 
 
 def cluster_by_day(
@@ -70,12 +120,20 @@ def cluster_by_day(
         grouped.setdefault(int(label), []).append(poi)
 
     ordered_labels = sorted(grouped, key=lambda label: _centroid(grouped[label])[1])
-
-    return {
-        day_index: _trim_to_cap(
-            grouped[label], preferences.daily_intensity_cap, preferences
-        )
+    by_day = {
+        day_index: grouped[label]
         for day_index, label in enumerate(ordered_labels, start=1)
+    }
+
+    capped = _apply_cap(by_day, preferences.daily_intensity_cap, preferences)
+
+    # Restore the candidate list's order within each day; the TSP layer
+    # decides the visiting order, and a stable order here keeps results
+    # reproducible.
+    position = {poi.id: index for index, poi in enumerate(pois)}
+    return {
+        day_index: sorted(day_pois, key=lambda poi: position[poi.id])
+        for day_index, day_pois in capped.items()
     }
 
 
