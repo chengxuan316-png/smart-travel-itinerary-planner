@@ -14,12 +14,12 @@ Both return the same shape, so callers never branch on which one ran.
 Pure: same POIs in, same order out. No global state.
 """
 
-from typing import List, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 from app.models.poi import POI
-from app.optimization.distance import distance_matrix, path_length_km
+from app.optimization.distance import distance_matrix
 
 #: At or below this many stops, solve with OR-Tools; above it, use the
 #: heuristic. OR-Tools is near-instant at this size, and a day rarely
@@ -31,8 +31,10 @@ METHOD_EXACT = "ortools_exact"
 METHOD_HEURISTIC = "nearest_neighbor_2opt"
 METHOD_TRIVIAL = "trivial"
 
-#: OR-Tools works in integers; kilometres are scaled to metres.
-_METRES_PER_KM = 1000
+#: OR-Tools costs must be integers. The matrix may be in minutes or in
+#: kilometres, so scale by a fixed factor to keep three decimals of
+#: precision either way.
+_COST_SCALE = 1000
 
 #: Guided local search converges on optimal within a few milliseconds at
 #: this problem size; the limit is a safety net, not a tuning knob.
@@ -61,7 +63,7 @@ def _solve_exact(matrix: List[List[float]]) -> List[int]:
         to_node = manager.IndexToNode(to_index)
         if from_node == dummy or to_node == dummy:
             return 0
-        return int(round(matrix[from_node][to_node] * _METRES_PER_KM))
+        return int(round(matrix[from_node][to_node] * _COST_SCALE))
 
     transit_index = routing.RegisterTransitCallback(cost)
     routing.SetArcCostEvaluatorOfAllVehicles(transit_index)
@@ -137,17 +139,28 @@ def _solve_heuristic(matrix: List[List[float]]) -> List[int]:
     return best_order
 
 
-def order_route(pois: List[POI]) -> Tuple[List[POI], float, str]:
-    """Order one day's stops into the shortest open path.
+def order_route(
+    pois: List[POI], cost_matrix: Optional[List[List[float]]] = None
+) -> Tuple[List[POI], float, str]:
+    """Order one day's stops into the cheapest open path.
 
-    Returns the ordered POIs, the total path distance in kilometres, and
-    which solver produced it.
+    `cost_matrix` is what gets minimised — real travel minutes when routing
+    data is available. Without it the solver falls back to straight-line
+    distance, and the returned total is in kilometres rather than minutes.
+
+    Returns the ordered POIs, the total cost along that path in the matrix's
+    own units, and which solver produced it.
     """
     if len(pois) < 2:
         return list(pois), 0.0, METHOD_TRIVIAL
 
     points = _points(pois)
-    matrix = distance_matrix(points)
+    matrix = cost_matrix if cost_matrix is not None else distance_matrix(points)
+
+    if len(matrix) != len(pois):
+        raise ValueError(
+            f"cost_matrix has {len(matrix)} rows for {len(pois)} stops"
+        )
 
     if len(pois) <= EXACT_SOLVE_MAX_POIS:
         order, method = _solve_exact(matrix), METHOD_EXACT
@@ -157,4 +170,4 @@ def order_route(pois: List[POI]) -> Tuple[List[POI], float, str]:
     if sorted(order) != list(range(len(pois))):
         raise RuntimeError(f"{method} produced an invalid route: {order}")
 
-    return [pois[i] for i in order], path_length_km(points, order), method
+    return [pois[i] for i in order], _order_length(matrix, order), method

@@ -17,10 +17,15 @@ from app.api.schemas import (
     Stop,
 )
 from app.candidates.filter import filter_pois
+from app.config import settings
 from app.models.poi import POI, load_pois
 from app.nlu.mock_parser import parse_preferences
 from app.optimization.clustering import cluster_by_day, dominant_district
-from app.optimization.distance import estimate_travel_minutes
+from app.optimization.travel import (
+    SOURCE_ESTIMATE,
+    build_travel_matrix,
+    path_totals,
+)
 from app.optimization.tsp import order_route
 
 CLUSTERING_METHOD = "kmeans"
@@ -69,11 +74,24 @@ def build_itinerary(
 
     day_plans: List[DayPlan] = []
     tsp_methods: Dict[int, str] = {}
+    travel_sources: set = set()
     scheduled = 0
 
     for day_index in sorted(clustered):
-        ordered, distance_km, method = order_route(clustered[day_index])
+        day_pois = clustered[day_index]
+
+        # Solve on travel time, not straight-line distance: minutes are what
+        # the traveller actually spends, and with real routing the two can
+        # disagree sharply.
+        matrix = build_travel_matrix([(poi.lat, poi.lng) for poi in day_pois])
+        ordered, _, method = order_route(day_pois, cost_matrix=matrix.minutes)
+
+        position = {poi.id: index for index, poi in enumerate(day_pois)}
+        solved_order = [position[poi.id] for poi in ordered]
+        distance_km, travel_minutes = path_totals(matrix, solved_order)
+
         tsp_methods[day_index] = method
+        travel_sources.add(matrix.source)
         scheduled += len(ordered)
 
         day_plans.append(
@@ -83,7 +101,7 @@ def build_itinerary(
                 stops=[_to_stop(poi, i) for i, poi in enumerate(ordered)],
                 route_geojson=_route_geometry(ordered),
                 total_distance_km=round(distance_km, 2),
-                total_travel_minutes=round(estimate_travel_minutes(distance_km)),
+                total_travel_minutes=round(travel_minutes),
                 total_stay_minutes=sum(poi.avg_stay_minutes for poi in ordered),
             )
         )
@@ -97,5 +115,13 @@ def build_itinerary(
             num_scheduled_pois=scheduled,
             clustering_method=CLUSTERING_METHOD,
             tsp_method_per_day=tsp_methods,
+            # If any day fell back, report the itinerary as estimated —
+            # claiming routed precision for a mixed result would overstate it.
+            travel_source=(
+                SOURCE_ESTIMATE
+                if not travel_sources or SOURCE_ESTIMATE in travel_sources
+                else sorted(travel_sources)[0]
+            ),
+            travel_profile=settings.travel_profile,
         ),
     )

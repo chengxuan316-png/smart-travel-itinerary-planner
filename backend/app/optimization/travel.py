@@ -191,6 +191,23 @@ def build_travel_matrix(
     return TravelMatrix(minutes=minutes, kilometres=kilometres, source=SOURCE_MAPBOX)
 
 
+def path_totals(
+    matrix: TravelMatrix, order: Sequence[int]
+) -> Tuple[float, float]:
+    """Total kilometres and minutes along a path visiting `order` in turn.
+
+    An open path: the totals cover the legs between consecutive stops, with
+    no return to the start.
+    """
+    kilometres = sum(
+        matrix.kilometres[order[i]][order[i + 1]] for i in range(len(order) - 1)
+    )
+    minutes = sum(
+        matrix.minutes[order[i]][order[i + 1]] for i in range(len(order) - 1)
+    )
+    return kilometres, minutes
+
+
 def clear_cache() -> None:
     """Drop cached matrices. Used by tests; also useful if a profile changes."""
     _fetch_mapbox_matrix.cache_clear()

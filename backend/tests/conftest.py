@@ -2,7 +2,21 @@ from typing import List
 
 import pytest
 
+from app.config import settings
 from app.models.poi import POI, load_pois
+from app.optimization import travel
+
+
+@pytest.fixture(autouse=True)
+def offline_by_default(monkeypatch):
+    """Keep the suite off the network.
+
+    A developer with MAPBOX_TOKEN set in .env would otherwise have every
+    pipeline test call the Matrix API — slow, flaky, and billable. Tests
+    that exercise the Mapbox path pass a token explicitly instead.
+    """
+    monkeypatch.setattr(settings, "mapbox_token", None)
+    travel.clear_cache()
 
 
 @pytest.fixture(scope="session")

@@ -100,6 +100,59 @@ def test_invalid_day_count_is_rejected(client):
     assert client.post("/api/itinerary", json={"text": "Tokyo"}).status_code == 422
 
 
+def test_meta_reports_estimated_travel_when_offline(client):
+    body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 4}).json()
+
+    assert body["meta"]["travel_source"] == "haversine_estimate"
+    assert body["meta"]["travel_profile"]
+
+
+def test_routed_travel_is_used_and_reported_when_available(monkeypatch, tokyo_pois):
+    from app.config import settings
+    from app.optimization import travel
+
+    def fake_matrix(points, token=None, profile=None):
+        size = len(points)
+        # Deliberately unlike haversine: cost rises with index distance, so
+        # a solver using this matrix produces a recognisably different order.
+        minutes = [[abs(i - j) * 7.0 for j in range(size)] for i in range(size)]
+        km = [[abs(i - j) * 0.5 for j in range(size)] for i in range(size)]
+        return travel.TravelMatrix(
+            minutes=minutes, kilometres=km, source=travel.SOURCE_MAPBOX
+        )
+
+    monkeypatch.setattr(settings, "mapbox_token", "tok")
+    monkeypatch.setattr("app.optimization.pipeline.build_travel_matrix", fake_matrix)
+
+    result = build_itinerary(REFERENCE, 3, pois=tokyo_pois)
+
+    assert result.meta.travel_source == travel.SOURCE_MAPBOX
+    # Totals must come from the routed matrix, not recomputed from haversine.
+    for day in result.day_plans:
+        expected_km = 0.5 * (len(day.stops) - 1) if day.stops else 0.0
+        assert day.total_distance_km == pytest.approx(expected_km, abs=0.01)
+
+
+def test_a_single_estimated_day_downgrades_the_whole_report(monkeypatch, tokyo_pois):
+    from app.optimization import travel
+
+    calls = {"n": 0}
+
+    def flaky_matrix(points, token=None, profile=None):
+        calls["n"] += 1
+        size = len(points)
+        zeros = [[1.0] * size for _ in range(size)]
+        source = travel.SOURCE_ESTIMATE if calls["n"] == 2 else travel.SOURCE_MAPBOX
+        return travel.TravelMatrix(minutes=zeros, kilometres=zeros, source=source)
+
+    monkeypatch.setattr("app.optimization.pipeline.build_travel_matrix", flaky_matrix)
+
+    result = build_itinerary(REFERENCE, 3, pois=tokyo_pois)
+
+    # One day fell back, so the itinerary must not claim routed precision.
+    assert result.meta.travel_source == travel.SOURCE_ESTIMATE
+
+
 def test_pipeline_is_reproducible(tokyo_pois):
     first = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
     second = build_itinerary(REFERENCE, 5, pois=tokyo_pois)

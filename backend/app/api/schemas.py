@@ -71,6 +71,11 @@ class ItineraryMeta(BaseModel):
     num_scheduled_pois: int
     clustering_method: str
     tsp_method_per_day: Dict[int, str]
+    #: Where travel times came from: real routing, or a straight-line
+    #: estimate. Reported so the UI can say which, rather than implying a
+    #: precision the numbers may not have.
+    travel_source: str
+    travel_profile: str
 
 
 class ItineraryResponse(BaseModel):
