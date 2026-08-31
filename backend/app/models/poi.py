@@ -11,6 +11,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.models.hours import OpeningWindow, parse_opening_hours
 
 PriceTier = str
 VALID_PRICE_TIERS = ("free", "low", "medium", "high")
@@ -40,6 +41,16 @@ class POI(BaseModel):
                 f"POI {self.id!r} has price_tier {self.price_tier!r}; "
                 f"expected one of {VALID_PRICE_TIERS}"
             )
+        # Parsed eagerly so a malformed string fails at load, rather than
+        # when the scheduler tries to place a stop at it.
+        try:
+            parse_opening_hours(self.opening_hours)
+        except ValueError as error:
+            raise ValueError(f"POI {self.id!r}: {error}") from error
+
+    def opening_window(self) -> OpeningWindow:
+        """When this place is open, in minutes from midnight."""
+        return parse_opening_hours(self.opening_hours)
 
 
 def load_pois(path: Optional[Path] = None) -> List[POI]:
