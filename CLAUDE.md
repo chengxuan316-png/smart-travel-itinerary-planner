@@ -16,12 +16,18 @@ itinerary itself.
 Phase 1 is complete and runs end to end: free text → preferences → candidate filtering →
 day clustering → per-day route ordering → map and itinerary cards.
 
+Phase 2 is **half done**: real travel times are in (`app/optimization/travel.py`), routes
+are solved on real walking minutes, and the response reports `travel_source`. Time-window
+constraints (VRPTW) are **not started** — `opening_hours` is still a display-only string
+that no algorithm reads.
+
 Deliberately not real yet, by phase scope:
 - The NLU layer is a **rule-based mock** (`app/nlu/mock_parser.py`). It must keep running
   with **zero API keys configured**. Replacing it with a real Claude call means returning
   the same `Preferences` shape — nothing downstream should need to change.
-- Travel time is estimated as great-circle distance over an average city speed. No road
-  network, no transit, no traffic.
+- Travel times come from the Mapbox Matrix API (walking) when `MAPBOX_TOKEN` is set, and
+  fall back to a calibrated straight-line estimate otherwise. No transit — Mapbox has no
+  transit profile, which matters for cross-city legs in Tokyo.
 - The map is verified working with a real Mapbox token: basemap, one coloured route line
   and numbered markers per day, and sidebar-to-marker hover linking. The token lives in
   `frontend/.env.local` (gitignored). The app still runs without one — the map area then
@@ -98,9 +104,19 @@ change can be reverted.
 These look like bugs or oversights and are not. Changing any of them is a real decision,
 not a cleanup.
 
-- **`distance.py` is the routing seam.** Every travel cost goes through it. Never
-  re-implement distance maths in `clustering.py` or `tsp.py` — the Phase 2 swap to a real
-  travel-time matrix must stay a one-file change.
+- **`distance.py` is the geometry seam, `travel.py` the I/O one.** Every travel cost goes
+  through them. `travel.py` is the only module allowed to do network I/O; it returns a
+  plain matrix so `clustering` and `tsp` stay pure. Never re-implement distance maths
+  elsewhere.
+- **`order_route` minimises whatever matrix it is given** — travel minutes in production,
+  kilometres when no matrix is passed. Its returned total is in the matrix's own units;
+  use `travel.path_totals` to get km and minutes for a solved order.
+- **Tests must not hit the network.** The autouse `offline_by_default` fixture in
+  `conftest.py` clears the token; tests that exercise routing pass a token or a fake
+  matrix explicitly. Without it, anyone with `MAPBOX_TOKEN` in `.env` silently makes the
+  suite slow, flaky and billable.
+- **If any one day falls back to estimates, the whole itinerary reports as estimated.**
+  Mixed precision should not be presented as routed.
 - **A day's route is an open path, not a closed tour.** `tsp.py` adds a zero-cost dummy
   node so OR-Tools' closed-tour model yields a path; dropping that would make every day
   loop back to its first stop.
@@ -114,10 +130,17 @@ not a cleanup.
   they are never trimmed or displaced. An explicit request outranks an inferred constraint.
 
 Tuned constants, calibrated against real output — change them on evidence, not taste:
-`EXACT_SOLVE_MAX_POIS = 8` (tsp.py), `MAX_REDISTRIBUTION_KM = 4.0` (clustering.py), and
-the pacing → stops-per-day table in `mock_parser.py`.
+`EXACT_SOLVE_MAX_POIS = 8` and `_SOLVER_TIME_LIMIT_MS = 60` (tsp.py),
+`MAX_REDISTRIBUTION_KM = 4.0` (clustering.py), `STREET_DETOUR_FACTOR = 1.35` and
+`_PROFILE_SPEED_KMH` (travel.py), and the pacing → stops-per-day table in
+`mock_parser.py`.
+
+The solver budget and the detour factor are both load-bearing: guided local search always
+spends its whole budget, so raising it slows every request; and the detour factor is what
+keeps the offline estimate within ~15% of real walking times instead of 4x optimistic.
 
 ## Later phases (do NOT implement yet — recorded as direction only)
-- Phase 2: time-window constraints (VRPTW via OR-Tools), real travel-time matrix
+- Phase 2: ~~real travel-time matrix~~ (done) · time-window constraints (VRPTW via
+  OR-Tools) — still to do
 - Phase 3: drag-to-reorder + incremental re-optimization after locking a POI
 - Phase 4: live POI APIs, multi-city, user-preference embedding recommendations

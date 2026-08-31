@@ -20,20 +20,21 @@ visit them in are all decided by classical algorithms.
   (scikit-learn)
         │
         ▼
-  Ordering  ─────────►  open-path TSP per day
+  Ordering  ─────────►  open-path TSP per day, minimising real walking time
   (OR-Tools)            ≤8 stops exact · >8 nearest-neighbour + 2-opt
         │
         ▼
   Map + itinerary cards
 ```
 
-## Phase 1 status
+## Status
 
 Working end to end, single city (Tokyo), from a local POI dataset.
 
 - The NLU layer is a **rule-based mock** — no API key needed, no Claude call yet.
-- Travel time is estimated from great-circle distance over an average city speed. No
-  road network, no transit schedules.
+- Travel times are **real walking routes** from the Mapbox Matrix API when `MAPBOX_TOKEN`
+  is set, and a calibrated straight-line estimate otherwise. The response and the UI say
+  which was used. Mapbox has no transit profile, so long cross-city legs read as walks.
 - Not built yet, by design: time-window constraints, drag-to-reorder, live POI APIs,
   multi-city. See `CLAUDE.md` for the phase roadmap.
 
@@ -56,6 +57,7 @@ be tested — and run — on its own.
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env           # optional: add MAPBOX_TOKEN for real walking times
 uvicorn app.main:app --reload
 ```
 
@@ -70,9 +72,16 @@ npm run dev
 
 Then open http://localhost:5173.
 
-The planner works without a Mapbox token — the itinerary is solved server-side — but the
-map area will show instructions instead of routes until you add
-`VITE_MAPBOX_TOKEN=pk...` to `frontend/.env.local`.
+A Mapbox token is used in two places, and both are optional:
+
+- `VITE_MAPBOX_TOKEN` in `frontend/.env.local` draws the map. Without it the map area
+  explains how to add one; the itinerary is still solved and listed.
+- `MAPBOX_TOKEN` in `backend/.env` gets real walking times from the Matrix API. Without
+  it travel is estimated from straight-line distance, and the panel says so.
+
+The difference is not cosmetic. Real routing put day one of the sample trip at 51 minutes
+of walking where the estimate said 14, and it changes the solved order of stops where the
+street network diverges from the crow flight.
 
 ## Trying the API directly
 
