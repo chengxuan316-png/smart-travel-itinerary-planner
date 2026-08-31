@@ -18,7 +18,7 @@ Pure: same stops, matrix and preferences in, same schedule out.
 """
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import FrozenSet, List, Optional, Sequence, Tuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
@@ -56,6 +56,36 @@ DROP_PENALTY_PER_SCORE = 300
 #: day of every plan. Schedules were byte-identical down to 30ms across the
 #: request shapes tried, so 60ms is margin rather than need.
 _SOLVER_TIME_LIMIT_MS = 60
+
+
+@dataclass(frozen=True)
+class DayArrangement:
+    """What the traveller did to a day by hand.
+
+    `order` is the day as they arranged it; `pinned` are the stops they
+    placed deliberately. Pinned stops hold their rank in that order and are
+    not dropped; everything else is re-solved around them.
+
+    Order without pins carries no weight — it is only the reference the
+    pinned ranks are read against, so re-solving an untouched day is
+    unaffected by whatever order it happens to be in.
+    """
+
+    order: Sequence[str] = ()
+    pinned: FrozenSet[str] = frozenset()
+
+    def rank_of(self, poi_id: str) -> Optional[int]:
+        try:
+            return list(self.order).index(poi_id)
+        except ValueError:
+            return None
+
+    @property
+    def is_empty(self) -> bool:
+        return not self.pinned
+
+
+EMPTY_ARRANGEMENT = DayArrangement()
 
 
 @dataclass(frozen=True)
@@ -108,6 +138,53 @@ def _earliest_arrival(poi: POI, preferences: Preferences) -> int:
     return window.opens_minute
 
 
+def _pin_ranks(
+    routing,
+    manager,
+    time_dimension,
+    schedulable: Sequence[POI],
+    pinned_nodes: Sequence[int],
+    arrangement: DayArrangement,
+    horizon: int,
+) -> None:
+    """Hold each pinned stop at the rank the traveller gave it.
+
+    Expressed as precedence on arrival times: everything they placed above a
+    pinned stop must be visited before it, everything below after. That
+    leaves the unpinned stops free to permute among themselves on either
+    side, which is the "re-optimize around it" half of the behaviour.
+
+    A stop the solver drops must not constrain anything, so each precedence
+    is relaxed by the horizon when the other stop is inactive. Without that,
+    a dropped stop's leftover arrival variable can make the day look
+    infeasible.
+    """
+    if not pinned_nodes:
+        return
+
+    solver = routing.solver()
+    ranks = {
+        node: arrangement.rank_of(poi.id) for node, poi in enumerate(schedulable)
+    }
+
+    for pinned in pinned_nodes:
+        pinned_rank = ranks[pinned]
+        pinned_cumul = time_dimension.CumulVar(manager.NodeToIndex(pinned))
+
+        for node, rank in ranks.items():
+            if node == pinned or rank is None or rank == pinned_rank:
+                continue
+
+            other_index = manager.NodeToIndex(node)
+            other_cumul = time_dimension.CumulVar(other_index)
+            slack = horizon * (1 - routing.ActiveVar(other_index))
+
+            if rank < pinned_rank:
+                solver.Add(other_cumul <= pinned_cumul + slack)
+            else:
+                solver.Add(pinned_cumul <= other_cumul + slack)
+
+
 def _travel_minutes_between(
     matrix: TravelMatrix, order: Sequence[int]
 ) -> float:
@@ -117,9 +194,17 @@ def _travel_minutes_between(
 
 
 def schedule_day(
-    pois: List[POI], matrix: TravelMatrix, preferences: Preferences
+    pois: List[POI],
+    matrix: TravelMatrix,
+    preferences: Preferences,
+    arrangement: DayArrangement = EMPTY_ARRANGEMENT,
 ) -> DaySchedule:
-    """Order and time a day's stops, dropping any that cannot be fitted."""
+    """Order and time a day's stops, dropping any that cannot be fitted.
+
+    `arrangement` carries the traveller's own edits: pinned stops keep the
+    rank they were given and are not dropped, while everything else is
+    re-solved around them.
+    """
     schedulable = [poi for poi in pois if _fits_in_day(poi, preferences)]
     unschedulable = [poi for poi in pois if not _fits_in_day(poi, preferences)]
 
@@ -191,17 +276,38 @@ def schedule_day(
         routing.End(0), preferences.day_start_minute, IDLE_PENALTY_WEIGHT
     )
 
+    pinned_nodes = [
+        node
+        for node, poi in enumerate(schedulable)
+        if poi.id in arrangement.pinned and arrangement.rank_of(poi.id) is not None
+    ]
+
     for node, poi in enumerate(schedulable):
         index = manager.NodeToIndex(node)
         time_dimension.CumulVar(index).SetRange(
             _earliest_arrival(poi, preferences), _latest_arrival(poi, preferences)
         )
+        if node in pinned_nodes:
+            # The traveller put this one here on purpose, so it is not the
+            # solver's to drop. If it truly cannot be scheduled the solve
+            # fails and every stop is reported as skipped, with a reason.
+            continue
         # Dropping is allowed but expensive, and least expensive for the
         # stops that matched the request worst.
         penalty = DROP_PENALTY_BASE + int(
             score_poi(poi, preferences) * DROP_PENALTY_PER_SCORE
         )
         routing.AddDisjunction([index], penalty)
+
+    _pin_ranks(
+        routing,
+        manager,
+        time_dimension,
+        schedulable,
+        pinned_nodes,
+        arrangement,
+        preferences.day_end_minute,
+    )
 
     for endpoint in (routing.Start(0), routing.End(0)):
         time_dimension.CumulVar(endpoint).SetRange(

@@ -1,7 +1,11 @@
 import pytest
 
 from app.models.preferences import Preferences
-from app.optimization.schedule import METHOD_VRPTW, schedule_day
+from app.optimization.schedule import (
+    METHOD_VRPTW,
+    DayArrangement,
+    schedule_day,
+)
 from app.optimization.travel import TravelMatrix
 from tests.conftest import make_poi
 
@@ -223,6 +227,163 @@ def test_travel_time_is_reported_for_the_solved_order():
     assert len(result.stops) == 3
     assert result.travel_minutes == pytest.approx(20.0)  # two legs of ten
     assert result.method == METHOD_VRPTW
+
+
+def flexible_day(count: int):
+    """Stops with no opening-hours pressure, so only pinning decides order."""
+    return [
+        make_poi(f"p{i}", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30)
+        for i in range(count)
+    ]
+
+
+def arrangement_of(order, pinned):
+    return DayArrangement(order=[p.id for p in order], pinned=frozenset(pinned))
+
+
+def test_an_untouched_day_is_unaffected_by_the_arrangement():
+    """Order without pins is only a reference, never a constraint."""
+    pois = flexible_day(4)
+    matrix = even_matrix(4)
+
+    solved = schedule_day(pois, matrix, prefs())
+    reordered = schedule_day(
+        pois, matrix, prefs(), DayArrangement(order=[p.id for p in reversed(pois)])
+    )
+
+    assert [s.poi.id for s in solved.stops] == [s.poi.id for s in reordered.stops]
+
+
+def test_a_pinned_stop_holds_the_position_it_was_given():
+    pois = flexible_day(4)
+    # The traveller drags p3 to the front.
+    wanted = [pois[3], pois[0], pois[1], pois[2]]
+
+    result = schedule_day(
+        pois, even_matrix(4), prefs(), arrangement_of(wanted, {"p3"})
+    )
+
+    assert [s.poi.id for s in result.stops][0] == "p3"
+
+
+def test_a_pin_in_the_middle_keeps_its_rank():
+    pois = flexible_day(5)
+    wanted = [pois[1], pois[2], pois[4], pois[0], pois[3]]
+
+    result = schedule_day(
+        pois, even_matrix(5), prefs(), arrangement_of(wanted, {"p4"})
+    )
+
+    scheduled = [s.poi.id for s in result.stops]
+    assert scheduled.index("p4") == 2
+
+
+def test_unpinned_stops_are_still_free_to_be_reordered():
+    """The pin fixes one rank; the rest is still the solver's to arrange."""
+    pois = flexible_day(4)
+    # p0 pinned first. The others are arranged in an order the solver is
+    # free to improve on, since travel between them differs.
+    minutes = [
+        [0.0, 30.0, 60.0, 90.0],
+        [30.0, 0.0, 5.0, 40.0],
+        [60.0, 5.0, 0.0, 5.0],
+        [90.0, 40.0, 5.0, 0.0],
+    ]
+    wanted = [pois[0], pois[3], pois[1], pois[2]]
+
+    result = schedule_day(
+        pois, matrix_of(minutes), prefs(), arrangement_of(wanted, {"p0"})
+    )
+
+    scheduled = [s.poi.id for s in result.stops]
+    assert scheduled[0] == "p0"
+    # The cheap chain after p0 is p1 -> p2 -> p3, not the arranged order.
+    assert scheduled == ["p0", "p1", "p2", "p3"]
+
+
+def test_two_pins_keep_their_relative_order():
+    pois = flexible_day(5)
+    wanted = [pois[4], pois[1], pois[0], pois[2], pois[3]]
+
+    result = schedule_day(
+        pois, even_matrix(5), prefs(), arrangement_of(wanted, {"p4", "p0"})
+    )
+
+    scheduled = [s.poi.id for s in result.stops]
+    assert scheduled.index("p4") < scheduled.index("p0")
+    assert scheduled[0] == "p4"
+    assert scheduled.index("p0") == 2
+
+
+def test_a_pinned_stop_is_not_dropped_to_save_time():
+    """Pinning is a decision the traveller made; the solver does not undo it.
+
+    Unpinned, this late venue is dropped rather than waited for.
+    """
+    pois = [
+        make_poi("first", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
+        make_poi("opens-late", 35.6, 139.7, opening_hours="17:00-23:00", avg_stay_minutes=60),
+    ]
+    matrix = even_matrix(2, minutes=5.0)
+
+    without_pin = schedule_day(pois, matrix, prefs())
+    with_pin = schedule_day(
+        pois,
+        matrix,
+        prefs(),
+        DayArrangement(order=["first", "opens-late"], pinned=frozenset({"opens-late"})),
+    )
+
+    assert [p.id for p in without_pin.dropped] == ["opens-late"]
+    assert with_pin.dropped == []
+    assert "opens-late" in {s.poi.id for s in with_pin.stops}
+
+
+def test_pinning_respects_opening_hours(tokyo_pois):
+    """Hours stay hard constraints — a pin cannot schedule a shut venue."""
+    morning = make_poi(
+        "morning-only", 35.6, 139.7, opening_hours="09:00-11:00", avg_stay_minutes=30
+    )
+    others = flexible_day(3)
+    pois = others + [morning]
+    # Dragged to last, which its hours cannot support alongside the rest.
+    wanted = others + [morning]
+
+    result = schedule_day(
+        pois, even_matrix(4, minutes=45.0), prefs(), arrangement_of(wanted, {"morning-only"})
+    )
+
+    for stop in result.stops:
+        window = stop.poi.opening_window()
+        assert stop.arrival_minute >= window.opens_minute
+        assert stop.departure_minute <= window.closes_minute
+
+
+def test_an_unsatisfiable_pin_reports_rather_than_crashing():
+    """Two stops each pinned to a slot the other needs."""
+    a = make_poi("a", 35.6, 139.7, opening_hours="09:00-10:00", avg_stay_minutes=45)
+    b = make_poi("b", 35.6, 139.7, opening_hours="09:00-10:00", avg_stay_minutes=45)
+    # b pinned first, though both need almost the same narrow window.
+    result = schedule_day(
+        [a, b],
+        even_matrix(2, minutes=30.0),
+        prefs(),
+        DayArrangement(order=["b", "a"], pinned=frozenset({"a", "b"})),
+    )
+
+    assert len(result.stops) + len(result.dropped) == 2
+
+
+def test_pins_naming_unknown_stops_are_ignored():
+    pois = flexible_day(3)
+    result = schedule_day(
+        pois,
+        even_matrix(3),
+        prefs(),
+        DayArrangement(order=["ghost", "p0"], pinned=frozenset({"ghost"})),
+    )
+
+    assert len(result.stops) == 3
 
 
 def test_empty_and_single_stop_days():

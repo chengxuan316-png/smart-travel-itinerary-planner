@@ -20,7 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.models.hours import format_minutes  # noqa: E402
 from app.models.poi import load_pois  # noqa: E402
 from app.nlu.mock_parser import parse_preferences  # noqa: E402
-from app.optimization.schedule import schedule_day  # noqa: E402
+from app.optimization.schedule import (  # noqa: E402
+    EMPTY_ARRANGEMENT,
+    DayArrangement,
+    schedule_day,
+)
 from app.optimization.travel import build_travel_matrix  # noqa: E402
 
 
@@ -34,6 +38,14 @@ def main() -> int:
         "--offline",
         action="store_true",
         help="skip the routing API and use estimated travel times",
+    )
+    parser.add_argument(
+        "--pin",
+        action="append",
+        default=[],
+        metavar="POI_ID:POSITION",
+        help="drag a stop to a position and hold it there, e.g. senso-ji:0. "
+        "Repeatable. Solves once, applies the moves, then re-solves.",
     )
     args = parser.parse_args()
 
@@ -58,6 +70,27 @@ def main() -> int:
         [(p.lat, p.lng) for p in selected], token="" if args.offline else None
     )
     result = schedule_day(selected, matrix, preferences)
+
+    arrangement = EMPTY_ARRANGEMENT
+    if args.pin:
+        order = [stop.poi.id for stop in result.stops]
+        order += [poi.id for poi in result.dropped if poi.id not in order]
+        pinned = set()
+
+        for raw in args.pin:
+            poi_id, _, position = raw.partition(":")
+            if not position.isdigit():
+                parser.error(f"--pin needs POI_ID:POSITION, got {raw!r}")
+            if poi_id not in order:
+                parser.error(f"{poi_id!r} is not in this day")
+            order.remove(poi_id)
+            order.insert(min(int(position), len(order)), poi_id)
+            pinned.add(poi_id)
+
+        arrangement = DayArrangement(order=order, pinned=frozenset(pinned))
+        print(f"pinned:   {', '.join(sorted(pinned))}")
+        print(f"arranged: {' -> '.join(order)}\n")
+        result = schedule_day(selected, matrix, preferences, arrangement)
 
     day = f"{format_minutes(preferences.day_start_minute)}-{format_minutes(preferences.day_end_minute)}"
     print(f"request:  {args.text!r}")
