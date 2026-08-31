@@ -210,6 +210,39 @@ button {
   color: var(--ink-faint);
 }
 
+.travel-source {
+  margin: -0.35rem 0 0;
+  font-size: 0.72rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.travel-source::before {
+  content: '';
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.travel-source.routed {
+  color: var(--accent);
+}
+
+.travel-source.routed::before {
+  background: var(--accent);
+}
+
+.travel-source.estimated {
+  color: var(--ink-faint);
+}
+
+.travel-source.estimated::before {
+  background: var(--ink-faint);
+  opacity: 0.6;
+}
+
 .day-card {
   border: 1px solid var(--line);
   border-left: 4px solid var(--accent);

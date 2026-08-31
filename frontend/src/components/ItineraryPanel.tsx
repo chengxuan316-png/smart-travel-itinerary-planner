@@ -1,4 +1,5 @@
 import type { ItineraryResponse } from '../types/itinerary';
+import { isRoutedTravel } from '../types/itinerary';
 import DayCard from './DayCard';
 
 interface Props {
@@ -39,6 +40,12 @@ export default function ItineraryPanel({
         {meta.num_scheduled_pois} stops over {dayPlans.length} days · up to{' '}
         {preferences.daily_intensity_cap} a day · chosen from{' '}
         {meta.num_candidate_pois} candidates
+      </p>
+
+      <p className={`travel-source ${isRoutedTravel(meta) ? 'routed' : 'estimated'}`}>
+        {isRoutedTravel(meta)
+          ? `Times are real ${meta.travel_profile} routes`
+          : 'Times are estimated from straight-line distance'}
       </p>
 
       {dayPlans.map((day) => (

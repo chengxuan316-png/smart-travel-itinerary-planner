@@ -48,6 +48,13 @@ export interface ItineraryMeta {
   num_scheduled_pois: number;
   clustering_method: string;
   tsp_method_per_day: Record<string, string>;
+  /** "mapbox_matrix" when times are really routed, "haversine_estimate" otherwise. */
+  travel_source: string;
+  travel_profile: string;
+}
+
+export function isRoutedTravel(meta: ItineraryMeta): boolean {
+  return meta.travel_source === 'mapbox_matrix';
 }
 
 export interface ItineraryResponse {
