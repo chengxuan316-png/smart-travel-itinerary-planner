@@ -39,7 +39,10 @@ DROP_PENALTY_BASE = 100_000
 #: bonus and so become effectively undroppable.
 DROP_PENALTY_PER_SCORE = 1_000
 
-_SOLVER_TIME_LIMIT_MS = 200
+#: Guided local search always spends its whole budget, and this is paid per
+#: day of every plan. Schedules were byte-identical down to 30ms across the
+#: request shapes tried, so 60ms is margin rather than need.
+_SOLVER_TIME_LIMIT_MS = 60
 
 
 @dataclass(frozen=True)

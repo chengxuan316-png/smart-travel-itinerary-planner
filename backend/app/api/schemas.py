@@ -38,6 +38,10 @@ class Stop(BaseModel):
     avg_stay_minutes: int
     price_tier: str
     order_index: int
+    #: Clock times for this visit, as "HH:MM". Present once the day has been
+    #: scheduled against opening hours.
+    arrival_time: str
+    departure_time: str
 
 
 class RouteGeometry(BaseModel):
@@ -52,14 +56,32 @@ class RouteGeometry(BaseModel):
     coordinates: List[List[float]]
 
 
+class SkippedStop(BaseModel):
+    """A candidate that could not be fitted into the day.
+
+    Reported rather than silently omitted: "the bar you asked for opens at
+    18:00 and your day ends at 19:00" is information the traveller needs.
+    """
+
+    poi_id: str
+    name: str
+    opening_hours: str
+    reason: str
+
+
 class DayPlan(BaseModel):
     day_index: int
     district_label: str
     stops: List[Stop]
+    skipped: List[SkippedStop] = Field(default_factory=list)
     route_geojson: Optional[RouteGeometry] = None
     total_distance_km: float
     total_travel_minutes: int
     total_stay_minutes: int
+    #: When the day actually runs, "HH:MM", from the first arrival to the
+    #: last departure.
+    starts_at: Optional[str] = None
+    ends_at: Optional[str] = None
 
 
 class ItineraryMeta(BaseModel):
@@ -69,6 +91,7 @@ class ItineraryMeta(BaseModel):
     num_pois_in_dataset: int
     num_candidate_pois: int
     num_scheduled_pois: int
+    num_skipped_pois: int
     clustering_method: str
     tsp_method_per_day: Dict[int, str]
     #: Where travel times came from: real routing, or a straight-line

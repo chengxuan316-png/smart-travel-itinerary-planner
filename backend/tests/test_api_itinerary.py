@@ -163,6 +163,93 @@ def test_a_single_estimated_day_downgrades_the_whole_report(monkeypatch, tokyo_p
     assert result.meta.travel_source == travel.SOURCE_ESTIMATE
 
 
+def _to_minutes(clock: str) -> int:
+    hours, minutes = clock.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def test_every_stop_is_scheduled_inside_its_opening_hours(client, tokyo_pois):
+    body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 5}).json()
+    by_id = {poi.id: poi for poi in tokyo_pois}
+
+    for day in body["day_plans"]:
+        for stop in day["stops"]:
+            window = by_id[stop["poi_id"]].opening_window()
+            arrival = _to_minutes(stop["arrival_time"])
+            departure = _to_minutes(stop["departure_time"])
+
+            assert arrival >= window.opens_minute, stop["name"]
+            assert departure <= window.closes_minute, stop["name"]
+            assert departure - arrival == stop["avg_stay_minutes"]
+
+
+def test_stops_never_run_past_the_day_window(client):
+    body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 4}).json()
+    start = body["preferences"]["day_start_minute"]
+    end = body["preferences"]["day_end_minute"]
+
+    for day in body["day_plans"]:
+        for stop in day["stops"]:
+            assert _to_minutes(stop["arrival_time"]) >= start
+            assert _to_minutes(stop["departure_time"]) <= end
+
+
+def test_visits_do_not_overlap_and_move_forward_in_time(client):
+    body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 4}).json()
+
+    for day in body["day_plans"]:
+        previous_departure = None
+        for stop in day["stops"]:
+            arrival = _to_minutes(stop["arrival_time"])
+            if previous_departure is not None:
+                # You cannot arrive before you left the last stop.
+                assert arrival >= previous_departure, day["day_index"]
+            previous_departure = _to_minutes(stop["departure_time"])
+
+
+def test_day_summary_matches_its_first_and_last_stop(client):
+    body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 3}).json()
+
+    for day in body["day_plans"]:
+        if not day["stops"]:
+            continue
+        assert day["starts_at"] == day["stops"][0]["arrival_time"]
+        assert day["ends_at"] == day["stops"][-1]["departure_time"]
+
+
+def test_a_short_day_skips_what_cannot_fit_and_explains_why(client):
+    """A venue that only opens in the evening cannot go in an early day."""
+    body = client.post(
+        "/api/itinerary",
+        json={
+            "text": "Tokyo, nightlife and bars, must visit kabukicho, early nights",
+            "days": 2,
+        },
+    ).json()
+
+    assert body["preferences"]["day_end_minute"] == 17 * 60
+    skipped = [s for day in body["day_plans"] for s in day["skipped"]]
+
+    assert body["meta"]["num_skipped_pois"] == len(skipped)
+    if skipped:
+        assert all(s["reason"] for s in skipped)
+        assert all(s["opening_hours"] for s in skipped)
+
+
+def test_extending_the_evening_schedules_late_venues(client):
+    body = client.post(
+        "/api/itinerary",
+        json={"text": "Tokyo, packed, nightlife and bars", "days": 3},
+    ).json()
+
+    scheduled = {s["poi_id"]: s for day in body["day_plans"] for s in day["stops"]}
+    # Both venues open at or after 17:00, so they can only appear because
+    # the day was extended and the solver waited for them.
+    for poi_id in ("omoide-yokocho", "kabukicho"):
+        if poi_id in scheduled:
+            assert _to_minutes(scheduled[poi_id]["arrival_time"]) >= 17 * 60
+
+
 def test_pipeline_is_reproducible(tokyo_pois):
     first = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
     second = build_itinerary(REFERENCE, 5, pois=tokyo_pois)

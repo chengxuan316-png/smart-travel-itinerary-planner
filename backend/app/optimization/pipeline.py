@@ -14,11 +14,14 @@ from app.api.schemas import (
     ItineraryMeta,
     ItineraryResponse,
     RouteGeometry,
+    SkippedStop,
     Stop,
 )
 from app.candidates.filter import filter_pois
 from app.config import settings
+from app.models.hours import format_minutes
 from app.models.poi import POI, load_pois
+from app.models.preferences import Preferences
 from app.nlu.mock_parser import parse_preferences
 from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
@@ -26,12 +29,13 @@ from app.optimization.travel import (
     build_travel_matrices,
     path_totals,
 )
-from app.optimization.tsp import order_route
+from app.optimization.schedule import ScheduledStop, schedule_day
 
 CLUSTERING_METHOD = "kmeans"
 
 
-def _to_stop(poi: POI, order_index: int) -> Stop:
+def _to_stop(scheduled: ScheduledStop, order_index: int) -> Stop:
+    poi = scheduled.poi
     return Stop(
         poi_id=poi.id,
         name=poi.name,
@@ -44,6 +48,33 @@ def _to_stop(poi: POI, order_index: int) -> Stop:
         avg_stay_minutes=poi.avg_stay_minutes,
         price_tier=poi.price_tier,
         order_index=order_index,
+        arrival_time=format_minutes(scheduled.arrival_minute),
+        departure_time=format_minutes(scheduled.departure_minute),
+    )
+
+
+def _to_skipped(poi: POI, preferences: Preferences) -> SkippedStop:
+    """Explain why a stop did not make the day."""
+    window = poi.opening_window()
+    day_start = format_minutes(preferences.day_start_minute)
+    day_end = format_minutes(preferences.day_end_minute)
+
+    usable = window.clipped_to(
+        preferences.day_start_minute, preferences.day_end_minute
+    )
+    if usable.closes_minute - usable.opens_minute < poi.avg_stay_minutes:
+        reason = (
+            f"open {poi.opening_hours}, which leaves too little of a "
+            f"{day_start}-{day_end} day for a {poi.avg_stay_minutes} minute visit"
+        )
+    else:
+        reason = f"no time left in the {day_start}-{day_end} day"
+
+    return SkippedStop(
+        poi_id=poi.id,
+        name=poi.name,
+        opening_hours=poi.opening_hours,
+        reason=reason,
     )
 
 
@@ -76,6 +107,7 @@ def build_itinerary(
     tsp_methods: Dict[int, str] = {}
     travel_sources: set = set()
     scheduled = 0
+    skipped_total = 0
 
     day_order = sorted(clustered)
     # Fetched together: the round trips are independent, and doing them one
@@ -87,28 +119,38 @@ def build_itinerary(
     for day_index, matrix in zip(day_order, matrices):
         day_pois = clustered[day_index]
 
-        # Solve on travel time, not straight-line distance: minutes are what
-        # the traveller actually spends, and with real routing the two can
-        # disagree sharply.
-        ordered, _, method = order_route(day_pois, cost_matrix=matrix.minutes)
+        # Solved against the clock, not just distance: a stop has to be
+        # reachable while it is open and while the day is still running.
+        day = schedule_day(day_pois, matrix, preferences)
+        ordered = day.pois
 
         position = {poi.id: index for index, poi in enumerate(day_pois)}
         solved_order = [position[poi.id] for poi in ordered]
-        distance_km, travel_minutes = path_totals(matrix, solved_order)
+        distance_km, _ = path_totals(matrix, solved_order)
 
-        tsp_methods[day_index] = method
+        tsp_methods[day_index] = day.method
         travel_sources.add(matrix.source)
         scheduled += len(ordered)
+        skipped_total += len(day.dropped)
 
         day_plans.append(
             DayPlan(
                 day_index=day_index,
                 district_label=dominant_district(ordered),
-                stops=[_to_stop(poi, i) for i, poi in enumerate(ordered)],
+                stops=[_to_stop(stop, i) for i, stop in enumerate(day.stops)],
+                skipped=[_to_skipped(poi, preferences) for poi in day.dropped],
                 route_geojson=_route_geometry(ordered),
                 total_distance_km=round(distance_km, 2),
-                total_travel_minutes=round(travel_minutes),
+                total_travel_minutes=round(day.travel_minutes),
                 total_stay_minutes=sum(poi.avg_stay_minutes for poi in ordered),
+                starts_at=(
+                    format_minutes(day.stops[0].arrival_minute) if day.stops else None
+                ),
+                ends_at=(
+                    format_minutes(day.stops[-1].departure_minute)
+                    if day.stops
+                    else None
+                ),
             )
         )
 
@@ -119,6 +161,7 @@ def build_itinerary(
             num_pois_in_dataset=len(dataset),
             num_candidate_pois=len(candidates),
             num_scheduled_pois=scheduled,
+            num_skipped_pois=skipped_total,
             clustering_method=CLUSTERING_METHOD,
             tsp_method_per_day=tsp_methods,
             # If any day fell back, report the itinerary as estimated —

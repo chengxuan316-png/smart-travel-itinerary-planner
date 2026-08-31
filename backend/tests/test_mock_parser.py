@@ -87,6 +87,14 @@ def test_evening_phrasing_extends_the_day():
     assert parse_preferences("Tokyo, early nights please").day_end_minute == 17 * 60
 
 
+def test_an_explicit_day_end_beats_an_interest_word():
+    # "nightlife" names an interest and also hints at a late day; "early
+    # nights" is a direct statement about when the day ends, so it wins.
+    prefs = parse_preferences("Tokyo, nightlife and bars, early nights")
+    assert prefs.day_end_minute == 17 * 60
+    assert "nightlife" in prefs.tag_weights
+
+
 def test_explicit_clock_times_win():
     prefs = parse_preferences("Tokyo, start at 10:30, until 8pm")
     assert prefs.day_start_minute == 10 * 60 + 30

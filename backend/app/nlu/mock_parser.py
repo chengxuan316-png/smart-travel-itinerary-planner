@@ -188,12 +188,15 @@ def _extract_day_window(text: str) -> Tuple[int, int]:
     start = DEFAULT_DAY_START_MINUTE
     end = DEFAULT_DAY_END_MINUTE
 
-    for phrase, minute in _DAY_START_KEYWORDS:
+    # Longest phrase first, as with budget: "early nights" is a statement
+    # about the day's end, while "nightlife" mostly names an interest, and
+    # a request can contain both.
+    for phrase, minute in sorted(_DAY_START_KEYWORDS, key=lambda pair: -len(pair[0])):
         if phrase in text:
             start = minute
             break
 
-    for phrase, minute in _DAY_END_KEYWORDS:
+    for phrase, minute in sorted(_DAY_END_KEYWORDS, key=lambda pair: -len(pair[0])):
         if phrase in text:
             end = minute
             break
