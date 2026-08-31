@@ -22,8 +22,10 @@ Deliberately not real yet, by phase scope:
   the same `Preferences` shape — nothing downstream should need to change.
 - Travel time is estimated as great-circle distance over an average city speed. No road
   network, no transit, no traffic.
-- The map is the one piece never verified running: it needs a Mapbox token that the
-  project does not have. The app is built to work without one.
+- The map is verified working with a real Mapbox token: basemap, one coloured route line
+  and numbered markers per day, and sidebar-to-marker hover linking. The token lives in
+  `frontend/.env.local` (gitignored). The app still runs without one — the map area then
+  explains how to add it, since the itinerary is solved server-side either way.
 
 ## Project structure
 ```
