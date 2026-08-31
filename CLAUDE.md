@@ -13,27 +13,40 @@ itinerary itself.
 - LLM: Anthropic Claude API (NLU only)
 
 ## Current state
-Phase 1 is complete and runs end to end: free text → preferences → candidate filtering →
-day clustering → per-day route ordering → map and itinerary cards.
+**Phases 1 and 2 are complete.** The pipeline runs end to end: free text → preferences →
+candidate filtering → day clustering → time-window scheduling → map and timed itinerary
+cards. Single city (Tokyo), from a local POI dataset.
 
-Phase 2 is **complete**: real travel times (`app/optimization/travel.py`) and time-window
-scheduling (`app/optimization/schedule.py`). Days are solved as a TSP with time windows on
-the real travel matrix — every stop carries an arrival and departure time, and stops that
-cannot be fitted are dropped with a reason rather than failing the day.
+Phase 2 delivered three things: a real travel-time matrix (`optimization/travel.py`), a
+walk-or-transit mode choice (`optimization/distance.py`), and time-window scheduling
+(`optimization/schedule.py`).
 
-Deliberately not real yet, by phase scope:
-- The NLU layer is a **rule-based mock** (`app/nlu/mock_parser.py`). It must keep running
-  with **zero API keys configured**. Replacing it with a real Claude call means returning
-  the same `Preferences` shape — nothing downstream should need to change.
-- Travel times come from the Mapbox Matrix API (walking) when `MAPBOX_TOKEN` is set, and
-  fall back to a calibrated straight-line estimate otherwise. Mapbox has no transit
-  profile, so legs where transit would beat walking are re-costed with a speed-and-
-  overhead estimate. That is a mode-choice heuristic, not transit routing: no
-  timetables, stations or transfers. Real transit data is Phase 4.
-- The map is verified working with a real Mapbox token: basemap, one coloured route line
-  and numbered markers per day, and sidebar-to-marker hover linking. The token lives in
-  `frontend/.env.local` (gitignored). The app still runs without one — the map area then
-  explains how to add it, since the itinerary is solved server-side either way.
+### What is real
+- **Travel times.** Mapbox Matrix API, walking profile, when `MAPBOX_TOKEN` is set. Day
+  matrices are fetched concurrently and cached.
+- **Scheduling.** Days are solved as a TSP with time windows. Opening hours and the
+  traveller's day window are **hard constraints**; every stop carries an arrival and
+  departure time. A stop that cannot be fitted is dropped and reported with a reason
+  rather than failing the day or vanishing silently.
+- **Idle time is costed.** A soft penalty on how much of the day gets consumed, so the
+  solver will not buy a stop with hours of dead waiting unless the request actually asked
+  for it. Soft by design — it changes which feasible schedule wins, never feasibility.
+- **The map.** Verified against a real token: basemap, a coloured route line and numbered
+  markers per day, sidebar-to-marker hover. Token in `frontend/.env.local` (gitignored).
+
+### What is still approximated or mocked
+- **The NLU layer is a rule-based mock** (`nlu/mock_parser.py`) — the one piece of the
+  original architecture not yet real. It must keep running with **zero API keys
+  configured**. Swapping in a Claude call means returning the same `Preferences` shape;
+  nothing downstream should need to change.
+- **Transit is a heuristic, not routing.** Mapbox has no transit profile, so legs where
+  transit would beat walking are re-costed from distance at an assumed speed plus a
+  station overhead. No timetables, stations or transfers. Real transit data is Phase 4.
+- **Travel times fall back** to a calibrated straight-line estimate with no token, on any
+  API failure, and above the API's coordinate limit. The response reports which was used,
+  and a single estimated day downgrades the whole itinerary's reported precision.
+- **Everything runs without any token**: the itinerary is solved server-side either way,
+  and the map area explains how to add one.
 
 ## Project structure
 ```
@@ -180,5 +193,8 @@ keeps the offline estimate within ~15% of real walking times instead of 4x optim
 
 ## Later phases (do NOT implement yet — recorded as direction only)
 - ~~Phase 2: time-window constraints (VRPTW via OR-Tools), real travel-time matrix~~ (done)
-- Phase 3: drag-to-reorder + incremental re-optimization after locking a POI
-- Phase 4: live POI APIs, multi-city, user-preference embedding recommendations
+- **Phase 3 — next up: drag-to-reorder + incremental re-optimization after locking a POI.**
+  The seam for it exists: `schedule_day` already solves one day in isolation from a POI
+  list, a travel matrix and preferences, so re-solving a single edited day is cheap.
+- Phase 4: live POI APIs, multi-city, user-preference embedding recommendations, real
+  transit data (replacing the mode-choice heuristic in `distance.py`)
