@@ -1,21 +1,57 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
 import PreferenceInput from './components/PreferenceInput';
 import { ItineraryError, fetchItinerary } from './api/itineraryClient';
-import type { ItineraryResponse } from './types/itinerary';
+import type { DayEdit, ItineraryResponse } from './types/itinerary';
+
+interface PlanRequest {
+  text: string;
+  days: number;
+}
+
+/** Merge a rearranged day into the edits, keeping earlier pins on that day. */
+function withEdit(
+  edits: DayEdit[],
+  dayIndex: number,
+  order: string[],
+  placed: string,
+): DayEdit[] {
+  const existing = edits.find((edit) => edit.day_index === dayIndex);
+  const pinned = Array.from(new Set([...(existing?.pinned ?? []), placed]));
+  const updated: DayEdit = { day_index: dayIndex, order, pinned };
+
+  return existing
+    ? edits.map((edit) => (edit.day_index === dayIndex ? updated : edit))
+    : [...edits, updated];
+}
+
+function withoutPin(edits: DayEdit[], dayIndex: number, poiId: string): DayEdit[] {
+  return edits
+    .map((edit) =>
+      edit.day_index === dayIndex
+        ? { ...edit, pinned: edit.pinned.filter((id) => id !== poiId) }
+        : edit,
+    )
+    .filter((edit) => edit.pinned.length > 0);
+}
 
 export default function App() {
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [hoveredStopId, setHoveredStopId] = useState<string | null>(null);
+  const [dayEdits, setDayEdits] = useState<DayEdit[]>([]);
 
-  const handlePlan = useCallback(async (text: string, days: number) => {
+  // The request the current itinerary came from, so a rearrangement can be
+  // re-solved without making the traveller submit again.
+  const request = useRef<PlanRequest | null>(null);
+
+  const solve = useCallback(async (plan: PlanRequest, edits: DayEdit[]) => {
     setIsPlanning(true);
     setError(null);
     try {
-      setItinerary(await fetchItinerary(text, days));
+      setItinerary(await fetchItinerary(plan.text, plan.days, edits));
     } catch (caught) {
       setItinerary(null);
       setError(
@@ -28,6 +64,37 @@ export default function App() {
     }
   }, []);
 
+  const handlePlan = useCallback(
+    (text: string, days: number) => {
+      // A new request rebuilds the days from scratch, so edits made against
+      // the old grouping no longer describe anything.
+      request.current = { text, days };
+      setDayEdits([]);
+      void solve({ text, days }, []);
+    },
+    [solve],
+  );
+
+  const handleRearrange = useCallback(
+    (dayIndex: number, order: string[], placed: string) => {
+      if (!request.current) return;
+      const edits = withEdit(dayEdits, dayIndex, order, placed);
+      setDayEdits(edits);
+      void solve(request.current, edits);
+    },
+    [dayEdits, solve],
+  );
+
+  const handleRelease = useCallback(
+    (dayIndex: number, poiId: string) => {
+      if (!request.current) return;
+      const edits = withoutPin(dayEdits, dayIndex, poiId);
+      setDayEdits(edits);
+      void solve(request.current, edits);
+    },
+    [dayEdits, solve],
+  );
+
   const handleHoverStop = useCallback((poiId: string | null) => {
     setHoveredStopId(poiId);
   }, []);
@@ -38,8 +105,9 @@ export default function App() {
         <header className="masthead">
           <h1>Itinerary Planner</h1>
           <p>
-            Days are grouped by geography, then each day&rsquo;s stops are ordered
-            by a route solver — not written by a language model.
+            Days are grouped by geography and scheduled against opening hours by a
+            route solver. Drag a stop to place it yourself — the rest of the day
+            is re-solved around it.
           </p>
         </header>
 
@@ -50,6 +118,8 @@ export default function App() {
           error={error}
           isPlanning={isPlanning}
           onHoverStop={handleHoverStop}
+          onRearrange={handleRearrange}
+          onRelease={handleRelease}
         />
       </aside>
 

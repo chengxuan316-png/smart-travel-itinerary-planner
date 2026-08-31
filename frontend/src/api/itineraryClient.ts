@@ -1,4 +1,4 @@
-import type { ItineraryResponse } from '../types/itinerary';
+import type { DayEdit, ItineraryResponse } from '../types/itinerary';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
@@ -8,6 +8,7 @@ export class ItineraryError extends Error {}
 export async function fetchItinerary(
   text: string,
   days: number,
+  dayEdits: DayEdit[] = [],
   signal?: AbortSignal,
 ): Promise<ItineraryResponse> {
   let response: Response;
@@ -15,7 +16,7 @@ export async function fetchItinerary(
     response = await fetch(`${API_BASE_URL}/api/itinerary`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, days }),
+      body: JSON.stringify({ text, days, day_edits: dayEdits }),
       signal,
     });
   } catch (error) {

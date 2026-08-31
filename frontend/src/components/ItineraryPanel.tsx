@@ -7,6 +7,8 @@ interface Props {
   error: string | null;
   isPlanning: boolean;
   onHoverStop: (poiId: string | null) => void;
+  onRearrange: (dayIndex: number, order: string[], placed: string) => void;
+  onRelease: (dayIndex: number, poiId: string) => void;
 }
 
 export default function ItineraryPanel({
@@ -14,12 +16,16 @@ export default function ItineraryPanel({
   error,
   isPlanning,
   onHoverStop,
+  onRearrange,
+  onRelease,
 }: Props) {
   if (error) {
     return <p className="panel-message panel-error">{error}</p>;
   }
 
-  if (isPlanning) {
+  // Once there is an itinerary, keep it on screen while re-solving so a
+  // drag does not blank the panel it was dropped into.
+  if (isPlanning && !itinerary) {
     return <p className="panel-message">Clustering days and solving routes…</p>;
   }
 
@@ -35,7 +41,7 @@ export default function ItineraryPanel({
   const { meta, preferences, day_plans: dayPlans } = itinerary;
 
   return (
-    <div className="itinerary">
+    <div className={`itinerary ${isPlanning ? 'is-resolving' : ''}`}>
       <p className="solve-summary">
         {meta.num_scheduled_pois} stops over {dayPlans.length} days · up to{' '}
         {preferences.daily_intensity_cap} a day · chosen from{' '}
@@ -57,6 +63,9 @@ export default function ItineraryPanel({
           day={day}
           solver={meta.tsp_method_per_day[String(day.day_index)]}
           onHoverStop={onHoverStop}
+          onRearrange={onRearrange}
+          onRelease={onRelease}
+          isBusy={isPlanning}
         />
       ))}
     </div>

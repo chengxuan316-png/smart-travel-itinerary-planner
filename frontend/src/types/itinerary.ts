@@ -27,6 +27,15 @@ export interface Stop {
   /** Clock times, "HH:MM", from scheduling against opening hours. */
   arrival_time: string;
   departure_time: string;
+  /** True when the traveller placed this stop themselves. */
+  pinned: boolean;
+}
+
+/** One day as the traveller rearranged it, sent back with the next request. */
+export interface DayEdit {
+  day_index: number;
+  order: string[];
+  pinned: string[];
 }
 
 /** A candidate that could not be fitted into the day, and why. */

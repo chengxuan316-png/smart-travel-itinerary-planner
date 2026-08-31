@@ -6,6 +6,10 @@ interface Props {
   day: DayPlan;
   solver?: string;
   onHoverStop: (poiId: string | null) => void;
+  /** Called with the day's new order and the stop the traveller placed. */
+  onRearrange: (dayIndex: number, order: string[], placed: string) => void;
+  onRelease: (dayIndex: number, poiId: string) => void;
+  isBusy: boolean;
 }
 
 function formatMinutes(minutes: number): string {
@@ -15,9 +19,39 @@ function formatMinutes(minutes: number): string {
   return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
 
-export default function DayCard({ day, solver, onHoverStop }: Props) {
+/** The order with `from` lifted out and dropped at `to`. */
+function moved(order: string[], from: number, to: number): string[] {
+  const next = [...order];
+  const [lifted] = next.splice(from, 1);
+  next.splice(to, 0, lifted);
+  return next;
+}
+
+export default function DayCard({
+  day,
+  solver,
+  onHoverStop,
+  onRearrange,
+  onRelease,
+  isBusy,
+}: Props) {
   const [isOpen, setIsOpen] = useState(true);
+  const [draggingFrom, setDraggingFrom] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<number | null>(null);
   const color = dayColor(day.day_index);
+
+  const order = day.stops.map((stop) => stop.poi_id);
+
+  function place(from: number, to: number) {
+    if (from === to || to < 0 || to >= order.length) return;
+    onRearrange(day.day_index, moved(order, from, to), order[from]);
+  }
+
+  function handleDrop(to: number) {
+    if (draggingFrom !== null) place(draggingFrom, to);
+    setDraggingFrom(null);
+    setDropTarget(null);
+  }
 
   return (
     <article className="day-card" style={{ borderLeftColor: color }}>
@@ -42,22 +76,76 @@ export default function DayCard({ day, solver, onHoverStop }: Props) {
 
       {isOpen && (
         <ol className="stop-list">
-          {day.stops.map((stop) => (
+          {day.stops.map((stop, index) => (
             <li
               key={stop.poi_id}
+              draggable={!isBusy}
+              className={[
+                stop.pinned ? 'is-pinned' : '',
+                draggingFrom === index ? 'is-dragging' : '',
+                dropTarget === index && draggingFrom !== index ? 'is-drop-target' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               onMouseEnter={() => onHoverStop(stop.poi_id)}
               onMouseLeave={() => onHoverStop(null)}
+              onDragStart={() => setDraggingFrom(index)}
+              onDragEnd={() => {
+                setDraggingFrom(null);
+                setDropTarget(null);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDropTarget(index);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                handleDrop(index);
+              }}
             >
               <span className="stop-time">{stop.arrival_time}</span>
               <span className="stop-order" style={{ borderColor: color }}>
                 {stop.order_index + 1}
               </span>
               <span className="stop-body">
-                <span className="stop-name">{stop.name}</span>
+                <span className="stop-name">
+                  {stop.name}
+                  {stop.pinned && (
+                    <button
+                      type="button"
+                      className="pin-chip"
+                      onClick={() => onRelease(day.day_index, stop.poi_id)}
+                      disabled={isBusy}
+                      title="Release this stop and let the planner move it"
+                    >
+                      pinned ✕
+                    </button>
+                  )}
+                </span>
                 <span className="stop-meta">
                   until {stop.departure_time} · {stop.category.replace('_', ' ')} ·{' '}
                   {stop.district} · open {stop.opening_hours}
                 </span>
+              </span>
+              <span className="stop-move">
+                <button
+                  type="button"
+                  onClick={() => place(index, index - 1)}
+                  disabled={isBusy || index === 0}
+                  aria-label={`Move ${stop.name} earlier`}
+                  title="Move earlier"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => place(index, index + 1)}
+                  disabled={isBusy || index === day.stops.length - 1}
+                  aria-label={`Move ${stop.name} later`}
+                  title="Move later"
+                >
+                  ↓
+                </button>
               </span>
             </li>
           ))}

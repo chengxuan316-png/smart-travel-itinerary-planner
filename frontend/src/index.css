@@ -321,8 +321,91 @@ button {
   border-radius: 5px;
 }
 
+.stop-list li {
+  cursor: grab;
+  border: 1px solid transparent;
+}
+
 .stop-list li:hover {
   background: var(--paper);
+}
+
+.stop-list li.is-dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.stop-list li.is-drop-target {
+  border-color: var(--accent);
+  background: var(--paper);
+}
+
+.stop-list li.is-pinned {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.itinerary.is-resolving {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.pin-chip {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.32rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font-size: 0.63rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  vertical-align: 0.08em;
+}
+
+.pin-chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.stop-move {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.stop-list li:hover .stop-move,
+.stop-move:focus-within {
+  opacity: 1;
+}
+
+.stop-move button {
+  width: 1.15rem;
+  height: 0.95rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.stop-move button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.stop-move button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pin-chip:focus-visible,
+.stop-move button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .stop-time {
