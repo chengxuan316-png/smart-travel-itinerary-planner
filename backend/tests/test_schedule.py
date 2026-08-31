@@ -26,7 +26,7 @@ def even_matrix(size: int, minutes: float = 10.0) -> TravelMatrix:
 def test_stops_are_scheduled_within_their_opening_hours():
     pois = [
         make_poi("morning", 35.6, 139.7, opening_hours="09:00-11:00", avg_stay_minutes=30),
-        make_poi("afternoon", 35.6, 139.7, opening_hours="14:00-18:00", avg_stay_minutes=30),
+        make_poi("afternoon", 35.6, 139.7, opening_hours="11:00-18:00", avg_stay_minutes=30),
     ]
     result = schedule_day(pois, even_matrix(2), prefs())
 
@@ -34,13 +34,13 @@ def test_stops_are_scheduled_within_their_opening_hours():
     by_id = {s.poi.id: s for s in result.stops}
     assert 9 * 60 <= by_id["morning"].arrival_minute
     assert by_id["morning"].departure_minute <= 11 * 60
-    assert 14 * 60 <= by_id["afternoon"].arrival_minute
+    assert 11 * 60 <= by_id["afternoon"].arrival_minute
     assert by_id["afternoon"].departure_minute <= 18 * 60
 
 
 def test_visits_are_ordered_by_time():
     pois = [
-        make_poi("late", 35.6, 139.7, opening_hours="16:00-18:00", avg_stay_minutes=30),
+        make_poi("late", 35.6, 139.7, opening_hours="12:00-18:00", avg_stay_minutes=30),
         make_poi("early", 35.6, 139.7, opening_hours="09:00-10:30", avg_stay_minutes=30),
     ]
     result = schedule_day(pois, even_matrix(2), prefs())
@@ -74,15 +74,98 @@ def test_extending_the_day_rescues_a_late_stop():
 
 
 def test_waiting_for_a_place_to_open_is_allowed():
+    """Waiting is legal — it just has to be worth it.
+
+    Here the late stop is explicitly requested, so the solver accepts a
+    long gap to reach it rather than dropping it.
+    """
     pois = [
         make_poi("first", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
         make_poi("opens-late", 35.6, 139.7, opening_hours="15:00-18:00", avg_stay_minutes=30),
     ]
-    result = schedule_day(pois, even_matrix(2, minutes=5.0), prefs())
+    result = schedule_day(
+        pois, even_matrix(2, minutes=5.0), prefs(must_visit=["opens-late"])
+    )
 
     assert result.dropped == []
     late = next(s for s in result.stops if s.poi.id == "opens-late")
+    first = next(s for s in result.stops if s.poi.id == "first")
     assert late.arrival_minute >= 15 * 60
+    # The gap really is idle time, not travel.
+    assert late.arrival_minute - first.departure_minute > 60
+
+
+def test_a_long_wait_for_an_unwanted_stop_is_not_taken():
+    """The 298-minute-gap case, in miniature.
+
+    Nothing about the request asks for the late venue, so buying it with
+    hours of dead time is the wrong trade.
+    """
+    pois = [
+        make_poi("first", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
+        make_poi("opens-late", 35.6, 139.7, opening_hours="17:00-23:00", avg_stay_minutes=60),
+    ]
+    result = schedule_day(pois, even_matrix(2, minutes=5.0), prefs())
+
+    assert [p.id for p in result.dropped] == ["opens-late"]
+    assert [s.poi.id for s in result.stops] == ["first"]
+
+
+def test_a_wanted_stop_justifies_the_wait():
+    """Same shape, but the traveller asked for this kind of place."""
+    pois = [
+        make_poi("first", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
+        make_poi(
+            "opens-late",
+            35.6,
+            139.7,
+            category="nightlife",
+            tags=["nightlife"],
+            opening_hours="17:00-23:00",
+            avg_stay_minutes=60,
+        ),
+    ]
+    result = schedule_day(
+        pois,
+        even_matrix(2, minutes=5.0),
+        prefs(day_end_minute=23 * 60, tag_weights={"nightlife": 4.0}),
+    )
+
+    assert result.dropped == []
+    assert {s.poi.id for s in result.stops} == {"first", "opens-late"}
+
+
+def test_the_morning_is_not_thrown_away_to_hide_a_gap():
+    """Idle time is counted from the start of the traveller's day.
+
+    Penalising only the span between stops let the solver remove a midday
+    gap by starting hours late instead, which is the same dead time moved
+    to the morning.
+    """
+    pois = [
+        make_poi("anytime", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
+        make_poi("also-anytime", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
+    ]
+    result = schedule_day(pois, even_matrix(2, minutes=10.0), prefs())
+
+    assert len(result.stops) == 2
+    assert result.stops[0].arrival_minute == 9 * 60
+
+
+def test_a_long_visit_is_not_dropped_for_being_long():
+    """Time spent at a stop is not charged to the objective.
+
+    If it were, an interesting 90-minute museum would look more expensive
+    than a dull 20-minute one and get dropped first.
+    """
+    pois = [
+        make_poi("quick", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=20),
+        make_poi("long-museum", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=90),
+    ]
+    result = schedule_day(pois, even_matrix(2, minutes=10.0), prefs())
+
+    assert result.dropped == []
+    assert len(result.stops) == 2
 
 
 def test_too_many_stops_for_the_time_available_drops_some():

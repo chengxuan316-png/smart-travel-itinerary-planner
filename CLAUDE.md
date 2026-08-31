@@ -124,6 +124,18 @@ not a cleanup.
 - **Drop penalties scale with match score**, so the worst match goes first and must-visit
   POIs are effectively undroppable. A must-visit that genuinely cannot fit is still
   skipped — with an explanation.
+- **Idle time is charged from the start of the traveller's day, not from the first
+  stop.** A soft upper bound on the route's end cumul does this. Penalising only the
+  span between stops looks equivalent and is not: the solver then erases a midday gap
+  by starting hours late, which is the same dead time moved to the morning.
+- **Arc cost is travel only; time spent at a stop is deliberately out of the
+  objective.** It still drives the schedule through the Time dimension. Charging for it
+  would make a 90-minute museum look more expensive than a 20-minute landmark and get
+  it dropped for being worth visiting.
+- **The drop penalty and the idle penalty share one currency (minutes)** and are only
+  meaningful relative to each other. `DROP_PENALTY_BASE` reads as: a stop is worth
+  about this much dead time before dropping it is the better trade. Raising one
+  without the other silently changes whether late-opening venues survive.
 - **Keyword tables match longest phrase first.** "nightlife and bars, early nights"
   contains both an interest word and an explicit day-end statement; list order would
   otherwise decide which wins.
@@ -154,8 +166,9 @@ not a cleanup.
 
 Tuned constants, calibrated against real output — change them on evidence, not taste:
 `EXACT_SOLVE_MAX_POIS = 8` and `_SOLVER_TIME_LIMIT_MS = 60` (tsp.py),
-`DROP_PENALTY_BASE`, `DROP_PENALTY_PER_SCORE` and `_SOLVER_TIME_LIMIT_MS = 60`
-(schedule.py), the default day window in `preferences.py`,
+`IDLE_PENALTY_WEIGHT = 1`, `DROP_PENALTY_BASE = 200`, `DROP_PENALTY_PER_SCORE = 300`
+and `_SOLVER_TIME_LIMIT_MS = 60` (schedule.py), the default day window in
+`preferences.py`,
 `MAX_REDISTRIBUTION_KM = 4.0` (clustering.py), `STREET_DETOUR_FACTOR = 1.35` and
 `_PROFILE_SPEED_KMH` (travel.py), `TRANSIT_SPEED_KMH = 20.0` and
 `TRANSIT_OVERHEAD_MINUTES = 12.0` (distance.py — these two are the whole mode-choice

@@ -30,14 +30,27 @@ from app.optimization.travel import TravelMatrix
 METHOD_VRPTW = "ortools_vrptw"
 METHOD_TRIVIAL = "trivial"
 
-#: Cost of leaving a stop out, in minutes-equivalent. Far larger than any
-#: real day, so the solver only drops a stop it genuinely cannot fit.
-DROP_PENALTY_BASE = 100_000
+#: What one minute of the traveller's day costs, measured from when their
+#: day begins to when the last stop ends. Time windows stay hard
+#: constraints; this is what makes the solver care about *dead* time.
+#:
+#: Without it a day would idle five hours to reach a bar opening at 17:00,
+#: because waiting was free. Measuring from the stated day start rather than
+#: from the first arrival matters: penalising only the span between stops
+#: lets the solver "fix" a midday gap by starting at 13:52 instead, which
+#: removes the gap by throwing away the morning. Both are idle time, and
+#: this counts both.
+IDLE_PENALTY_WEIGHT = 1
 
-#: Added per point of match score, so when something has to give, it is the
-#: stop the traveller cared least about. Must-visit POIs carry a large score
-#: bonus and so become effectively undroppable.
-DROP_PENALTY_PER_SCORE = 1_000
+#: Cost of leaving a stop out, in the same minute currency. Read it as: a
+#: stop is worth roughly this much dead time before dropping it is the
+#: better trade.
+DROP_PENALTY_BASE = 200
+
+#: Added per point of match score, so a stop the traveller actually asked
+#: for justifies a much longer wait than a filler one. Must-visit POIs carry
+#: a large score bonus and stay effectively undroppable.
+DROP_PENALTY_PER_SCORE = 300
 
 #: Guided local search always spends its whole budget, and this is paid per
 #: day of every plan. Schedules were byte-identical down to 30ms across the
@@ -129,6 +142,17 @@ def schedule_day(
     manager = pywrapcp.RoutingIndexManager(size + 1, 1, dummy)
     routing = pywrapcp.RoutingModel(manager)
 
+    def travel_between(from_index: int, to_index: int) -> int:
+        """Just the trip, with the dummy node free at both ends."""
+        from_node = manager.IndexToNode(from_index)
+        to_node = manager.IndexToNode(to_index)
+        if from_node == dummy or to_node == dummy:
+            return 0
+
+        a = index_in_full[schedulable[from_node].id]
+        b = index_in_full[schedulable[to_node].id]
+        return int(round(matrix.minutes[a][b]))
+
     def elapsed(from_index: int, to_index: int) -> int:
         """Minutes spent at the origin plus the trip to the destination.
 
@@ -136,21 +160,19 @@ def schedule_day(
         enter, so the tour OR-Tools solves reads as a path.
         """
         from_node = manager.IndexToNode(from_index)
-        to_node = manager.IndexToNode(to_index)
         if from_node == dummy:
             return 0
+        return schedulable[from_node].avg_stay_minutes + travel_between(
+            from_index, to_index
+        )
 
-        service = schedulable[from_node].avg_stay_minutes
-        if to_node == dummy:
-            return service
-
-        a = index_in_full[schedulable[from_node].id]
-        b = index_in_full[schedulable[to_node].id]
-        return service + int(round(matrix.minutes[a][b]))
+    # Arc cost is travel only. Time spent *at* a stop must stay out of the
+    # objective: it belongs in the schedule, but charging for it would make
+    # a long visit look expensive and get it dropped for being interesting.
+    cost_index = routing.RegisterTransitCallback(travel_between)
+    routing.SetArcCostEvaluatorOfAllVehicles(cost_index)
 
     transit_index = routing.RegisterTransitCallback(elapsed)
-    routing.SetArcCostEvaluatorOfAllVehicles(transit_index)
-
     routing.AddDimension(
         transit_index,
         # Slack is waiting time: arriving before a place opens is allowed.
@@ -160,6 +182,14 @@ def schedule_day(
         "Time",
     )
     time_dimension = routing.GetDimensionOrDie("Time")
+
+    # Charge for how much of the traveller's day gets used up, so idle time
+    # is no longer free — whether it sits between two stops or in front of
+    # the first one. The windows stay hard constraints; this only changes
+    # which feasible schedule the solver prefers.
+    time_dimension.SetCumulVarSoftUpperBound(
+        routing.End(0), preferences.day_start_minute, IDLE_PENALTY_WEIGHT
+    )
 
     for node, poi in enumerate(schedulable):
         index = manager.NodeToIndex(node)
