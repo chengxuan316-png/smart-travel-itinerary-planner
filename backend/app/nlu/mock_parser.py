@@ -9,9 +9,14 @@ change when that happens.
 """
 
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
-from app.models.preferences import Preferences
+from app.models.hours import MINUTES_PER_DAY
+from app.models.preferences import (
+    DEFAULT_DAY_END_MINUTE,
+    DEFAULT_DAY_START_MINUTE,
+    Preferences,
+)
 
 DEFAULT_CITY = "Tokyo"
 DEFAULT_DAYS = 3
@@ -76,6 +81,36 @@ _LOW_MOBILITY_KEYWORDS = (
     "avoid walking",
 )
 
+#: Phrases that shift when the day begins, as minutes from midnight.
+_DAY_START_KEYWORDS: List[tuple] = [
+    ("very early", 7 * 60),
+    ("early start", 7 * 60),
+    ("early riser", 7 * 60),
+    ("start early", 7 * 60),
+    ("dawn", 6 * 60),
+    ("sunrise", 6 * 60),
+    ("late start", 11 * 60),
+    ("late starts", 11 * 60),
+    ("start late", 11 * 60),
+    ("sleep in", 11 * 60),
+    ("not a morning person", 11 * 60),
+    ("no early mornings", 10 * 60),
+    ("lazy morning", 11 * 60),
+]
+
+#: Phrases that shift when the day ends.
+_DAY_END_KEYWORDS: List[tuple] = [
+    ("late night", 23 * 60),
+    ("late nights", 23 * 60),
+    ("stay out late", 23 * 60),
+    ("evening", 21 * 60),
+    ("evenings", 21 * 60),
+    ("nightlife", 23 * 60),
+    ("early night", 17 * 60),
+    ("early nights", 17 * 60),
+    ("back early", 17 * 60),
+]
+
 _BUDGET_KEYWORDS: List[tuple] = [
     ("free", "free"),
     ("no budget", "free"),
@@ -126,6 +161,58 @@ def _extract_intensity_cap(text: str) -> int:
     return cap
 
 
+def _extract_explicit_time(text: str, markers: str) -> Optional[int]:
+    """Read an explicit clock time, e.g. "start at 10:30" or "until 9pm"."""
+    match = re.search(
+        rf"\b(?:{markers})\s+(\d{{1,2}})(?::(\d{{2}}))?\s*(am|pm)?", text
+    )
+    if not match:
+        return None
+
+    hour = int(match.group(1))
+    minute = int(match.group(2) or 0)
+    meridiem = match.group(3)
+
+    if meridiem == "pm" and hour < 12:
+        hour += 12
+    elif meridiem == "am" and hour == 12:
+        hour = 0
+
+    if hour > 24 or minute > 59:
+        return None
+    return min(hour * 60 + minute, MINUTES_PER_DAY)
+
+
+def _extract_day_window(text: str) -> Tuple[int, int]:
+    """When the traveller's day runs, defaulting to 09:00-19:00."""
+    start = DEFAULT_DAY_START_MINUTE
+    end = DEFAULT_DAY_END_MINUTE
+
+    for phrase, minute in _DAY_START_KEYWORDS:
+        if phrase in text:
+            start = minute
+            break
+
+    for phrase, minute in _DAY_END_KEYWORDS:
+        if phrase in text:
+            end = minute
+            break
+
+    explicit_start = _extract_explicit_time(text, r"start(?:ing)? at|from")
+    if explicit_start is not None:
+        start = explicit_start
+
+    explicit_end = _extract_explicit_time(text, r"until|till|til|end(?:ing)? at|back by")
+    if explicit_end is not None:
+        end = explicit_end
+
+    # A request that inverts the day is a parse failure, not an instruction;
+    # fall back rather than handing the solver an impossible window.
+    if end <= start:
+        return DEFAULT_DAY_START_MINUTE, DEFAULT_DAY_END_MINUTE
+    return start, end
+
+
 def _extract_budget_tier(text: str) -> str:
     # Longest phrase first, so "medium budget" wins over "budget".
     for phrase, tier in sorted(_BUDGET_KEYWORDS, key=lambda pair: -len(pair[0])):
@@ -172,6 +259,7 @@ def parse_preferences(text: str, days: Optional[int] = None) -> Preferences:
     lowered = text.lower()
 
     resolved_days = days if days is not None else (_extract_days(lowered) or DEFAULT_DAYS)
+    day_start, day_end = _extract_day_window(lowered)
 
     return Preferences(
         city=_extract_city(lowered),
@@ -181,4 +269,6 @@ def parse_preferences(text: str, days: Optional[int] = None) -> Preferences:
         must_visit=_extract_list_after(lowered, _MUST_VISIT_MARKERS),
         exclude=_extract_list_after(lowered, _EXCLUDE_MARKERS),
         budget_tier=_extract_budget_tier(lowered),
+        day_start_minute=day_start,
+        day_end_minute=day_end,
     )

@@ -63,6 +63,49 @@ def test_mobility_phrasing_is_not_read_as_an_exclusion():
     assert prefs.exclude == []
 
 
+def test_day_window_defaults_to_nine_to_seven():
+    prefs = parse_preferences("Tokyo trip")
+    assert prefs.day_start_minute == 9 * 60
+    assert prefs.day_end_minute == 19 * 60
+    assert prefs.day_length_minutes == 10 * 60
+
+
+def test_late_start_phrasing_shifts_the_morning():
+    assert parse_preferences("Tokyo, late starts").day_start_minute == 11 * 60
+    assert parse_preferences("Tokyo, we like to sleep in").day_start_minute == 11 * 60
+    # The end of the day is untouched.
+    assert parse_preferences("Tokyo, late starts").day_end_minute == 19 * 60
+
+
+def test_early_start_phrasing_shifts_the_morning():
+    assert parse_preferences("Tokyo, early start").day_start_minute == 7 * 60
+    assert parse_preferences("Tokyo, I'm an early riser").day_start_minute == 7 * 60
+
+
+def test_evening_phrasing_extends_the_day():
+    assert parse_preferences("Tokyo, we want nightlife").day_end_minute == 23 * 60
+    assert parse_preferences("Tokyo, early nights please").day_end_minute == 17 * 60
+
+
+def test_explicit_clock_times_win():
+    prefs = parse_preferences("Tokyo, start at 10:30, until 8pm")
+    assert prefs.day_start_minute == 10 * 60 + 30
+    assert prefs.day_end_minute == 20 * 60
+
+
+def test_explicit_time_overrides_a_phrase():
+    # "late starts" says 11:00, the explicit time says otherwise.
+    prefs = parse_preferences("Tokyo, late starts, but start at 08:00")
+    assert prefs.day_start_minute == 8 * 60
+
+
+def test_an_inverted_day_falls_back_to_the_default():
+    # A day that ends before it begins is a parse failure, not a request.
+    prefs = parse_preferences("Tokyo, start at 20:00, until 9am")
+    assert prefs.day_start_minute == 9 * 60
+    assert prefs.day_end_minute == 19 * 60
+
+
 def test_empty_text_still_produces_usable_defaults():
     prefs = parse_preferences("", days=4)
     assert prefs.city == "Tokyo"
