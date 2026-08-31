@@ -1,0 +1,176 @@
+import pytest
+
+from app.models.preferences import Preferences
+from app.optimization.schedule import METHOD_VRPTW, schedule_day
+from app.optimization.travel import TravelMatrix
+from tests.conftest import make_poi
+
+
+def prefs(**overrides) -> Preferences:
+    base = {"city": "Tokyo", "days": 1, "daily_intensity_cap": 8}
+    base.update(overrides)
+    return Preferences(**base)
+
+
+def matrix_of(minutes) -> TravelMatrix:
+    """A travel matrix with the given minutes and matching token distances."""
+    km = [[m / 12.0 for m in row] for row in minutes]
+    return TravelMatrix(minutes=minutes, kilometres=km, source="test")
+
+
+def even_matrix(size: int, minutes: float = 10.0) -> TravelMatrix:
+    grid = [[0.0 if i == j else minutes for j in range(size)] for i in range(size)]
+    return matrix_of(grid)
+
+
+def test_stops_are_scheduled_within_their_opening_hours():
+    pois = [
+        make_poi("morning", 35.6, 139.7, opening_hours="09:00-11:00", avg_stay_minutes=30),
+        make_poi("afternoon", 35.6, 139.7, opening_hours="14:00-18:00", avg_stay_minutes=30),
+    ]
+    result = schedule_day(pois, even_matrix(2), prefs())
+
+    assert result.dropped == []
+    by_id = {s.poi.id: s for s in result.stops}
+    assert 9 * 60 <= by_id["morning"].arrival_minute
+    assert by_id["morning"].departure_minute <= 11 * 60
+    assert 14 * 60 <= by_id["afternoon"].arrival_minute
+    assert by_id["afternoon"].departure_minute <= 18 * 60
+
+
+def test_visits_are_ordered_by_time():
+    pois = [
+        make_poi("late", 35.6, 139.7, opening_hours="16:00-18:00", avg_stay_minutes=30),
+        make_poi("early", 35.6, 139.7, opening_hours="09:00-10:30", avg_stay_minutes=30),
+    ]
+    result = schedule_day(pois, even_matrix(2), prefs())
+
+    assert [s.poi.id for s in result.stops] == ["early", "late"]
+    arrivals = [s.arrival_minute for s in result.stops]
+    assert arrivals == sorted(arrivals)
+
+
+def test_a_stop_that_cannot_fit_the_day_is_dropped():
+    # Opens at 18:00 and wants 90 minutes, on a day ending at 19:00.
+    pois = [
+        make_poi("open-all-day", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=60),
+        make_poi("night-bar", 35.6, 139.7, opening_hours="18:00-24:00", avg_stay_minutes=90),
+    ]
+    result = schedule_day(pois, even_matrix(2), prefs())
+
+    assert [p.id for p in result.dropped] == ["night-bar"]
+    assert [s.poi.id for s in result.stops] == ["open-all-day"]
+
+
+def test_extending_the_day_rescues_a_late_stop():
+    pois = [
+        make_poi("night-bar", 35.6, 139.7, opening_hours="18:00-24:00", avg_stay_minutes=90),
+    ]
+    tight = schedule_day(pois, even_matrix(1), prefs())
+    generous = schedule_day(pois, even_matrix(1), prefs(day_end_minute=23 * 60))
+
+    assert tight.stops == []
+    assert [s.poi.id for s in generous.stops] == ["night-bar"]
+
+
+def test_waiting_for_a_place_to_open_is_allowed():
+    pois = [
+        make_poi("first", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30),
+        make_poi("opens-late", 35.6, 139.7, opening_hours="15:00-18:00", avg_stay_minutes=30),
+    ]
+    result = schedule_day(pois, even_matrix(2, minutes=5.0), prefs())
+
+    assert result.dropped == []
+    late = next(s for s in result.stops if s.poi.id == "opens-late")
+    assert late.arrival_minute >= 15 * 60
+
+
+def test_too_many_stops_for_the_time_available_drops_some():
+    # Six stops, 90 minutes each, 40 minutes between: far past a 10-hour day.
+    pois = [
+        make_poi(f"p{i}", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=90)
+        for i in range(6)
+    ]
+    result = schedule_day(pois, even_matrix(6, minutes=40.0), prefs())
+
+    assert len(result.stops) < 6
+    assert len(result.dropped) == 6 - len(result.stops)
+
+    # Whatever survived must still fit the day end to end.
+    last = max(result.stops, key=lambda s: s.arrival_minute)
+    assert last.departure_minute <= 19 * 60
+
+
+def test_the_worst_match_is_dropped_first():
+    common = {"opening_hours": "24/7", "avg_stay_minutes": 200}
+    pois = [
+        make_poi("dull", 35.6, 139.7, category="landmark", **common),
+        make_poi("wanted", 35.6, 139.7, category="cafe", tags=["cafe"], **common),
+        make_poi("also-dull", 35.6, 139.7, category="landmark", **common),
+    ]
+    result = schedule_day(
+        pois, even_matrix(3, minutes=30.0), prefs(tag_weights={"cafe": 5.0})
+    )
+
+    assert len(result.stops) < 3
+    assert "wanted" in {s.poi.id for s in result.stops}
+
+
+def test_a_must_visit_survives_the_squeeze():
+    common = {"opening_hours": "24/7", "avg_stay_minutes": 200}
+    pois = [
+        make_poi("filler-a", 35.6, 139.7, **common),
+        make_poi("essential", 35.6, 139.7, **common),
+        make_poi("filler-b", 35.6, 139.7, **common),
+    ]
+    result = schedule_day(
+        pois, even_matrix(3, minutes=30.0), prefs(must_visit=["essential"])
+    )
+
+    assert "essential" in {s.poi.id for s in result.stops}
+
+
+def test_travel_time_is_reported_for_the_solved_order():
+    pois = [
+        make_poi(f"p{i}", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30)
+        for i in range(3)
+    ]
+    result = schedule_day(pois, even_matrix(3, minutes=10.0), prefs())
+
+    assert len(result.stops) == 3
+    assert result.travel_minutes == pytest.approx(20.0)  # two legs of ten
+    assert result.method == METHOD_VRPTW
+
+
+def test_empty_and_single_stop_days():
+    assert schedule_day([], even_matrix(0), prefs()).stops == []
+
+    solo = [make_poi("only", 35.6, 139.7, opening_hours="10:00-12:00")]
+    result = schedule_day(solo, even_matrix(1), prefs())
+    assert len(result.stops) == 1
+    assert result.stops[0].arrival_minute == 10 * 60
+
+
+def test_scheduling_is_reproducible():
+    pois = [
+        make_poi("a", 35.6, 139.7, opening_hours="09:00-13:00", avg_stay_minutes=40),
+        make_poi("b", 35.6, 139.7, opening_hours="12:00-17:00", avg_stay_minutes=40),
+        make_poi("c", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=40),
+    ]
+    first = schedule_day(pois, even_matrix(3), prefs())
+    second = schedule_day(pois, even_matrix(3), prefs())
+
+    assert [(s.poi.id, s.arrival_minute) for s in first.stops] == [
+        (s.poi.id, s.arrival_minute) for s in second.stops
+    ]
+
+
+def test_real_dataset_day_respects_hours(tokyo_pois):
+    asakusa = [p for p in tokyo_pois if p.district == "Asakusa"]
+    result = schedule_day(asakusa, even_matrix(len(asakusa), minutes=8.0), prefs())
+
+    for stop in result.stops:
+        window = stop.poi.opening_window()
+        assert stop.arrival_minute >= window.opens_minute, stop.poi.id
+        assert stop.departure_minute <= window.closes_minute, stop.poi.id
+        assert stop.departure_minute <= 19 * 60

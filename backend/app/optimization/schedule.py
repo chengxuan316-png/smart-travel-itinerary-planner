@@ -1,0 +1,214 @@
+"""Time-window scheduling for a single day.
+
+Phase 1 ordered a day's stops by travel cost alone, which could send you to
+a temple before it opens or a museum after it shuts. This solves the same
+route as a TSP with time windows: every stop must be reached while it is
+open and while the traveller's day is still running, allowing for how long
+they linger at each one.
+
+Two things follow from adding time:
+
+* A stop can become unschedulable — a bar opening at 18:00 cannot be fitted
+  into a day ending at 19:00 if you want an hour there. Those are dropped
+  rather than failing the whole day, and reported so the caller can say so.
+* Waiting is allowed. Arriving before a place opens is legal; the schedule
+  simply shows the wait.
+
+Pure: same stops, matrix and preferences in, same schedule out.
+"""
+
+from dataclasses import dataclass
+from typing import List, Optional, Sequence, Tuple
+
+from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+
+from app.candidates.filter import score_poi
+from app.models.poi import POI
+from app.models.preferences import Preferences
+from app.optimization.travel import TravelMatrix
+
+METHOD_VRPTW = "ortools_vrptw"
+METHOD_TRIVIAL = "trivial"
+
+#: Cost of leaving a stop out, in minutes-equivalent. Far larger than any
+#: real day, so the solver only drops a stop it genuinely cannot fit.
+DROP_PENALTY_BASE = 100_000
+
+#: Added per point of match score, so when something has to give, it is the
+#: stop the traveller cared least about. Must-visit POIs carry a large score
+#: bonus and so become effectively undroppable.
+DROP_PENALTY_PER_SCORE = 1_000
+
+_SOLVER_TIME_LIMIT_MS = 200
+
+
+@dataclass(frozen=True)
+class ScheduledStop:
+    poi: POI
+    arrival_minute: int
+
+    @property
+    def departure_minute(self) -> int:
+        return self.arrival_minute + self.poi.avg_stay_minutes
+
+
+@dataclass(frozen=True)
+class DaySchedule:
+    """A solved day: what to visit, when, and what would not fit."""
+
+    stops: List[ScheduledStop]
+    dropped: List[POI]
+    travel_minutes: float
+    method: str
+
+    @property
+    def pois(self) -> List[POI]:
+        return [stop.poi for stop in self.stops]
+
+
+def _fits_in_day(poi: POI, preferences: Preferences) -> bool:
+    """Whether a stop could be visited at all on a day this long.
+
+    Checked before building the model: an impossible window would make the
+    whole solve infeasible rather than costing one stop.
+    """
+    window = poi.opening_window().clipped_to(
+        preferences.day_start_minute, preferences.day_end_minute
+    )
+    return window.closes_minute - window.opens_minute >= poi.avg_stay_minutes
+
+
+def _latest_arrival(poi: POI, preferences: Preferences) -> int:
+    window = poi.opening_window().clipped_to(
+        preferences.day_start_minute, preferences.day_end_minute
+    )
+    return window.closes_minute - poi.avg_stay_minutes
+
+
+def _earliest_arrival(poi: POI, preferences: Preferences) -> int:
+    window = poi.opening_window().clipped_to(
+        preferences.day_start_minute, preferences.day_end_minute
+    )
+    return window.opens_minute
+
+
+def _travel_minutes_between(
+    matrix: TravelMatrix, order: Sequence[int]
+) -> float:
+    return sum(
+        matrix.minutes[order[i]][order[i + 1]] for i in range(len(order) - 1)
+    )
+
+
+def schedule_day(
+    pois: List[POI], matrix: TravelMatrix, preferences: Preferences
+) -> DaySchedule:
+    """Order and time a day's stops, dropping any that cannot be fitted."""
+    schedulable = [poi for poi in pois if _fits_in_day(poi, preferences)]
+    unschedulable = [poi for poi in pois if not _fits_in_day(poi, preferences)]
+
+    if not schedulable:
+        return DaySchedule([], list(pois), 0.0, METHOD_TRIVIAL)
+
+    if len(schedulable) == 1:
+        poi = schedulable[0]
+        return DaySchedule(
+            stops=[ScheduledStop(poi, _earliest_arrival(poi, preferences))],
+            dropped=unschedulable,
+            travel_minutes=0.0,
+            method=METHOD_TRIVIAL,
+        )
+
+    index_in_full = {poi.id: i for i, poi in enumerate(pois)}
+    size = len(schedulable)
+    dummy = size
+
+    manager = pywrapcp.RoutingIndexManager(size + 1, 1, dummy)
+    routing = pywrapcp.RoutingModel(manager)
+
+    def elapsed(from_index: int, to_index: int) -> int:
+        """Minutes spent at the origin plus the trip to the destination.
+
+        The dummy node is the open-path trick: it costs nothing to leave or
+        enter, so the tour OR-Tools solves reads as a path.
+        """
+        from_node = manager.IndexToNode(from_index)
+        to_node = manager.IndexToNode(to_index)
+        if from_node == dummy:
+            return 0
+
+        service = schedulable[from_node].avg_stay_minutes
+        if to_node == dummy:
+            return service
+
+        a = index_in_full[schedulable[from_node].id]
+        b = index_in_full[schedulable[to_node].id]
+        return service + int(round(matrix.minutes[a][b]))
+
+    transit_index = routing.RegisterTransitCallback(elapsed)
+    routing.SetArcCostEvaluatorOfAllVehicles(transit_index)
+
+    routing.AddDimension(
+        transit_index,
+        # Slack is waiting time: arriving before a place opens is allowed.
+        preferences.day_length_minutes,
+        preferences.day_end_minute,
+        False,  # the day does not start at time zero, it starts at day_start
+        "Time",
+    )
+    time_dimension = routing.GetDimensionOrDie("Time")
+
+    for node, poi in enumerate(schedulable):
+        index = manager.NodeToIndex(node)
+        time_dimension.CumulVar(index).SetRange(
+            _earliest_arrival(poi, preferences), _latest_arrival(poi, preferences)
+        )
+        # Dropping is allowed but expensive, and least expensive for the
+        # stops that matched the request worst.
+        penalty = DROP_PENALTY_BASE + int(
+            score_poi(poi, preferences) * DROP_PENALTY_PER_SCORE
+        )
+        routing.AddDisjunction([index], penalty)
+
+    for endpoint in (routing.Start(0), routing.End(0)):
+        time_dimension.CumulVar(endpoint).SetRange(
+            preferences.day_start_minute, preferences.day_end_minute
+        )
+
+    params = pywrapcp.DefaultRoutingSearchParameters()
+    params.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
+    )
+    params.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+    )
+    params.time_limit.FromMilliseconds(_SOLVER_TIME_LIMIT_MS)
+
+    solution = routing.SolveWithParameters(params)
+    if solution is None:
+        # No feasible ordering at all. Report it as everything dropped
+        # rather than raising: the day is simply empty.
+        return DaySchedule([], list(pois), 0.0, METHOD_VRPTW)
+
+    stops: List[ScheduledStop] = []
+    visited: List[int] = []
+    index = routing.Start(0)
+    while not routing.IsEnd(index):
+        node = manager.IndexToNode(index)
+        if node != dummy:
+            arrival = solution.Min(time_dimension.CumulVar(index))
+            stops.append(ScheduledStop(schedulable[node], arrival))
+            visited.append(index_in_full[schedulable[node].id])
+        index = solution.Value(routing.NextVar(index))
+
+    scheduled_ids = {stop.poi.id for stop in stops}
+    dropped = unschedulable + [
+        poi for poi in schedulable if poi.id not in scheduled_ids
+    ]
+
+    return DaySchedule(
+        stops=stops,
+        dropped=dropped,
+        travel_minutes=_travel_minutes_between(matrix, visited),
+        method=METHOD_VRPTW,
+    )
