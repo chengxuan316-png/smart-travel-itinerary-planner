@@ -1,0 +1,196 @@
+"""Real travel times between stops.
+
+This is the I/O half of the routing seam that `distance.py` defines. It asks
+the Mapbox Matrix API how long it actually takes to walk between stops, and
+falls back to the straight-line estimate whenever it cannot — no token, a
+network failure, an API error, or more stops than the API accepts.
+
+Falling back is always safe: the planner produces the same itinerary shape
+either way, just with rougher numbers, and the response says which was used.
+
+Unlike `clustering` and `tsp`, this module performs I/O by design. It hands
+back a plain matrix so the solvers stay pure.
+"""
+
+import logging
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import List, Optional, Sequence, Tuple
+
+import httpx
+
+from app.config import settings
+from app.optimization.distance import estimate_travel_minutes, haversine_km
+
+logger = logging.getLogger(__name__)
+
+SOURCE_MAPBOX = "mapbox_matrix"
+SOURCE_ESTIMATE = "haversine_estimate"
+
+_MATRIX_URL = "https://api.mapbox.com/directions-matrix/v1/mapbox"
+
+#: Mapbox accepts at most 25 coordinates per matrix request on the walking,
+#: cycling and driving profiles. A day never approaches this, but a caller
+#: that does gets the estimate rather than an error.
+MAX_MATRIX_POINTS = 25
+
+_TIMEOUT_SECONDS = 6.0
+
+#: Door-to-door speed per routing profile. `distance.py` stays generic; the
+#: profile is only known here.
+_PROFILE_SPEED_KMH = {"walking": 5.0, "cycling": 13.0, "driving": 20.0}
+_FALLBACK_SPEED_KMH = 5.0
+
+#: Streets do not run in straight lines. Calibrated against Mapbox walking
+#: results across central Tokyo, where routed distance ran about 1.3-1.5x
+#: the great-circle distance. Without it the estimate is optimistic in both
+#: distance and time, and a fallback itinerary would promise a pace the
+#: traveller cannot keep.
+STREET_DETOUR_FACTOR = 1.35
+
+
+@dataclass(frozen=True)
+class TravelMatrix:
+    """All-pairs travel cost between the points it was built from.
+
+    `minutes[i][j]` is the time from point i to point j. `source` records
+    where the numbers came from, so the API can report it honestly rather
+    than implying a precision it does not have.
+    """
+
+    minutes: List[List[float]]
+    kilometres: List[List[float]]
+    source: str
+
+    @property
+    def is_estimated(self) -> bool:
+        return self.source == SOURCE_ESTIMATE
+
+
+def _estimate_leg(
+    a: Tuple[float, float], b: Tuple[float, float], speed_kmh: float
+) -> Tuple[float, float]:
+    """Approximate street distance and time between two points."""
+    km = haversine_km(a[0], a[1], b[0], b[1]) * STREET_DETOUR_FACTOR
+    return km, estimate_travel_minutes(km, avg_speed_kmh=speed_kmh)
+
+
+def _estimated_matrix(
+    points: Sequence[Tuple[float, float]], profile: str = "walking"
+) -> TravelMatrix:
+    speed = _PROFILE_SPEED_KMH.get(profile, _FALLBACK_SPEED_KMH)
+    size = len(points)
+    minutes = [[0.0] * size for _ in range(size)]
+    kilometres = [[0.0] * size for _ in range(size)]
+
+    for i in range(size):
+        for j in range(i + 1, size):
+            km, mins = _estimate_leg(points[i], points[j], speed)
+            kilometres[i][j] = kilometres[j][i] = km
+            minutes[i][j] = minutes[j][i] = mins
+
+    return TravelMatrix(minutes=minutes, kilometres=kilometres, source=SOURCE_ESTIMATE)
+
+
+@lru_cache(maxsize=256)
+def _fetch_mapbox_matrix(
+    points: Tuple[Tuple[float, float], ...], token: str, profile: str
+) -> Optional[Tuple[Tuple[Tuple[float, ...], ...], Tuple[Tuple[float, ...], ...]]]:
+    """Call the Matrix API, or return None if it cannot be used.
+
+    Cached because the same day's stops are re-solved on every replan, and
+    walking times between fixed points do not change. Hashable arguments and
+    a tuple result are what make it cacheable.
+    """
+    # Mapbox wants lng,lat — the reverse of the (lat, lng) used everywhere
+    # else in this codebase. Same trap as the GeoJSON coordinate order.
+    coordinates = ";".join(f"{lng},{lat}" for lat, lng in points)
+    url = f"{_MATRIX_URL}/{profile}/{coordinates}"
+
+    try:
+        response = httpx.get(
+            url,
+            params={"annotations": "duration,distance", "access_token": token},
+            timeout=_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as error:
+        logger.warning("Mapbox matrix request failed (%s); estimating instead", error)
+        return None
+
+    if payload.get("code") != "Ok":
+        logger.warning(
+            "Mapbox matrix returned %s; estimating instead", payload.get("code")
+        )
+        return None
+
+    durations = payload.get("durations")
+    distances = payload.get("distances")
+    if not durations or not distances:
+        logger.warning("Mapbox matrix response missing annotations; estimating instead")
+        return None
+
+    return (
+        tuple(tuple(row) for row in durations),
+        tuple(tuple(row) for row in distances),
+    )
+
+
+def build_travel_matrix(
+    points: Sequence[Tuple[float, float]],
+    token: Optional[str] = None,
+    profile: Optional[str] = None,
+) -> TravelMatrix:
+    """Travel cost between every pair of (lat, lng) points.
+
+    Prefers real routed times; estimates from straight-line distance when
+    that is not possible.
+    """
+    if len(points) < 2:
+        size = len(points)
+        empty = [[0.0] * size for _ in range(size)]
+        return TravelMatrix(minutes=empty, kilometres=empty, source=SOURCE_ESTIMATE)
+
+    resolved_token = token if token is not None else settings.mapbox_token
+    resolved_profile = profile or settings.travel_profile
+
+    if not resolved_token or len(points) > MAX_MATRIX_POINTS:
+        return _estimated_matrix(points, resolved_profile)
+
+    fetched = _fetch_mapbox_matrix(
+        tuple(tuple(point) for point in points), resolved_token, resolved_profile
+    )
+    if fetched is None:
+        return _estimated_matrix(points, resolved_profile)
+
+    durations, distances = fetched
+
+    # A leg with no walkable route comes back as null; fall back to the
+    # estimate for that pair rather than discarding the whole matrix.
+    minutes: List[List[float]] = []
+    kilometres: List[List[float]] = []
+    for i, (duration_row, distance_row) in enumerate(zip(durations, distances)):
+        minute_row: List[float] = []
+        km_row: List[float] = []
+        for j, (seconds, metres) in enumerate(zip(duration_row, distance_row)):
+            if seconds is None or metres is None:
+                km, mins = _estimate_leg(
+                    points[i],
+                    points[j],
+                    _PROFILE_SPEED_KMH.get(resolved_profile, _FALLBACK_SPEED_KMH),
+                )
+                km_row.append(km)
+                minute_row.append(mins)
+            else:
+                km_row.append(metres / 1000.0)
+                minute_row.append(seconds / 60.0)
+        minutes.append(minute_row)
+        kilometres.append(km_row)
+
+    return TravelMatrix(minutes=minutes, kilometres=kilometres, source=SOURCE_MAPBOX)
+
+
+def clear_cache() -> None:
+    """Drop cached matrices. Used by tests; also useful if a profile changes."""
+    _fetch_mapbox_matrix.cache_clear()

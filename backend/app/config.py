@@ -14,5 +14,11 @@ class Settings(BaseSettings):
     cors_origins: List[str] = ["http://localhost:5173"]
     anthropic_api_key: Optional[str] = None
 
+    #: Enables real walking times from the Mapbox Matrix API. Without it the
+    #: planner falls back to estimating from straight-line distance.
+    mapbox_token: Optional[str] = None
+    #: Mapbox routing profile: walking, cycling, or driving.
+    travel_profile: str = "walking"
+
 
 settings = Settings()
