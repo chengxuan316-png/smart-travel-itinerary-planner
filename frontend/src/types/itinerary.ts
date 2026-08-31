@@ -24,6 +24,17 @@ export interface Stop {
   avg_stay_minutes: number;
   price_tier: string;
   order_index: number;
+  /** Clock times, "HH:MM", from scheduling against opening hours. */
+  arrival_time: string;
+  departure_time: string;
+}
+
+/** A candidate that could not be fitted into the day, and why. */
+export interface SkippedStop {
+  poi_id: string;
+  name: string;
+  opening_hours: string;
+  reason: string;
 }
 
 /** GeoJSON LineString. Coordinates are [lng, lat] — the reverse of Stop. */
@@ -36,16 +47,20 @@ export interface DayPlan {
   day_index: number;
   district_label: string;
   stops: Stop[];
+  skipped: SkippedStop[];
   route_geojson: RouteGeometry | null;
   total_distance_km: number;
   total_travel_minutes: number;
   total_stay_minutes: number;
+  starts_at: string | null;
+  ends_at: string | null;
 }
 
 export interface ItineraryMeta {
   num_pois_in_dataset: number;
   num_candidate_pois: number;
   num_scheduled_pois: number;
+  num_skipped_pois: number;
   clustering_method: string;
   tsp_method_per_day: Record<string, string>;
   /** "mapbox_matrix" when times are really routed, "haversine_estimate" otherwise. */

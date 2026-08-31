@@ -40,6 +40,9 @@ export default function ItineraryPanel({
         {meta.num_scheduled_pois} stops over {dayPlans.length} days · up to{' '}
         {preferences.daily_intensity_cap} a day · chosen from{' '}
         {meta.num_candidate_pois} candidates
+        {meta.num_skipped_pois > 0
+          ? ` · ${meta.num_skipped_pois} wouldn't fit the hours`
+          : ''}
       </p>
 
       <p className={`travel-source ${isRoutedTravel(meta) ? 'routed' : 'estimated'}`}>

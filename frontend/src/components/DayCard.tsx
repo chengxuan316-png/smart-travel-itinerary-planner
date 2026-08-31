@@ -33,8 +33,8 @@ export default function DayCard({ day, solver, onHoverStop }: Props) {
         <span className="day-heading">
           <span className="day-district">{day.district_label}</span>
           <span className="day-summary">
-            {day.stops.length} stops · {day.total_distance_km} km ·{' '}
-            {formatMinutes(day.total_travel_minutes + day.total_stay_minutes)}
+            {day.starts_at && day.ends_at ? `${day.starts_at}–${day.ends_at} · ` : ''}
+            {day.stops.length} stops · {day.total_distance_km} km
           </span>
         </span>
         <span className={`chevron ${isOpen ? 'open' : ''}`} aria-hidden="true" />
@@ -48,14 +48,15 @@ export default function DayCard({ day, solver, onHoverStop }: Props) {
               onMouseEnter={() => onHoverStop(stop.poi_id)}
               onMouseLeave={() => onHoverStop(null)}
             >
+              <span className="stop-time">{stop.arrival_time}</span>
               <span className="stop-order" style={{ borderColor: color }}>
                 {stop.order_index + 1}
               </span>
               <span className="stop-body">
                 <span className="stop-name">{stop.name}</span>
                 <span className="stop-meta">
-                  {stop.category.replace('_', ' ')} · {stop.district} ·{' '}
-                  {stop.avg_stay_minutes} min · {stop.opening_hours}
+                  until {stop.departure_time} · {stop.category.replace('_', ' ')} ·{' '}
+                  {stop.district} · open {stop.opening_hours}
                 </span>
               </span>
             </li>
@@ -63,9 +64,26 @@ export default function DayCard({ day, solver, onHoverStop }: Props) {
         </ol>
       )}
 
+      {isOpen && day.skipped.length > 0 && (
+        <div className="skipped">
+          <p className="skipped-heading">
+            {day.skipped.length === 1 ? "Couldn't fit" : "Couldn't fit these"}
+          </p>
+          <ul>
+            {day.skipped.map((skipped) => (
+              <li key={skipped.poi_id}>
+                <span className="skipped-name">{skipped.name}</span>
+                <span className="skipped-reason">{skipped.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {isOpen && solver && (
         <p className="day-solver">
-          travel {formatMinutes(day.total_travel_minutes)} · ordered by {solver}
+          {formatMinutes(day.total_travel_minutes)} travelling ·{' '}
+          {formatMinutes(day.total_stay_minutes)} at stops · scheduled by {solver}
         </p>
       )}
     </article>
