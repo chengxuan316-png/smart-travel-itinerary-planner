@@ -6,6 +6,8 @@ planner already consumes, and that every way the call can go wrong lands
 back on the mock instead of breaking the pipeline.
 """
 
+import os
+
 import anthropic
 import httpx
 import pytest
@@ -285,6 +287,111 @@ def test_a_nonsense_day_count_falls_back_to_the_default(monkeypatch, with_key):
     stub_parse(monkeypatch, wire(days=0))
 
     assert claude_parser.parse_preferences(REFERENCE).days == mock_parser.DEFAULT_DAYS
+
+
+def test_an_implausible_day_start_is_treated_as_no_cue(monkeypatch, with_key):
+    """Measured runs put "slow mornings" at 15:00 before the prompt was
+    anchored. Falling back beats clamping: 15:00 clamped to 12:00 is still
+    not a slow morning, and it would look deliberate."""
+    stub_parse(monkeypatch, wire(day_start_minute=15 * 60, day_end_minute=-1))
+
+    result = claude_parser.parse_preferences("slow mornings", days=3)
+
+    assert result.day_start_minute == DEFAULT_DAY_START_MINUTE
+
+
+def test_an_implausible_day_end_is_treated_as_no_cue(monkeypatch, with_key):
+    stub_parse(monkeypatch, wire(day_start_minute=-1, day_end_minute=8 * 60))
+
+    result = claude_parser.parse_preferences("early nights", days=3)
+
+    assert result.day_end_minute == DEFAULT_DAY_END_MINUTE
+
+
+def test_a_plausible_inferred_window_is_kept(monkeypatch, with_key):
+    stub_parse(monkeypatch, wire(day_start_minute=11 * 60, day_end_minute=23 * 60))
+
+    result = claude_parser.parse_preferences("late start, out till late", days=3)
+
+    assert (result.day_start_minute, result.day_end_minute) == (11 * 60, 23 * 60)
+
+
+# --- what the prompt actually elicits (live) ------------------------------
+#
+# These assert Claude's behaviour, not our mapping, so only a real call can
+# show them. They stay opt-in: the default suite must not touch the network.
+
+live = pytest.mark.skipif(
+    os.getenv("LIVE_NLU_TESTS") != "1",
+    reason="set LIVE_NLU_TESTS=1 to run the live API checks",
+)
+
+
+@pytest.fixture
+def live_key(monkeypatch):
+    """Restore the real key, which `offline_by_default` clears."""
+    from app.config import Settings
+
+    key = Settings().anthropic_api_key
+    if not key:
+        pytest.skip("no ANTHROPIC_API_KEY configured")
+    monkeypatch.setattr(settings, "anthropic_api_key", key)
+
+
+@live
+@pytest.mark.live
+def test_live_indirect_timing_cue_moves_the_day_start(live_key):
+    """"Not really morning people" names no hour but is still about the clock."""
+    result = claude_parser.parse_preferences(
+        "we're not really morning people, three days in Tokyo", days=3
+    )
+
+    assert result.day_start_minute > DEFAULT_DAY_START_MINUTE
+
+
+@live
+@pytest.mark.live
+def test_live_out_late_moves_the_day_end(live_key):
+    result = claude_parser.parse_preferences(
+        "Tokyo, we want to be out till late for the bar scene", days=2
+    )
+
+    assert result.day_end_minute > DEFAULT_DAY_END_MINUTE
+
+
+@live
+@pytest.mark.live
+def test_live_company_is_not_a_timing_cue(live_key):
+    """Travelling with a toddler says how busy a day is, not when it starts.
+
+    The guardrail has to stay meaningful: inferring a day window from this
+    would be inventing a constraint the traveller never gestured at.
+    """
+    result = claude_parser.parse_preferences(
+        "3 days in Tokyo with a toddler, nothing too intense, skip anything pricey",
+        days=3,
+    )
+
+    assert result.day_start_minute == DEFAULT_DAY_START_MINUTE
+    assert result.day_end_minute == DEFAULT_DAY_END_MINUTE
+
+
+@live
+@pytest.mark.live
+def test_live_negation_is_understood(live_key):
+    """The case keyword matching gets backwards.
+
+    The mock sees "intense" inside "nothing too intense" and returns the
+    packed cap of 7 — the opposite of what was asked.
+    """
+    text = "3 days in Tokyo with a toddler, nothing too intense, skip anything pricey"
+
+    result = claude_parser.parse_preferences(text, days=3)
+    from_mock = mock_parser.parse_preferences(text, days=3)
+
+    assert result.daily_intensity_cap <= 4
+    assert result.daily_intensity_cap < from_mock.daily_intensity_cap
+    assert result.budget_tier in ("free", "low")
 
 
 # --- the pipeline cannot tell which parser ran ----------------------------

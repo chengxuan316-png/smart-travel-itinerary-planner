@@ -11,11 +11,19 @@ from app.optimization import travel
 def offline_by_default(monkeypatch):
     """Keep the suite off the network.
 
-    A developer with MAPBOX_TOKEN set in .env would otherwise have every
-    pipeline test call the Matrix API — slow, flaky, and billable. Tests
-    that exercise the Mapbox path pass a token explicitly instead.
+    Every credential the app reads from .env has to be cleared here. With a
+    key present, pipeline tests would otherwise call the real API on every
+    run — slow, flaky, and billable. Tests that exercise a live path set the
+    credential back explicitly, or pass a stub.
+
+    This is easy to get wrong by omission: when the Claude parser was added,
+    only MAPBOX_TOKEN was cleared, so the first real ANTHROPIC_API_KEY put
+    the whole suite on the network — 10s to 48s, and one test failed because
+    Claude parsed a phrase differently from the mock. Add new credentials
+    here at the same time you add them to Settings.
     """
     monkeypatch.setattr(settings, "mapbox_token", None)
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
     travel.clear_cache()
 
 

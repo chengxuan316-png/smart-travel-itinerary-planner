@@ -91,6 +91,17 @@ _UNSET_MINUTE = -1
 
 _MAX_TOKENS = 2048
 
+#: Extraction, not composition — sampling variety is pure downside here.
+_TEMPERATURE = 0.0
+
+#: A day window the model infers has to stay usable. Measured runs put
+#: "slow mornings" at 15:00 often enough to matter, which is not a morning
+#: at all. Anything outside these bounds is treated as no cue rather than
+#: clamped, so a bad inference degrades to the default instead of to a
+#: quietly-wrong day.
+_EARLIEST_START, _LATEST_START = 5 * 60, 12 * 60
+_EARLIEST_END, _LATEST_END = 15 * 60, 24 * 60
+
 #: This sits in the request path of every plan, so a hung call must not hold
 #: the planner open. One retry, then fall back to the mock.
 _TIMEOUT_SECONDS = 10.0
@@ -103,10 +114,11 @@ itineraries, order stops, or schedule anything — a constraint solver does all
 of that from the fields you return. Your only job is to turn one line of
 natural language into those fields.
 
-Report only what the traveller actually said or clearly implied. When
-something is not mentioned, leave it at its empty value and let the system
-default apply. Do not invent interests, places, or constraints they did not
-express.
+Report what the traveller said, including what they clearly implied — "not
+morning people" is a statement about their day even though it names no hour.
+When they give no cue for a field at all, leave it at its empty value and let
+the system default apply. Do not invent interests, places, or constraints
+they never gestured at.
 
 Fields:
 - city: the destination they named, or "" if none.
@@ -124,9 +136,20 @@ Fields:
 - exclude: things they explicitly do not want. Empty if none.
 - budget_tier: free, low, medium or high, or "" if they signal no budget.
 - day_start_minute / day_end_minute: when their day runs, in minutes from
-  midnight (09:00 is 540), or -1 if they say nothing about timing. Set them
-  for phrases like "late start", "early riser", "we want nightlife", or
-  "back by six".
+  midnight (09:00 is 540), or -1 when there is no timing cue at all.
+  Infer these from any genuine cue about time of day or pace, whether it is
+  direct or indirect. "Back by six" and "we start at ten" are direct; "not
+  morning people", "slow mornings", "out till late" and "early nights" are
+  indirect but still about the clock, and you should act on them.
+  When a cue is indirect, move the window one step, not to an extreme: a
+  later start is 10:00 (600) or 11:00 (660), an earlier start 07:00 (420) or
+  08:00 (480), a later end 22:00 (1320) or 23:00 (1380), an earlier end
+  17:00 (1020). A start is never later than 12:00 and an end never earlier
+  than 15:00 — a sightseeing day has to be usable.
+  Do not derive a day window from anything that is not itself about timing —
+  a budget, a mood, an interest, or who they are travelling with. "With a
+  toddler" says how busy the day should be, not when it starts; leave both
+  at -1 in that case.
 
 Available tags: {tags}""".format(tags=", ".join(KNOWN_TAGS))
 
@@ -155,6 +178,18 @@ def is_available() -> bool:
     return bool(settings.anthropic_api_key)
 
 
+def _within(value: int, low: int, high: int, default: int) -> int:
+    """A stated minute if it is usable, otherwise the default.
+
+    An out-of-range answer means the cue was misread, so falling back beats
+    clamping: 15:00 clamped to 12:00 is still not the "slow morning" the
+    traveller asked for, and it would look deliberate.
+    """
+    if value == _UNSET_MINUTE or not (low <= value <= high):
+        return default
+    return value
+
+
 def _to_preferences(parsed: _ParsedRequest, days: Optional[int]) -> Preferences:
     """Build the planner's Preferences from Claude's narrower answer.
 
@@ -169,15 +204,14 @@ def _to_preferences(parsed: _ParsedRequest, days: Optional[int]) -> Preferences:
         if entry.tag in KNOWN_TAGS and entry.weight > 0:
             weights[entry.tag] = max(weights.get(entry.tag, 0.0), entry.weight)
 
-    start = (
-        parsed.day_start_minute
-        if parsed.day_start_minute != _UNSET_MINUTE
-        else DEFAULT_DAY_START_MINUTE
+    start = _within(
+        parsed.day_start_minute,
+        _EARLIEST_START,
+        _LATEST_START,
+        DEFAULT_DAY_START_MINUTE,
     )
-    end = (
-        parsed.day_end_minute
-        if parsed.day_end_minute != _UNSET_MINUTE
-        else DEFAULT_DAY_END_MINUTE
+    end = _within(
+        parsed.day_end_minute, _EARLIEST_END, _LATEST_END, DEFAULT_DAY_END_MINUTE
     )
     if end <= start:
         # Same treatment the mock gives an inverted day: a parse failure,
@@ -231,6 +265,7 @@ def parse_preferences(text: str, days: Optional[int] = None) -> Preferences:
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": text}],
             output_format=_ParsedRequest,
+            temperature=_TEMPERATURE,
         )
     except anthropic.AuthenticationError:
         logger.warning("Anthropic key rejected; parsing with the mock instead")
