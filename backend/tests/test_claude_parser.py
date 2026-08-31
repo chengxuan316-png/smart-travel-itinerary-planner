@@ -1,0 +1,307 @@
+"""Offline tests for the real NLU parser.
+
+No test here makes a network call. What matters is the two halves the live
+call cannot show: that a good response maps onto exactly the Preferences the
+planner already consumes, and that every way the call can go wrong lands
+back on the mock instead of breaking the pipeline.
+"""
+
+import anthropic
+import httpx
+import pytest
+from pydantic import ValidationError
+
+from app.config import settings
+from app.models.preferences import (
+    DEFAULT_DAY_END_MINUTE,
+    DEFAULT_DAY_START_MINUTE,
+    Preferences,
+)
+from app.nlu import claude_parser, mock_parser, parser
+from app.nlu.claude_parser import KNOWN_TAGS, _ParsedRequest
+
+REFERENCE = "Tokyo, 5 days, medium budget, relaxed, minimal walking, lots of cafes"
+
+
+def wire(**overrides) -> _ParsedRequest:
+    """A well-formed response of the shape Claude is constrained to."""
+    fields = {
+        "city": "Tokyo",
+        "days": 5,
+        "daily_intensity_cap": 3,
+        "tag_weights": [{"tag": "cafe", "weight": 3.0}],
+        "must_visit": [],
+        "exclude": [],
+        "budget_tier": "medium",
+        "day_start_minute": -1,
+        "day_end_minute": -1,
+    }
+    fields.update(overrides)
+    return _ParsedRequest.model_validate(fields)
+
+
+@pytest.fixture
+def with_key(monkeypatch):
+    monkeypatch.setattr(settings, "anthropic_api_key", "sk-ant-test")
+
+
+def stub_parse(monkeypatch, result):
+    """Replace the API call. `result` is returned, or raised if it is an error."""
+
+    class _Response:
+        def __init__(self, parsed):
+            self.parsed_output = parsed
+            self.stop_reason = "end_turn"
+
+    def fake(*args, **kwargs):
+        if isinstance(result, BaseException):
+            raise result
+        return result if hasattr(result, "stop_reason") else _Response(result)
+
+    monkeypatch.setattr(
+        "anthropic.resources.messages.Messages.parse", fake, raising=False
+    )
+
+
+# --- no key: the app runs exactly as it does today ------------------------
+
+
+def test_without_a_key_the_mock_runs(monkeypatch):
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
+
+    assert not claude_parser.is_available()
+    assert parser.active_mode() == parser.MODE_MOCK
+
+    from_dispatcher = parser.parse_preferences(REFERENCE, days=5)
+    from_mock = mock_parser.parse_preferences(REFERENCE, days=5)
+    assert from_dispatcher.model_dump() == from_mock.model_dump()
+
+
+def test_without_a_key_no_api_call_is_attempted(monkeypatch):
+    def explode(*args, **kwargs):
+        raise AssertionError("must not call the API without a key")
+
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    monkeypatch.setattr(
+        "anthropic.resources.messages.Messages.parse", explode, raising=False
+    )
+
+    assert claude_parser.parse_preferences(REFERENCE, days=5).city == "Tokyo"
+
+
+def test_with_a_key_the_dispatcher_selects_claude(with_key):
+    assert claude_parser.is_available()
+    assert parser.active_mode() == parser.MODE_CLAUDE
+
+
+# --- a good response maps onto the planner's Preferences ------------------
+
+
+def test_a_good_response_validates_as_preferences(monkeypatch, with_key):
+    stub_parse(monkeypatch, wire())
+
+    result = claude_parser.parse_preferences(REFERENCE, days=5)
+
+    assert isinstance(result, Preferences)
+    # Round-trips through the real schema, so downstream sees nothing new.
+    assert Preferences.model_validate(result.model_dump()) == result
+    assert result.city == "Tokyo"
+    assert result.days == 5
+    assert result.daily_intensity_cap == 3
+    assert result.tag_weights == {"cafe": 3.0}
+    assert result.budget_tier == "medium"
+
+
+def test_unstated_fields_fall_back_to_the_same_defaults_as_the_mock(
+    monkeypatch, with_key
+):
+    stub_parse(
+        monkeypatch,
+        wire(city="", daily_intensity_cap=0, budget_tier="", tag_weights=[]),
+    )
+
+    result = claude_parser.parse_preferences("something vague", days=3)
+
+    assert result.city == mock_parser.DEFAULT_CITY
+    assert result.daily_intensity_cap == mock_parser.DEFAULT_INTENSITY_CAP
+    assert result.budget_tier == mock_parser.DEFAULT_BUDGET_TIER
+    assert result.day_start_minute == DEFAULT_DAY_START_MINUTE
+    assert result.day_end_minute == DEFAULT_DAY_END_MINUTE
+    assert result.tag_weights == {}
+
+
+def test_a_day_window_is_carried_through(monkeypatch, with_key):
+    stub_parse(monkeypatch, wire(day_start_minute=11 * 60, day_end_minute=23 * 60))
+
+    result = claude_parser.parse_preferences("late starts, nightlife", days=2)
+
+    assert result.day_start_minute == 11 * 60
+    assert result.day_end_minute == 23 * 60
+
+
+def test_the_callers_day_count_wins(monkeypatch, with_key):
+    stub_parse(monkeypatch, wire(days=9))
+
+    assert claude_parser.parse_preferences(REFERENCE, days=4).days == 4
+
+
+def test_must_visit_and_exclude_are_normalised(monkeypatch, with_key):
+    stub_parse(
+        monkeypatch,
+        wire(must_visit=["  Senso-ji  ", ""], exclude=["Nightlife"]),
+    )
+
+    result = claude_parser.parse_preferences(REFERENCE, days=3)
+
+    assert result.must_visit == ["senso-ji"]
+    assert result.exclude == ["nightlife"]
+
+
+# --- the schema is what keeps the output usable ---------------------------
+
+
+def test_the_schema_rejects_a_tag_the_filter_cannot_score():
+    """An invented tag would validate and then silently weight nothing."""
+    with pytest.raises(ValidationError):
+        wire(tag_weights=[{"tag": "coffee-shops", "weight": 3.0}])
+
+
+def test_the_schema_rejects_an_unknown_budget_tier():
+    with pytest.raises(ValidationError):
+        wire(budget_tier="luxury")
+
+
+def test_every_known_tag_is_accepted_by_the_schema():
+    entry = wire(tag_weights=[{"tag": tag, "weight": 1.0} for tag in KNOWN_TAGS])
+    assert len(entry.tag_weights) == len(KNOWN_TAGS)
+
+
+def test_known_tags_match_the_dataset_vocabulary(tokyo_pois):
+    """The enum has to track the data, or weights stop matching anything."""
+    in_data = {poi.category for poi in tokyo_pois}
+    in_data |= {tag for poi in tokyo_pois for tag in poi.tags}
+    unknown = in_data - set(KNOWN_TAGS)
+
+    assert not unknown, f"dataset vocabulary missing from KNOWN_TAGS: {sorted(unknown)}"
+
+
+# --- every failure lands back on the mock ---------------------------------
+
+
+def status_error(kind, code: int):
+    """Build a real SDK error — they need a response carrying a request."""
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    response = httpx.Response(code, request=request, json={"error": {}})
+    return kind("api error", response=response, body=None)
+
+
+def api_failures():
+    return [
+        (anthropic.APIConnectionError(request=httpx.Request("POST", "https://x")), "connection"),
+        (status_error(anthropic.AuthenticationError, 401), "auth"),
+        (status_error(anthropic.RateLimitError, 429), "rate-limit"),
+        (status_error(anthropic.BadRequestError, 400), "bad-request"),
+        (status_error(anthropic.InternalServerError, 500), "server"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "failure", [f for f, _ in api_failures()], ids=[i for _, i in api_failures()]
+)
+def test_api_failures_fall_back_to_the_mock(monkeypatch, with_key, failure):
+    stub_parse(monkeypatch, failure)
+    expected = mock_parser.parse_preferences(REFERENCE, days=5)
+
+    result = claude_parser.parse_preferences(REFERENCE, days=5)
+    assert result.model_dump() == expected.model_dump()
+
+
+def test_an_unrecognised_error_is_not_swallowed(monkeypatch, with_key):
+    """Only known API failures degrade quietly.
+
+    A bug in our own code must surface rather than hide behind a
+    plausible-looking itinerary built from mock preferences.
+    """
+    stub_parse(monkeypatch, RuntimeError("something unexpected"))
+
+    with pytest.raises(RuntimeError):
+        claude_parser.parse_preferences(REFERENCE, days=5)
+
+
+def test_a_refusal_falls_back_to_the_mock(monkeypatch, with_key):
+    class _Refused:
+        parsed_output = None
+        stop_reason = "refusal"
+
+    stub_parse(monkeypatch, _Refused())
+
+    result = claude_parser.parse_preferences(REFERENCE, days=5)
+    assert result.model_dump() == mock_parser.parse_preferences(
+        REFERENCE, days=5
+    ).model_dump()
+
+
+def test_a_missing_parsed_output_falls_back(monkeypatch, with_key):
+    class _Empty:
+        parsed_output = None
+        stop_reason = "end_turn"
+
+    stub_parse(monkeypatch, _Empty())
+
+    assert claude_parser.parse_preferences(REFERENCE, days=5).city == "Tokyo"
+
+
+def test_a_malformed_parsed_output_falls_back(monkeypatch, with_key):
+    """Whatever comes back, it is not allowed to break the pipeline."""
+
+    class _Garbage:
+        tag_weights = "not a list"
+        city = 42
+
+    class _Response:
+        parsed_output = _Garbage()
+        stop_reason = "end_turn"
+
+    stub_parse(monkeypatch, _Response())
+
+    result = claude_parser.parse_preferences(REFERENCE, days=5)
+    assert isinstance(result, Preferences)
+    assert result.model_dump() == mock_parser.parse_preferences(
+        REFERENCE, days=5
+    ).model_dump()
+
+
+def test_an_inverted_day_window_is_treated_as_a_parse_failure(monkeypatch, with_key):
+    """Preferences rejects it outright, so it must be repaired before use."""
+    stub_parse(monkeypatch, wire(day_start_minute=20 * 60, day_end_minute=9 * 60))
+
+    result = claude_parser.parse_preferences(REFERENCE, days=5)
+
+    assert result.day_start_minute == DEFAULT_DAY_START_MINUTE
+    assert result.day_end_minute == DEFAULT_DAY_END_MINUTE
+
+
+def test_a_nonsense_day_count_falls_back_to_the_default(monkeypatch, with_key):
+    stub_parse(monkeypatch, wire(days=0))
+
+    assert claude_parser.parse_preferences(REFERENCE).days == mock_parser.DEFAULT_DAYS
+
+
+# --- the pipeline cannot tell which parser ran ----------------------------
+
+
+def test_the_itinerary_pipeline_is_unchanged_by_the_parser(monkeypatch, with_key, tokyo_pois):
+    from app.optimization.pipeline import build_itinerary
+
+    stub_parse(monkeypatch, wire())
+    with_claude = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
+
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
+    with_mock = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
+
+    # Same shape, same contract; only the parsed preferences may differ.
+    assert len(with_claude.day_plans) == len(with_mock.day_plans) == 5
+    assert with_claude.meta.num_pois_in_dataset == with_mock.meta.num_pois_in_dataset
+    for plan in with_claude.day_plans:
+        for stop in plan.stops:
+            assert stop.arrival_time and stop.departure_time

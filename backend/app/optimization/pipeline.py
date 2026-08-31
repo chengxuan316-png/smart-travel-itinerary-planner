@@ -23,7 +23,7 @@ from app.config import settings
 from app.models.hours import format_minutes
 from app.models.poi import POI, load_pois
 from app.models.preferences import Preferences
-from app.nlu.mock_parser import parse_preferences
+from app.nlu.parser import parse_preferences
 from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
     SOURCE_ESTIMATE,
