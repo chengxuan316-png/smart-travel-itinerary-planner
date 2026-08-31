@@ -44,8 +44,8 @@ export default function ItineraryPanel({
 
       <p className={`travel-source ${isRoutedTravel(meta) ? 'routed' : 'estimated'}`}>
         {isRoutedTravel(meta)
-          ? `Times are real ${meta.travel_profile} routes`
-          : 'Times are estimated from straight-line distance'}
+          ? `Real ${meta.travel_profile} routes · long legs assumed by transit`
+          : 'Estimated from straight-line distance'}
       </p>
 
       {dayPlans.map((day) => (

@@ -105,6 +105,46 @@ def test_estimate_uses_a_profile_appropriate_speed():
     assert driving.kilometres[0][2] == pytest.approx(walking.kilometres[0][2])
 
 
+def test_long_legs_are_recosted_as_transit(monkeypatch):
+    """Routed walking times survive on short legs and are replaced on long ones."""
+    from app.optimization.distance import TRANSIT_OVERHEAD_MINUTES, TRANSIT_SPEED_KMH
+
+    # Point 2 is deliberately far: a 6 km walk Mapbox reports as 72 minutes.
+    far = [SENSO_JI, NAKAMISE, (35.6595, 139.7005)]
+    payload = {
+        "code": "Ok",
+        "durations": [[0, 104.7, 4320.0], [104.7, 0, 4400.0], [4320.0, 4400.0, 0]],
+        "distances": [[0, 145.2, 6000.0], [145.2, 0, 6100.0], [6000.0, 6100.0, 0]],
+    }
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: response(200, payload))
+
+    matrix = build_travel_matrix(far, token="tok", profile="walking")
+
+    # Short leg: untouched.
+    assert matrix.minutes[0][1] == pytest.approx(104.7 / 60)
+    # Long leg: re-costed at transit speed, not left as a 72-minute walk.
+    assert matrix.minutes[0][2] == pytest.approx(
+        TRANSIT_OVERHEAD_MINUTES + 6.0 / TRANSIT_SPEED_KMH * 60
+    )
+    assert matrix.minutes[0][2] < 4320.0 / 60
+    # Distance is unchanged — only the time reflects the mode.
+    assert matrix.kilometres[0][2] == pytest.approx(6.0)
+
+
+def test_non_walking_profiles_are_not_recosted(monkeypatch):
+    payload = {
+        "code": "Ok",
+        "durations": [[0, 60.0, 900.0], [60.0, 0, 950.0], [900.0, 950.0, 0]],
+        "distances": [[0, 145.2, 6000.0], [145.2, 0, 6100.0], [6000.0, 6100.0, 0]],
+    }
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: response(200, payload))
+
+    matrix = build_travel_matrix(POINTS, token="tok", profile="cycling")
+
+    # Cycling was an explicit choice; a long leg stays a bike ride.
+    assert matrix.minutes[0][2] == pytest.approx(900.0 / 60)
+
+
 def test_falls_back_when_the_request_fails(monkeypatch):
     def boom(*args, **kwargs):
         raise httpx.ConnectError("no network")

@@ -17,6 +17,24 @@ EARTH_RADIUS_KM = 6371.0
 #: Deliberately conservative: it is an estimate, not a routing result.
 DEFAULT_AVG_SPEED_KMH = 15.0
 
+#: Above this distance, nobody walks — they take a train. Routing gives us
+#: walking times only, so past this point a walking figure stops describing
+#: what the traveller would actually do: a 5 km leg is a 60-minute walk on
+#: paper and a 15-minute train ride in practice.
+TRANSIT_THRESHOLD_KM = 1.5
+
+#: In-vehicle transit speed once moving.
+TRANSIT_SPEED_KMH = 20.0
+
+#: Fixed cost of using transit at all: walking to the station, waiting for a
+#: train, transferring, walking out the other end.
+#:
+#: Without it the cost curve inverts at the threshold — a 1.51 km hop came
+#: out at 4.5 minutes against 18 for a 1.50 km walk, so the solver was
+#: rewarded for travelling further and day routes inflated accordingly.
+#: These three constants are the whole mode-choice model; tune them together.
+TRANSIT_OVERHEAD_MINUTES = 12.0
+
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     """Great-circle distance between two coordinates, in kilometres."""
@@ -35,6 +53,35 @@ def estimate_travel_minutes(
     if avg_speed_kmh <= 0:
         raise ValueError("avg_speed_kmh must be positive")
     return (distance_km / avg_speed_kmh) * 60.0
+
+
+def is_transit_leg(distance_km: float) -> bool:
+    """Whether a leg is long enough that a traveller would take transit."""
+    return distance_km > TRANSIT_THRESHOLD_KM
+
+
+def transit_minutes(distance_km: float) -> float:
+    """Door-to-door transit time: the ride plus the overhead of taking it."""
+    return TRANSIT_OVERHEAD_MINUTES + estimate_travel_minutes(
+        distance_km, avg_speed_kmh=TRANSIT_SPEED_KMH
+    )
+
+
+def hybrid_leg_minutes(distance_km: float, walking_minutes: float) -> float:
+    """Time for one leg, costed by the mode the traveller would actually use.
+
+    Short legs keep their measured walking time. Past the threshold the leg
+    is priced as transit, because a walking figure for a cross-city hop
+    describes a trip nobody takes — but only when transit is genuinely
+    faster, so the choice can never make a leg look worse than walking it.
+
+    This is a mode-choice heuristic layered on walking data, not transit
+    routing: no timetables, no stations, no transfers. Real transit routing
+    is a later phase.
+    """
+    if not is_transit_leg(distance_km):
+        return walking_minutes
+    return min(walking_minutes, transit_minutes(distance_km))
 
 
 def distance_matrix(points: Sequence[Tuple[float, float]]) -> List[List[float]]:

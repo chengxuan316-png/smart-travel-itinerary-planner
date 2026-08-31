@@ -21,7 +21,11 @@ from typing import List, Optional, Sequence, Tuple
 import httpx
 
 from app.config import settings
-from app.optimization.distance import estimate_travel_minutes, haversine_km
+from app.optimization.distance import (
+    estimate_travel_minutes,
+    haversine_km,
+    hybrid_leg_minutes,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,25 +72,38 @@ class TravelMatrix:
         return self.source == SOURCE_ESTIMATE
 
 
+def _leg_minutes(distance_km: float, own_mode_minutes: float, profile: str) -> float:
+    """Apply the walk-or-transit rule, but only when the mode is walking.
+
+    Cycling and driving are explicit choices by the caller — a long leg on
+    those profiles is meant to be cycled or driven, not silently re-costed
+    as a train ride.
+    """
+    if profile != "walking":
+        return own_mode_minutes
+    return hybrid_leg_minutes(distance_km, own_mode_minutes)
+
+
 def _estimate_leg(
-    a: Tuple[float, float], b: Tuple[float, float], speed_kmh: float
+    a: Tuple[float, float], b: Tuple[float, float], profile: str
 ) -> Tuple[float, float]:
     """Approximate street distance and time between two points."""
+    speed = _PROFILE_SPEED_KMH.get(profile, _FALLBACK_SPEED_KMH)
     km = haversine_km(a[0], a[1], b[0], b[1]) * STREET_DETOUR_FACTOR
-    return km, estimate_travel_minutes(km, avg_speed_kmh=speed_kmh)
+    minutes = estimate_travel_minutes(km, avg_speed_kmh=speed)
+    return km, _leg_minutes(km, minutes, profile)
 
 
 def _estimated_matrix(
     points: Sequence[Tuple[float, float]], profile: str = "walking"
 ) -> TravelMatrix:
-    speed = _PROFILE_SPEED_KMH.get(profile, _FALLBACK_SPEED_KMH)
     size = len(points)
     minutes = [[0.0] * size for _ in range(size)]
     kilometres = [[0.0] * size for _ in range(size)]
 
     for i in range(size):
         for j in range(i + 1, size):
-            km, mins = _estimate_leg(points[i], points[j], speed)
+            km, mins = _estimate_leg(points[i], points[j], profile)
             kilometres[i][j] = kilometres[j][i] = km
             minutes[i][j] = minutes[j][i] = mins
 
@@ -176,16 +193,15 @@ def build_travel_matrix(
         km_row: List[float] = []
         for j, (seconds, metres) in enumerate(zip(duration_row, distance_row)):
             if seconds is None or metres is None:
-                km, mins = _estimate_leg(
-                    points[i],
-                    points[j],
-                    _PROFILE_SPEED_KMH.get(resolved_profile, _FALLBACK_SPEED_KMH),
-                )
+                km, mins = _estimate_leg(points[i], points[j], resolved_profile)
                 km_row.append(km)
                 minute_row.append(mins)
             else:
-                km_row.append(metres / 1000.0)
-                minute_row.append(seconds / 60.0)
+                km = metres / 1000.0
+                km_row.append(km)
+                minute_row.append(
+                    _leg_minutes(km, seconds / 60.0, resolved_profile)
+                )
         minutes.append(minute_row)
         kilometres.append(km_row)
 
