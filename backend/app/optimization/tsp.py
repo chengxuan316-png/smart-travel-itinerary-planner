@@ -36,9 +36,12 @@ METHOD_TRIVIAL = "trivial"
 #: precision either way.
 _COST_SCALE = 1000
 
-#: Guided local search converges on optimal within a few milliseconds at
-#: this problem size; the limit is a safety net, not a tuning knob.
-_SOLVER_TIME_LIMIT_MS = 300
+#: Guided local search never stops early — it always spends its whole
+#: budget — so this is paid in full on every day of every plan. At eight
+#: stops the optimum is reached in single-digit milliseconds; 60ms is a
+#: safety margin, and the brute-force comparison in the tests is what
+#: guarantees it is still enough.
+_SOLVER_TIME_LIMIT_MS = 60
 
 
 def _points(pois: Sequence[POI]) -> List[Tuple[float, float]]:

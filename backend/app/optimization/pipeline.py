@@ -23,7 +23,7 @@ from app.nlu.mock_parser import parse_preferences
 from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
     SOURCE_ESTIMATE,
-    build_travel_matrix,
+    build_travel_matrices,
     path_totals,
 )
 from app.optimization.tsp import order_route
@@ -77,13 +77,19 @@ def build_itinerary(
     travel_sources: set = set()
     scheduled = 0
 
-    for day_index in sorted(clustered):
+    day_order = sorted(clustered)
+    # Fetched together: the round trips are independent, and doing them one
+    # day at a time dominated the response.
+    matrices = build_travel_matrices(
+        [[(poi.lat, poi.lng) for poi in clustered[day]] for day in day_order]
+    )
+
+    for day_index, matrix in zip(day_order, matrices):
         day_pois = clustered[day_index]
 
         # Solve on travel time, not straight-line distance: minutes are what
         # the traveller actually spends, and with real routing the two can
         # disagree sharply.
-        matrix = build_travel_matrix([(poi.lat, poi.lng) for poi in day_pois])
         ordered, _, method = order_route(day_pois, cost_matrix=matrix.minutes)
 
         position = {poi.id: index for index, poi in enumerate(day_pois)}

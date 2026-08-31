@@ -13,6 +13,7 @@ back a plain matrix so the solvers stay pure.
 """
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import List, Optional, Sequence, Tuple
@@ -189,6 +190,29 @@ def build_travel_matrix(
         kilometres.append(km_row)
 
     return TravelMatrix(minutes=minutes, kilometres=kilometres, source=SOURCE_MAPBOX)
+
+
+def build_travel_matrices(
+    point_groups: Sequence[Sequence[Tuple[float, float]]],
+    token: Optional[str] = None,
+    profile: Optional[str] = None,
+) -> List[TravelMatrix]:
+    """Build several matrices at once, fetching them concurrently.
+
+    One matrix per day, requested in sequence, dominated a plan's response
+    time — each round trip to Mapbox costs far more than the solve that
+    follows it. The requests are independent, so they overlap.
+    """
+    if len(point_groups) < 2:
+        return [build_travel_matrix(group, token, profile) for group in point_groups]
+
+    with ThreadPoolExecutor(max_workers=min(len(point_groups), 8)) as pool:
+        return list(
+            pool.map(
+                lambda group: build_travel_matrix(group, token, profile),
+                point_groups,
+            )
+        )
 
 
 def path_totals(
