@@ -129,11 +129,19 @@ not a cleanup.
 - **Must-visit POIs bypass budget and exclusion filters** and carry a large score bonus so
   they are never trimmed or displaced. An explicit request outranks an inferred constraint.
 
+- **Long legs are costed as transit, not walking.** Routing returns walking times only, so
+  `hybrid_leg_minutes` takes `min(walk, transit)` per leg. There is deliberately **no
+  distance cut-off** — an earlier one made a 1.51 km hop cheaper than a 1.50 km walk, and
+  the solver exploited it. The station overhead is what keeps transit unattractive on
+  short legs, so the crossover emerges from the comparison and the cost stays continuous.
+  Only the walking profile is re-costed; cycling and driving are explicit choices.
+
 Tuned constants, calibrated against real output — change them on evidence, not taste:
 `EXACT_SOLVE_MAX_POIS = 8` and `_SOLVER_TIME_LIMIT_MS = 60` (tsp.py),
 `MAX_REDISTRIBUTION_KM = 4.0` (clustering.py), `STREET_DETOUR_FACTOR = 1.35` and
-`_PROFILE_SPEED_KMH` (travel.py), and the pacing → stops-per-day table in
-`mock_parser.py`.
+`_PROFILE_SPEED_KMH` (travel.py), `TRANSIT_SPEED_KMH = 20.0` and
+`TRANSIT_OVERHEAD_MINUTES = 12.0` (distance.py — these two are the whole mode-choice
+model, tune them together), and the pacing → stops-per-day table in `mock_parser.py`.
 
 The solver budget and the detour factor are both load-bearing: guided local search always
 spends its whole budget, so raising it slows every request; and the detour factor is what

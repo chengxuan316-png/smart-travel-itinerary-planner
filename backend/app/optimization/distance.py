@@ -17,22 +17,17 @@ EARTH_RADIUS_KM = 6371.0
 #: Deliberately conservative: it is an estimate, not a routing result.
 DEFAULT_AVG_SPEED_KMH = 15.0
 
-#: Above this distance, nobody walks — they take a train. Routing gives us
-#: walking times only, so past this point a walking figure stops describing
-#: what the traveller would actually do: a 5 km leg is a 60-minute walk on
-#: paper and a 15-minute train ride in practice.
-TRANSIT_THRESHOLD_KM = 1.5
-
 #: In-vehicle transit speed once moving.
 TRANSIT_SPEED_KMH = 20.0
 
 #: Fixed cost of using transit at all: walking to the station, waiting for a
 #: train, transferring, walking out the other end.
 #:
-#: Without it the cost curve inverts at the threshold — a 1.51 km hop came
-#: out at 4.5 minutes against 18 for a 1.50 km walk, so the solver was
-#: rewarded for travelling further and day routes inflated accordingly.
-#: These three constants are the whole mode-choice model; tune them together.
+#: This is what makes the mode choice work without a distance cut-off. It
+#: keeps transit expensive on short legs, so the crossover falls out of the
+#: comparison itself rather than being asserted — around 1.3 km on typical
+#: walking speeds, and sooner on legs where the walking route is awkward.
+#: These two constants are the whole mode-choice model; tune them together.
 TRANSIT_OVERHEAD_MINUTES = 12.0
 
 
@@ -55,11 +50,6 @@ def estimate_travel_minutes(
     return (distance_km / avg_speed_kmh) * 60.0
 
 
-def is_transit_leg(distance_km: float) -> bool:
-    """Whether a leg is long enough that a traveller would take transit."""
-    return distance_km > TRANSIT_THRESHOLD_KM
-
-
 def transit_minutes(distance_km: float) -> float:
     """Door-to-door transit time: the ride plus the overhead of taking it."""
     return TRANSIT_OVERHEAD_MINUTES + estimate_travel_minutes(
@@ -67,20 +57,26 @@ def transit_minutes(distance_km: float) -> float:
     )
 
 
-def hybrid_leg_minutes(distance_km: float, walking_minutes: float) -> float:
-    """Time for one leg, costed by the mode the traveller would actually use.
+def is_transit_leg(distance_km: float, walking_minutes: float) -> bool:
+    """Whether transit beats walking for this leg."""
+    return transit_minutes(distance_km) < walking_minutes
 
-    Short legs keep their measured walking time. Past the threshold the leg
-    is priced as transit, because a walking figure for a cross-city hop
-    describes a trip nobody takes — but only when transit is genuinely
-    faster, so the choice can never make a leg look worse than walking it.
+
+def hybrid_leg_minutes(distance_km: float, walking_minutes: float) -> float:
+    """Time for one leg, costed by whichever mode is actually faster.
+
+    Routing gives walking times only, so a cross-city leg arrives priced as
+    a walk nobody would take. Comparing against a transit estimate fixes
+    that without asserting a distance cut-off: the station overhead keeps
+    transit unattractive on short legs, so the crossover emerges from the
+    comparison. That leaves the cost continuous — no step where travelling
+    slightly further suddenly becomes cheaper — and lets an awkward walking
+    route tip to transit at a shorter distance than a clean one.
 
     This is a mode-choice heuristic layered on walking data, not transit
     routing: no timetables, no stations, no transfers. Real transit routing
     is a later phase.
     """
-    if not is_transit_leg(distance_km):
-        return walking_minutes
     return min(walking_minutes, transit_minutes(distance_km))
 
 

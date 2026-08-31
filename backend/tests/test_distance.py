@@ -3,7 +3,6 @@ import pytest
 from app.optimization.distance import (
     TRANSIT_OVERHEAD_MINUTES,
     TRANSIT_SPEED_KMH,
-    TRANSIT_THRESHOLD_KM,
     distance_matrix,
     estimate_travel_minutes,
     haversine_km,
@@ -54,36 +53,58 @@ def test_distance_matrix_is_symmetric_with_zero_diagonal():
             assert matrix[i][j] == pytest.approx(matrix[j][i])
 
 
+def walk_minutes(km: float) -> float:
+    """Walking time at a typical pace, for legs without routed data."""
+    return estimate_travel_minutes(km, avg_speed_kmh=5.0)
+
+
 def test_short_leg_keeps_its_walking_time():
-    walking = 12.0
+    walking = walk_minutes(0.8)
     assert hybrid_leg_minutes(0.8, walking) == walking
-    assert not is_transit_leg(0.8)
+    assert not is_transit_leg(0.8, walking)
 
 
-def test_long_leg_switches_to_transit_speed():
+def test_long_leg_switches_to_transit():
     # A 5 km leg is a 60-minute walk on paper; nobody does that.
-    walking = 60.0
+    walking = walk_minutes(5.0)
     result = hybrid_leg_minutes(5.0, walking)
 
-    assert is_transit_leg(5.0)
+    assert is_transit_leg(5.0, walking)
     assert result == pytest.approx(
         TRANSIT_OVERHEAD_MINUTES + 5.0 / TRANSIT_SPEED_KMH * 60
     )
     assert result < walking
 
 
-def test_switch_point_is_exactly_the_threshold():
-    walking = 99.0
-    just_under = TRANSIT_THRESHOLD_KM - 0.001
-    just_over = TRANSIT_THRESHOLD_KM + 0.001
+def test_crossover_falls_out_of_the_comparison():
+    """No cut-off is asserted: the modes simply cross where they cross.
 
-    # At the threshold itself the leg is still walked.
-    assert hybrid_leg_minutes(TRANSIT_THRESHOLD_KM, walking) == walking
-    assert hybrid_leg_minutes(just_under, walking) == walking
-    assert hybrid_leg_minutes(just_over, walking) != walking
-    assert hybrid_leg_minutes(just_over, walking) == pytest.approx(
-        transit_minutes(just_over)
+    With a 12-minute overhead, 5 km/h walking and 20 km/h transit that lands
+    near 1.3 km — walking below, transit above, and equal in between.
+    """
+    assert not is_transit_leg(1.0, walk_minutes(1.0))
+    assert is_transit_leg(2.0, walk_minutes(2.0))
+
+    crossover = next(
+        km / 100 for km in range(1, 500) if is_transit_leg(km / 100, walk_minutes(km / 100))
     )
+    assert 1.2 < crossover < 1.5
+
+
+def test_cost_is_continuous_across_the_crossover():
+    """The reason for dropping the threshold: no step where going slightly
+    further suddenly gets cheaper, which the solver would exploit."""
+    step = 0.01
+    previous = hybrid_leg_minutes(0.5, walk_minutes(0.5))
+
+    km = 0.5
+    while km < 4.0:
+        km += step
+        current = hybrid_leg_minutes(km, walk_minutes(km))
+        # Never cheaper than the shorter leg, and never a visible jump.
+        assert current >= previous - 1e-9, f"cost fell going from {km - step} to {km}"
+        assert current - previous < 0.5
+        previous = current
 
 
 def test_transit_includes_the_overhead_of_taking_it():
@@ -92,32 +113,20 @@ def test_transit_includes_the_overhead_of_taking_it():
     assert transit_minutes(5.0) > 5.0 / TRANSIT_SPEED_KMH * 60
 
 
-def test_transit_is_faster_than_walking_past_the_threshold():
-    # The rule only ever makes a long leg cheaper, never more expensive.
-    for km in (2.0, 5.0, 12.0):
-        walking = estimate_travel_minutes(km, avg_speed_kmh=5.0)
-        assert hybrid_leg_minutes(km, walking) < walking
-
-
 def test_a_leg_is_never_costed_above_walking_it():
-    """Guards the perverse incentive that the overhead was added to remove.
-
-    Without the min(), a leg just past the threshold cost 4.5 minutes
-    against 18 for one just under it, so the solver preferred longer routes.
-    """
-    for km in (1.6, 1.8, 2.2):
-        walking = estimate_travel_minutes(km, avg_speed_kmh=5.0)
+    for km in (0.4, 1.6, 2.2, 9.0):
+        walking = walk_minutes(km)
         assert hybrid_leg_minutes(km, walking) <= walking
 
 
-def test_crossing_the_threshold_does_not_get_much_cheaper():
-    """A step down at the threshold is unavoidable with a fixed cut-off, but
-    it has to stay small or the solver exploits it."""
-    under = estimate_travel_minutes(TRANSIT_THRESHOLD_KM, avg_speed_kmh=5.0)
-    over_km = TRANSIT_THRESHOLD_KM + 0.01
-    over = hybrid_leg_minutes(over_km, estimate_travel_minutes(over_km, avg_speed_kmh=5.0))
+def test_an_awkward_walking_route_tips_to_transit_sooner():
+    """Same distance, different walking route quality.
 
-    assert under - over < 3.0
+    A 1 km leg with a clean route stays walked; one that routing says takes
+    25 minutes — a river or a rail cutting in the way — switches to transit.
+    """
+    assert not is_transit_leg(1.0, 12.0)
+    assert is_transit_leg(1.0, 25.0)
 
 
 def test_path_length_sums_consecutive_legs():
