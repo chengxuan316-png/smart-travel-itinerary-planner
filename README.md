@@ -20,11 +20,12 @@ visit them in are all decided by classical algorithms.
   (scikit-learn)
         │
         ▼
-  Ordering  ─────────►  open-path TSP per day, minimising real walking time
-  (OR-Tools)            ≤8 stops exact · >8 nearest-neighbour + 2-opt
+  Scheduling  ───────►  open-path TSP with time windows, on real travel time
+  (OR-Tools)            respects opening hours + the traveller's day window;
+                        stops that cannot fit are dropped with a reason
         │
         ▼
-  Map + itinerary cards
+  Map + timed itinerary cards
 ```
 
 ## Status
@@ -34,14 +35,20 @@ Working end to end, single city (Tokyo), from a local POI dataset.
 - The NLU layer is a **rule-based mock** — no API key needed, no Claude call yet.
 - Travel times are **real walking routes** from the Mapbox Matrix API when `MAPBOX_TOKEN`
   is set, and a calibrated straight-line estimate otherwise. The response and the UI say
-  which was used. Mapbox has no transit profile, so long cross-city legs read as walks.
-- Not built yet, by design: time-window constraints, drag-to-reorder, live POI APIs,
+  which was used.
+- Days are scheduled against the clock: every stop has an arrival and departure time
+  inside its opening hours, and anything that cannot be fitted is reported with the
+  reason rather than quietly dropped.
+- Legs where transit would beat walking are re-costed with a speed-and-overhead
+  estimate. That is a mode-choice heuristic, not transit routing — no timetables or
+  stations.
+- Not built yet, by design: drag-to-reorder, live POI APIs, real transit data,
   multi-city. See `CLAUDE.md` for the phase roadmap.
 
 ## Layout
 
 ```
-backend/     FastAPI app — NLU, candidate filtering, clustering, TSP, pipeline
+backend/     FastAPI app — NLU, filtering, clustering, routing, scheduling, pipeline
 frontend/    React + Vite + Mapbox GL JS
 data/        tokyo_pois.json — 35 POIs across 8 districts
 ```
@@ -96,14 +103,15 @@ clusters the optimizer builds, and the rule-based parser is too fragile to be th
 source for a value the whole solve depends on.
 
 The response includes a `meta` block reporting how the itinerary was produced — candidate
-counts, the clustering method, and which TSP solver ran on each day.
+counts, the clustering method, which solver ran on each day, and whether travel times
+were really routed or estimated.
 
 An unsatisfiable request (filters leaving fewer candidates than days) returns 422 with an
 explanation.
 
 ## Inspecting the algorithms on their own
 
-Both core algorithms run standalone, so you can feed them data and check the output
+Each core algorithm runs standalone, so you can feed it data and check the output
 without the API or the frontend:
 
 ```bash
@@ -111,10 +119,12 @@ cd backend
 python scripts/run_clustering.py --days 5 --text "Tokyo, relaxed, cafes and temples"
 python scripts/run_tsp.py --district Asakusa
 python scripts/run_tsp.py --ids tokyo-skytree,shibuya-crossing,senso-ji,ueno-park
+python scripts/run_schedule.py --district Shinjuku --text "Tokyo, early nights"
 ```
 
 `run_clustering.py` prints each day's districts, stops, and geographic spread.
 `run_tsp.py` prints the solved order and the distance saved against the input order.
+`run_schedule.py` prints the timetable, the waiting gaps, and what would not fit.
 
 ## Tests
 
@@ -122,5 +132,6 @@ python scripts/run_tsp.py --ids tokyo-skytree,shibuya-crossing,senso-ji,ueno-par
 cd backend && python -m pytest
 ```
 
-Covers the dataset, parser, filters, distance maths, clustering (including the per-day
-cap and redistribution), TSP against brute-force optimal, and the API end to end.
+Covers the dataset, parser, filters, distance and mode choice, clustering (including the
+per-day cap and redistribution), TSP against brute-force optimal, time-window
+scheduling, and the API end to end.

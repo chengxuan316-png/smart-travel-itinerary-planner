@@ -16,18 +16,20 @@ itinerary itself.
 Phase 1 is complete and runs end to end: free text → preferences → candidate filtering →
 day clustering → per-day route ordering → map and itinerary cards.
 
-Phase 2 is **half done**: real travel times are in (`app/optimization/travel.py`), routes
-are solved on real walking minutes, and the response reports `travel_source`. Time-window
-constraints (VRPTW) are **not started** — `opening_hours` is still a display-only string
-that no algorithm reads.
+Phase 2 is **complete**: real travel times (`app/optimization/travel.py`) and time-window
+scheduling (`app/optimization/schedule.py`). Days are solved as a TSP with time windows on
+the real travel matrix — every stop carries an arrival and departure time, and stops that
+cannot be fitted are dropped with a reason rather than failing the day.
 
 Deliberately not real yet, by phase scope:
 - The NLU layer is a **rule-based mock** (`app/nlu/mock_parser.py`). It must keep running
   with **zero API keys configured**. Replacing it with a real Claude call means returning
   the same `Preferences` shape — nothing downstream should need to change.
 - Travel times come from the Mapbox Matrix API (walking) when `MAPBOX_TOKEN` is set, and
-  fall back to a calibrated straight-line estimate otherwise. No transit — Mapbox has no
-  transit profile, which matters for cross-city legs in Tokyo.
+  fall back to a calibrated straight-line estimate otherwise. Mapbox has no transit
+  profile, so legs where transit would beat walking are re-costed with a speed-and-
+  overhead estimate. That is a mode-choice heuristic, not transit routing: no
+  timetables, stations or transfers. Real transit data is Phase 4.
 - The map is verified working with a real Mapbox token: basemap, one coloured route line
   and numbered markers per day, and sidebar-to-marker hover linking. The token lives in
   `frontend/.env.local` (gitignored). The app still runs without one — the map area then
@@ -37,11 +39,11 @@ Deliberately not real yet, by phase scope:
 ```
 backend/app/
   api/          routes.py (thin HTTP adapter), schemas.py (wire contract)
-  models/       poi.py, preferences.py
+  models/       poi.py, preferences.py, hours.py
   nlu/          mock_parser.py
   candidates/   filter.py — hard constraints + match scoring
-  optimization/ distance.py, clustering.py, tsp.py, pipeline.py
-backend/scripts/  run_clustering.py, run_tsp.py — standalone algorithm runners
+  optimization/ distance.py, travel.py, clustering.py, tsp.py, schedule.py, pipeline.py
+backend/scripts/  run_clustering.py, run_tsp.py, run_schedule.py — standalone runners
 backend/tests/
 frontend/src/  components/, api/itineraryClient.ts, types/itinerary.ts
 data/tokyo_pois.json  — 35 POIs across 8 districts
@@ -58,6 +60,7 @@ python -m pytest                                    # full suite
 uvicorn app.main:app --reload                       # API on :8000
 python scripts/run_clustering.py --days 5 --text "..."
 python scripts/run_tsp.py --district Asakusa
+python scripts/run_schedule.py --district Shinjuku
 
 cd frontend && npm run dev                          # UI on :5173
 ./node_modules/.bin/tsc --noEmit -p tsconfig.app.json   # typecheck
@@ -71,8 +74,8 @@ Backend runs on **Python 3.9** — `list[str]` is fine, but `X | None` unions ar
   layer so it can be tested independently.
 - Write optimization functions as pure functions (input: POI list + constraints,
   output: itinerary), with no dependence on global state.
-- Key algorithms (clustering, TSP) must have standalone runnable test scripts that
-  can be fed data and verified in isolation.
+- Key algorithms (clustering, TSP, scheduling) must have standalone runnable test
+  scripts that can be fed data and verified in isolation.
 - Keep frontend components small and focused; separate map logic from itinerary-card logic.
 - Small commit granularity — commit each working feature separately (see Version control).
 
@@ -97,8 +100,8 @@ change can be reverted.
 - Iterate in small steps: implement one module at a time, get it running and verified
   before continuing.
 - Explain the purpose before adding any new dependency.
-- Phase 1 is single-city + local dataset + basic optimization only. Do not implement
-  later-phase features early.
+- Scope is single-city + local dataset, now through Phase 2 (real travel times and
+  time-window scheduling). Do not implement later-phase features early.
 
 ## Decisions that are easy to break by accident
 These look like bugs or oversights and are not. Changing any of them is a real decision,
@@ -108,9 +111,22 @@ not a cleanup.
   through them. `travel.py` is the only module allowed to do network I/O; it returns a
   plain matrix so `clustering` and `tsp` stay pure. Never re-implement distance maths
   elsewhere.
-- **`order_route` minimises whatever matrix it is given** — travel minutes in production,
-  kilometres when no matrix is passed. Its returned total is in the matrix's own units;
-  use `travel.path_totals` to get km and minutes for a solved order.
+- **`order_route` minimises whatever matrix it is given** — kilometres when no matrix is
+  passed. Its returned total is in the matrix's own units; use `travel.path_totals` to get
+  km and minutes for a solved order. The pipeline no longer calls it: `schedule.py`
+  supersedes it now that every day is solved against the clock. It is kept as the
+  time-free ordering solver and is still directly tested.
+- **A day can legitimately drop stops.** Time windows make some stops unschedulable, so
+  `schedule_day` returns them in `dropped` and the API reports them in `skipped` with a
+  reason. Never silently omit them — the traveller asked for those places. Windows that
+  cannot fit under any ordering are filtered *before* the model is built, because an
+  impossible range makes the whole solve infeasible instead of costing one stop.
+- **Drop penalties scale with match score**, so the worst match goes first and must-visit
+  POIs are effectively undroppable. A must-visit that genuinely cannot fit is still
+  skipped — with an explanation.
+- **Keyword tables match longest phrase first.** "nightlife and bars, early nights"
+  contains both an interest word and an explicit day-end statement; list order would
+  otherwise decide which wins.
 - **Tests must not hit the network.** The autouse `offline_by_default` fixture in
   `conftest.py` clears the token; tests that exercise routing pass a token or a fake
   matrix explicitly. Without it, anyone with `MAPBOX_TOKEN` in `.env` silently makes the
@@ -138,6 +154,8 @@ not a cleanup.
 
 Tuned constants, calibrated against real output — change them on evidence, not taste:
 `EXACT_SOLVE_MAX_POIS = 8` and `_SOLVER_TIME_LIMIT_MS = 60` (tsp.py),
+`DROP_PENALTY_BASE`, `DROP_PENALTY_PER_SCORE` and `_SOLVER_TIME_LIMIT_MS = 60`
+(schedule.py), the default day window in `preferences.py`,
 `MAX_REDISTRIBUTION_KM = 4.0` (clustering.py), `STREET_DETOUR_FACTOR = 1.35` and
 `_PROFILE_SPEED_KMH` (travel.py), `TRANSIT_SPEED_KMH = 20.0` and
 `TRANSIT_OVERHEAD_MINUTES = 12.0` (distance.py — these two are the whole mode-choice
@@ -148,7 +166,6 @@ spends its whole budget, so raising it slows every request; and the detour facto
 keeps the offline estimate within ~15% of real walking times instead of 4x optimistic.
 
 ## Later phases (do NOT implement yet — recorded as direction only)
-- Phase 2: ~~real travel-time matrix~~ (done) · time-window constraints (VRPTW via
-  OR-Tools) — still to do
+- ~~Phase 2: time-window constraints (VRPTW via OR-Tools), real travel-time matrix~~ (done)
 - Phase 3: drag-to-reorder + incremental re-optimization after locking a POI
 - Phase 4: live POI APIs, multi-city, user-preference embedding recommendations
