@@ -250,6 +250,113 @@ def test_extending_the_evening_schedules_late_venues(client):
             assert _to_minutes(scheduled[poi_id]["arrival_time"]) >= 17 * 60
 
 
+def _plan(client, **body):
+    request = {"text": REFERENCE, "days": 3}
+    request.update(body)
+    response = client.post("/api/itinerary", json=request)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _day(body, day_index: int):
+    return next(d for d in body["day_plans"] if d["day_index"] == day_index)
+
+
+def test_dragging_a_stop_moves_it_and_holds_it_there(client):
+    original = _plan(client)
+    day = _day(original, 1)
+    order = [stop["poi_id"] for stop in day["stops"]]
+    assert len(order) >= 3, "need a day with room to rearrange"
+
+    # Drag the last stop to the front.
+    moved = order[-1]
+    rearranged = [moved] + order[:-1]
+
+    edited = _plan(
+        client,
+        day_edits=[{"day_index": 1, "order": rearranged, "pinned": [moved]}],
+    )
+    edited_day = _day(edited, 1)
+    edited_order = [stop["poi_id"] for stop in edited_day["stops"]]
+
+    assert edited_order[0] == moved
+    assert edited_day["stops"][0]["pinned"] is True
+    assert all(not s["pinned"] for s in edited_day["stops"][1:])
+
+
+def test_the_rest_of_the_day_is_re_timed_around_the_pin(client):
+    original = _plan(client)
+    order = [s["poi_id"] for s in _day(original, 1)["stops"]]
+    moved = order[-1]
+
+    edited = _plan(
+        client,
+        day_edits=[
+            {"day_index": 1, "order": [moved] + order[:-1], "pinned": [moved]}
+        ],
+    )
+    day = _day(edited, 1)
+
+    # Times are recomputed, still inside the day and still in sequence.
+    previous = None
+    for stop in day["stops"]:
+        arrival = _to_minutes(stop["arrival_time"])
+        if previous is not None:
+            assert arrival >= previous
+        previous = _to_minutes(stop["departure_time"])
+    assert day["starts_at"] == day["stops"][0]["arrival_time"]
+
+
+def test_an_edit_without_pins_changes_nothing(client):
+    original = _plan(client)
+    order = [s["poi_id"] for s in _day(original, 1)["stops"]]
+
+    untouched = _plan(
+        client,
+        day_edits=[{"day_index": 1, "order": list(reversed(order)), "pinned": []}],
+    )
+
+    assert [s["poi_id"] for s in _day(untouched, 1)["stops"]] == order
+
+
+def test_edits_naming_stops_no_longer_in_the_day_are_ignored(client):
+    """Days regroup when the request changes; stale pins must not bind."""
+    body = _plan(
+        client,
+        day_edits=[
+            {"day_index": 1, "order": ["not-a-real-poi"], "pinned": ["not-a-real-poi"]}
+        ],
+    )
+    assert len(body["day_plans"]) == 3
+    assert all(not s["pinned"] for d in body["day_plans"] for s in d["stops"])
+
+
+def test_an_edit_for_a_day_that_does_not_exist_is_ignored(client):
+    body = _plan(
+        client, day_edits=[{"day_index": 9, "order": ["senso-ji"], "pinned": ["senso-ji"]}]
+    )
+    assert len(body["day_plans"]) == 3
+
+
+def test_pinning_cannot_break_opening_hours(client, tokyo_pois):
+    original = _plan(client)
+    day = _day(original, 1)
+    order = [s["poi_id"] for s in day["stops"]]
+    by_id = {poi.id: poi for poi in tokyo_pois}
+
+    # Drag the first stop to the end, which its hours may not allow.
+    rearranged = order[1:] + [order[0]]
+    edited = _plan(
+        client,
+        day_edits=[{"day_index": 1, "order": rearranged, "pinned": [order[0]]}],
+    )
+
+    for stop in _day(edited, 1)["stops"]:
+        window = by_id[stop["poi_id"]].opening_window()
+        assert _to_minutes(stop["arrival_time"]) >= window.opens_minute
+        assert _to_minutes(stop["departure_time"]) <= window.closes_minute
+
+
 def test_pipeline_is_reproducible(tokyo_pois):
     first = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
     second = build_itinerary(REFERENCE, 5, pois=tokyo_pois)

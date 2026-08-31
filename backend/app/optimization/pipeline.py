@@ -7,9 +7,10 @@ independently testable, and the HTTP layer stays a thin adapter.
     free text -> preferences -> candidates -> days -> ordered stops
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 from app.api.schemas import (
+    DayEdit,
     DayPlan,
     ItineraryMeta,
     ItineraryResponse,
@@ -29,12 +30,43 @@ from app.optimization.travel import (
     build_travel_matrices,
     path_totals,
 )
-from app.optimization.schedule import ScheduledStop, schedule_day
+from app.optimization.schedule import (
+    EMPTY_ARRANGEMENT,
+    DayArrangement,
+    ScheduledStop,
+    schedule_day,
+)
 
 CLUSTERING_METHOD = "kmeans"
 
 
-def _to_stop(scheduled: ScheduledStop, order_index: int) -> Stop:
+def _arrangements(
+    day_edits: Sequence[DayEdit], clustered: Dict[int, List[POI]]
+) -> Dict[int, DayArrangement]:
+    """Turn the traveller's edits into per-day arrangements.
+
+    Edits are matched against the day they were made on and filtered to the
+    stops actually in it. A pin naming something that is no longer in that
+    day — because the request changed and the days regrouped — is dropped
+    rather than constraining a solve it no longer describes.
+    """
+    arrangements: Dict[int, DayArrangement] = {}
+    for edit in day_edits:
+        day_pois = clustered.get(edit.day_index)
+        if not day_pois:
+            continue
+
+        present = {poi.id for poi in day_pois}
+        order = [poi_id for poi_id in edit.order if poi_id in present]
+        pinned = {poi_id for poi_id in edit.pinned if poi_id in set(order)}
+        if pinned:
+            arrangements[edit.day_index] = DayArrangement(
+                order=order, pinned=frozenset(pinned)
+            )
+    return arrangements
+
+
+def _to_stop(scheduled: ScheduledStop, order_index: int, pinned: bool) -> Stop:
     poi = scheduled.poi
     return Stop(
         poi_id=poi.id,
@@ -50,6 +82,7 @@ def _to_stop(scheduled: ScheduledStop, order_index: int) -> Stop:
         order_index=order_index,
         arrival_time=format_minutes(scheduled.arrival_minute),
         departure_time=format_minutes(scheduled.departure_minute),
+        pinned=pinned,
     )
 
 
@@ -90,12 +123,16 @@ def _route_geometry(ordered: List[POI]) -> Optional[RouteGeometry]:
 
 
 def build_itinerary(
-    text: str, days: int, pois: Optional[List[POI]] = None
+    text: str,
+    days: int,
+    pois: Optional[List[POI]] = None,
+    day_edits: Sequence[DayEdit] = (),
 ) -> ItineraryResponse:
     """Turn a free-text request into a solved, day-by-day itinerary.
 
     `pois` can be supplied to run against a different dataset; it defaults
-    to the configured one.
+    to the configured one. `day_edits` carries the traveller's own
+    rearrangements, which are re-applied on top of a fresh solve.
     """
     dataset = pois if pois is not None else load_pois()
 
@@ -109,6 +146,8 @@ def build_itinerary(
     scheduled = 0
     skipped_total = 0
 
+    arrangements = _arrangements(day_edits, clustered)
+
     day_order = sorted(clustered)
     # Fetched together: the round trips are independent, and doing them one
     # day at a time dominated the response.
@@ -121,7 +160,8 @@ def build_itinerary(
 
         # Solved against the clock, not just distance: a stop has to be
         # reachable while it is open and while the day is still running.
-        day = schedule_day(day_pois, matrix, preferences)
+        arrangement = arrangements.get(day_index, EMPTY_ARRANGEMENT)
+        day = schedule_day(day_pois, matrix, preferences, arrangement)
         ordered = day.pois
 
         position = {poi.id: index for index, poi in enumerate(day_pois)}
@@ -137,7 +177,10 @@ def build_itinerary(
             DayPlan(
                 day_index=day_index,
                 district_label=dominant_district(ordered),
-                stops=[_to_stop(stop, i) for i, stop in enumerate(day.stops)],
+                stops=[
+                    _to_stop(stop, i, stop.poi.id in arrangement.pinned)
+                    for i, stop in enumerate(day.stops)
+                ],
                 skipped=[_to_skipped(poi, preferences) for poi in day.dropped],
                 route_geojson=_route_geometry(ordered),
                 total_distance_km=round(distance_km, 2),

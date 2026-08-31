@@ -16,7 +16,9 @@ def health() -> dict:
 def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
     """Solve an itinerary for a free-text request."""
     try:
-        return build_itinerary(request.text, request.days)
+        return build_itinerary(
+            request.text, request.days, day_edits=request.day_edits
+        )
     except InsufficientCandidatesError as error:
         # The request is well-formed but unsatisfiable — the filters left
         # too few places to fill the requested days.

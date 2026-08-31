@@ -11,6 +11,23 @@ from pydantic import BaseModel, Field
 from app.models.preferences import Preferences
 
 
+class DayEdit(BaseModel):
+    """One day as the traveller rearranged it.
+
+    Sent back with the next request rather than stored server-side, so the
+    planner stays stateless: the same text and day count always rebuild the
+    same days, and these edits are re-applied on top.
+
+    `order` is the day as it now reads; `pinned` are the stops they moved
+    deliberately. Only pinned stops constrain the solve — the rest of the
+    order is just the reference their ranks are read against.
+    """
+
+    day_index: int = Field(ge=1)
+    order: List[str] = Field(default_factory=list, max_length=50)
+    pinned: List[str] = Field(default_factory=list, max_length=50)
+
+
 class ItineraryRequest(BaseModel):
     """A free-text trip request.
 
@@ -22,6 +39,7 @@ class ItineraryRequest(BaseModel):
 
     text: str = Field(default="", max_length=2000)
     days: int = Field(ge=1, le=14)
+    day_edits: List[DayEdit] = Field(default_factory=list, max_length=14)
 
 
 class Stop(BaseModel):
@@ -42,6 +60,9 @@ class Stop(BaseModel):
     #: scheduled against opening hours.
     arrival_time: str
     departure_time: str
+    #: True when the traveller placed this stop themselves, so the UI can
+    #: show it as held rather than solver-chosen.
+    pinned: bool = False
 
 
 class RouteGeometry(BaseModel):
