@@ -40,8 +40,38 @@ def valid_place_id(place_id: str) -> bool:
     return bool(_PLACE_ID.match(place_id))
 
 
+#: How many of Google's photos to consider; it lists the most relevant first.
+_PHOTO_CANDIDATES = 6
+
+
+def pick_photo(photos: list) -> dict:
+    """The photo that will look best on a wide card.
+
+    Google's first photo is often a portrait snapshot or a close-up, which
+    crops badly to a 4:3 tile. Among the first few, prefer a large landscape
+    one, then any landscape one, then Google's own first choice. Uses only
+    the sizes Place Details already returned: no extra requests.
+    """
+    candidates = photos[:_PHOTO_CANDIDATES]
+
+    def size(photo: dict) -> tuple:
+        return int(photo.get("widthPx") or 0), int(photo.get("heightPx") or 0)
+
+    def landscape(photo: dict) -> bool:
+        width, height = size(photo)
+        return height > 0 and width >= 1.25 * height
+
+    for photo in candidates:
+        if landscape(photo) and size(photo)[0] >= 1200:
+            return photo
+    for photo in candidates:
+        if landscape(photo):
+            return photo
+    return photos[0]
+
+
 def fetch_photo(place_id: str, max_width: int = 480) -> Optional[dict]:
-    """The place's first photo as {photo_uri, author_name, author_uri, maps_uri}.
+    """The place's best card photo as {photo_uri, author_name, author_uri, maps_uri}.
 
     None when the place has no photo or Google could not be reached: a card
     without a photo still works, so this never raises.
@@ -63,7 +93,7 @@ def fetch_photo(place_id: str, max_width: int = 480) -> Optional[dict]:
         photos = details.json().get("photos") or []
         if not photos:
             return None
-        photo = photos[0]
+        photo = pick_photo(photos)
         name = photo.get("name", "")
         if not name.startswith(f"places/{place_id}/photos/"):
             return None

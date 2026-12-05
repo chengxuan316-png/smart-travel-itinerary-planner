@@ -116,7 +116,7 @@ export default function ExplorePanel({
                 {place.google_place_id && (
                   <PlacePhoto
                     lookupKey={place.google_place_id}
-                    load={() => fetchPhoto(place.google_place_id ?? '', 480)}
+                    load={() => fetchPhoto(place.google_place_id ?? '', 800)}
                     name={place.name}
                   />
                 )}

@@ -49,7 +49,9 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    hearted and sent with the plan as `extra_places`.
    Cards show a **Google photo** when the place has a Google place id (live cities always;
    Tokyo after `python scripts/resolve_place_ids.py`), with the photographer's credit and a
-   link to the photo on Google Maps. Photos load only as cards scroll into view.
+   link to the photo on Google Maps. Of Google's first few photos the server picks a large
+   landscape one, since a portrait snapshot crops badly to a card. Clicking a place on the
+   map opens a card with its photo, rating and hours. Photos load only as cards scroll into view.
 3. **Plan** — sends the choices as `overrides` and the hearts as `added` (no free text).
    The plan shows day-coloured numbered pills on the map, a timeline per day, and each
    hop's mode and time. A transit hop opens into **step-by-step directions** from the

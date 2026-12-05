@@ -191,3 +191,17 @@ def test_the_city_photo_endpoint(live, monkeypatch, tmp_path):
 
 def test_the_city_photo_endpoint_404s_without_a_key():
     assert TestClient(app).get("/api/city-photo", params={"city": "Paris"}).status_code == 404
+
+
+def test_pick_photo_prefers_a_large_landscape_photo():
+    from app.places.google_photos import pick_photo
+
+    portrait = {"name": "p", "widthPx": 3000, "heightPx": 4000}
+    small_wide = {"name": "s", "widthPx": 800, "heightPx": 500}
+    big_wide = {"name": "b", "widthPx": 4000, "heightPx": 2600}
+    assert pick_photo([portrait, small_wide, big_wide])["name"] == "b"
+    assert pick_photo([portrait, small_wide])["name"] == "s"
+    # Nothing landscape: keep Google's own first choice.
+    assert pick_photo([portrait, {"name": "q", "widthPx": 1000, "heightPx": 1000}])["name"] == "p"
+    # Missing sizes never crash and never win.
+    assert pick_photo([{"name": "x"}, big_wide])["name"] == "b"

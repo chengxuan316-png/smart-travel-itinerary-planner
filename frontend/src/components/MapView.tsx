@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import MapCard from './MapCard';
 import mapboxgl from 'mapbox-gl';
 import type { ExpressionSpecification, GeoJSONSource } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { ItineraryResponse, PlaceSummary } from '../types/itinerary';
 import { DAY_COLORS, dayColor } from '../types/itinerary';
-import { CATEGORIES, FALLBACK_CATEGORY, categoryStyle } from '../data/categories';
+import { CATEGORIES, FALLBACK_CATEGORY } from '../data/categories';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 /** A full street map, like a booking site's: parks, water, streets and their names. */
@@ -309,39 +312,36 @@ export default function MapView({
           : null;
       if (!lngLat) return;
 
-      const root = document.createElement('div');
-      root.className = 'map-card';
-      const title = document.createElement('p');
-      title.className = 'map-card-name';
-      title.textContent = stop?.name ?? place?.name ?? '';
-      const meta = document.createElement('p');
-      meta.className = 'map-card-meta';
-      meta.textContent = stop
-        ? `Day ${stopDay?.day_index}, ${stop.arrival_time} to ${stop.departure_time}`
-        : `${categoryStyle(place?.category ?? '').label}, ${place?.district ?? ''}, open ${place?.opening_hours ?? ''}`;
-      root.append(title, meta);
-
-      if (!stop && place) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'map-card-action';
-        button.textContent = plan
-          ? 'Add to trip'
-          : saved.has(id)
-            ? 'Saved as must-see'
-            : 'Save as must-see';
-        button.addEventListener('click', () => {
-          latest.current.onToggleHeart(id);
-          popup.current?.remove();
-        });
-        root.append(button);
-      }
-
       popup.current?.remove();
-      popup.current = new mapboxgl.Popup({ offset: 18, closeButton: false, maxWidth: '260px' })
+      const element = document.createElement('div');
+      const root: Root = createRoot(element);
+      const close = () => popup.current?.remove();
+      root.render(
+        <MapCard
+          place={place ?? null}
+          stop={stop ?? null}
+          dayIndex={stopDay?.day_index ?? null}
+          saved={saved.has(id)}
+          planning={Boolean(plan)}
+          onAction={() => {
+            latest.current.onToggleHeart(id);
+            close();
+          }}
+          onClose={close}
+        />,
+      );
+      const opened = new mapboxgl.Popup({
+        offset: 20,
+        closeButton: false,
+        maxWidth: '280px',
+        className: 'map-popup',
+      })
         .setLngLat(lngLat)
-        .setDOMContent(root)
+        .setDOMContent(element)
         .addTo(instance);
+      // Unmount after Mapbox has taken the element out, not during its render.
+      opened.on('close', () => window.setTimeout(() => root.unmount(), 0));
+      popup.current = opened;
     }
 
     return () => {
