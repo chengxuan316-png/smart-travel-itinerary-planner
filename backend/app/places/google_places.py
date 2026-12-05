@@ -82,7 +82,10 @@ class Category:
     name: str
     query: str
     tags: Tuple[str, ...]
-    #: Used when Google reports no price level for a result.
+    #: Used when Google reports no price level for a result. "free" is only
+    #: believed for a place open around the clock — temple grounds and parks
+    #: you can walk into — while one with gates and hours is assumed to charge
+    #: something: Kiyomizu-dera and Kinkaku-ji both report no price level.
     default_price: str
     avg_stay_minutes: int
 
@@ -236,11 +239,27 @@ def _slug(text: str) -> str:
 
 
 def _district(components: Sequence[dict]) -> Optional[str]:
+    """The most specific neighbourhood name, preferring one in Latin script.
+
+    Google sometimes returns components in the local script despite
+    `languageCode=en` ("右京区" for Ukyo Ward). A coarser English name, or
+    failing that the city itself (the caller's fallback), labels a day
+    better than a name the traveller may not be able to read.
+    """
     for wanted in _DISTRICT_TYPES:
         for component in components:
-            if wanted in component.get("types", []):
-                return component.get("longText") or component.get("shortText")
+            name = component.get("longText") or component.get("shortText")
+            if wanted in component.get("types", []) and name and name.isascii():
+                return name
     return None
+
+
+def _price(place: dict, category: Category, hours: str) -> str:
+    if place.get("priceLevel") in PRICE_LEVELS:
+        return PRICE_LEVELS[place["priceLevel"]]
+    if category.default_price == "free" and hours != "24/7":
+        return "low"
+    return category.default_price
 
 
 def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
@@ -275,7 +294,7 @@ def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
         tags=sorted(tags),
         opening_hours=hours,
         avg_stay_minutes=category.avg_stay_minutes,
-        price_tier=PRICE_LEVELS.get(place.get("priceLevel"), category.default_price),
+        price_tier=_price(place, category, hours),
     )
 
 

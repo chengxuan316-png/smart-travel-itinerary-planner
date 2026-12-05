@@ -126,6 +126,29 @@ def test_unknown_price_uses_the_category_default():
     assert to_poi(place(), MUSEUM, "Kyoto").price_tier == MUSEUM.default_price
 
 
+TEMPLE = next(c for c in CATEGORIES if c.name == "shrine_temple")
+
+
+def test_a_gated_temple_with_no_price_is_not_assumed_free():
+    """Kiyomizu-dera reports no price level but charges admission."""
+    gated = to_poi(place(types=["buddhist_temple"]), TEMPLE, "Kyoto")
+    assert gated.price_tier == "low"
+
+
+def test_grounds_open_around_the_clock_stay_free():
+    open_grounds = place(types=["place_of_worship"],
+                         regularOpeningHours={"periods": [period(0, (0, 0))]})
+    assert to_poi(open_grounds, TEMPLE, "Kyoto").price_tier == "free"
+
+
+def test_a_district_in_local_script_gives_way_to_an_english_one():
+    components = [
+        {"longText": "右京区", "types": ["sublocality_level_1"]},
+        {"longText": "Kyoto", "types": ["locality"]},
+    ]
+    assert to_poi(place(addressComponents=components), MUSEUM, "Kyoto").district == "Kyoto"
+
+
 def test_every_emitted_tag_is_one_the_parser_can_ask_for():
     """A tag outside the vocabulary would weight nothing, silently."""
     emitted = {t for c in CATEGORIES for t in c.tags}
@@ -316,3 +339,11 @@ def test_the_api_reports_an_upstream_failure_as_502(live):
     response = TestClient(app).post("/api/itinerary", json={"text": "Kyoto, 2 days", "days": 2})
     assert response.status_code == 502
     assert "Kyoto" in response.json()["detail"]
+
+
+def test_a_district_with_no_english_name_falls_back_to_the_city():
+    components = [
+        {"longText": "右京区", "types": ["sublocality_level_1"]},
+        {"longText": "京都市", "types": ["locality"]},
+    ]
+    assert to_poi(place(addressComponents=components), MUSEUM, "Kyoto").district == "Kyoto"
