@@ -18,6 +18,9 @@ interface Props {
   onRemoveRoute: (routeId: string) => void;
   onRestoreRemoved: () => void;
   onAddPlace: () => void;
+  onImportGuide: () => void;
+  /** What a pasted guide said about places, by poi id. */
+  tips: Record<string, string>;
   onBack: () => void;
 }
 
@@ -35,6 +38,8 @@ export default function ItineraryPanel({
   onRemoveRoute,
   onRestoreRemoved,
   onAddPlace,
+  onImportGuide,
+  tips,
   onBack,
 }: Props) {
   const { meta, preferences, day_plans: dayPlans } = itinerary;
@@ -60,12 +65,17 @@ export default function ItineraryPanel({
             <span>{mode.label}</span>
           </p>
         </div>
-        <button type="button" className="btn-secondary" onClick={onAddPlace} disabled={isPlanning}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 3v10M3 8h10" />
-          </svg>
-          Add a place
-        </button>
+        <div className="plan-head-actions">
+          <button type="button" className="btn-secondary" onClick={onImportGuide} disabled={isPlanning}>
+            Import a guide
+          </button>
+          <button type="button" className="btn-secondary" onClick={onAddPlace} disabled={isPlanning}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" />
+            </svg>
+            Add a place
+          </button>
+        </div>
       </header>
 
       <div className="plan-notes">
@@ -103,6 +113,7 @@ export default function ItineraryPanel({
             onRelease={onRelease}
             onRemove={onRemove}
             onRemoveRoute={onRemoveRoute}
+            tips={tips}
           />
         ))}
       </div>

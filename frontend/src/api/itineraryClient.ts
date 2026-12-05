@@ -3,6 +3,7 @@ import type {
   PhotoResponse,
   PlanRequest,
   PlacesResponse,
+  GuideResponse,
   RoutesResponse,
   TransitRoute,
 } from '../types/itinerary';
@@ -110,4 +111,13 @@ export function fetchRoutes(city: string, mode: string, signal?: AbortSignal): P
     `/api/routes?city=${encodeURIComponent(city)}&mode=${encodeURIComponent(mode)}`,
     { signal },
   );
+}
+
+/** The places a pasted guide (or its link) names, found in the trip's city. */
+export function readGuide(city: string, source: { text?: string; url?: string }): Promise<GuideResponse> {
+  return call<GuideResponse>('/api/guide', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ city, ...source }),
+  });
 }

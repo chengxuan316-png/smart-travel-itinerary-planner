@@ -9,8 +9,15 @@ from app.api.schemas import (
     PlacesResponse,
     RoutesResponse,
     TravelMode,
+    GuideMatch,
+    GuideRequest,
+    GuideResponse,
 )
 from app.day_routes import catalog as day_routes
+from app.guides import extract as guide_extract
+from app.guides import fetch as guide_fetch
+from app.guides import resolve as guide_resolve
+from app.optimization.distance import haversine_km
 from app.optimization.clustering import InsufficientCandidatesError
 from app.optimization.pipeline import InvalidOverridesError, build_itinerary
 from app.places import google_photos, google_places, google_routes
@@ -87,6 +94,63 @@ def _summary(poi) -> PlaceSummary:
         rating_count=poi.rating_count,
         avg_stay_minutes=poi.avg_stay_minutes,
     )
+
+
+#: A guide's place farther than this from the city's places is somewhere else.
+GUIDE_MAX_KM_FROM_CITY = 60.0
+
+
+@router.post("/guide", response_model=GuideResponse)
+def read_guide(request: GuideRequest) -> GuideResponse:
+    """The places a pasted guide (or its link) names, found on Google in the trip's city."""
+    title = None
+    text = request.text.strip()
+    if request.url and not text:
+        try:
+            text, title = guide_fetch.read_link(request.url)
+        except guide_fetch.GuideLinkError as error:
+            raise HTTPException(status_code=422, detail=str(error))
+    if not text:
+        raise HTTPException(status_code=422, detail="Paste a guide's text or a link to it.")
+    if not google_places.is_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Finding a guide's places needs a Google Places key (GOOGLE_PLACES_API_KEY).",
+        )
+    try:
+        reading = guide_extract.read_guide(text)
+        city = places_for_city(request.city)
+    except guide_extract.GuideUnavailableError as error:
+        raise HTTPException(status_code=503, detail=str(error))
+    except UnsupportedCityError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    except PlacesUnavailableError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
+    pois = city.pois
+    centre = (
+        (sorted(p.lat for p in pois)[len(pois) // 2], sorted(p.lng for p in pois)[len(pois) // 2])
+        if pois
+        else None
+    )
+    matches = []
+    for place, poi in guide_resolve.resolve(reading.places, request.city):
+        if poi is None:
+            matches.append(GuideMatch(name=place.name, tip=place.tip, reason="Not found on Google Maps"))
+        elif centre and haversine_km(centre[0], centre[1], poi.lat, poi.lng) > GUIDE_MAX_KM_FROM_CITY:
+            matches.append(
+                GuideMatch(name=place.name, tip=place.tip, reason=f"Not in {request.city.split(',')[0]}")
+            )
+        else:
+            matches.append(
+                GuideMatch(
+                    name=place.name,
+                    tip=place.tip,
+                    place=_summary(poi),
+                    uncertain=not guide_resolve.names_agree(place, poi.name),
+                )
+            )
+    return GuideResponse(city=request.city, guide_city=reading.city, title=title, matches=matches)
 
 
 @router.get("/routes", response_model=RoutesResponse)

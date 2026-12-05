@@ -197,3 +197,18 @@ def test_via_points_shape_the_line_but_are_not_stops(curated_files, fake_search)
     route = curated.build(raw, "Testville")
     assert len(route.day.stops) == 3
     assert [151.266, -33.910] in route.day.route_geojson.coordinates
+
+
+# --- must-visits are never lost silently ------------------------------------------
+
+
+def test_a_must_visit_takes_the_place_of_a_stop_nobody_asked_for(tokyo_pois):
+    # Ask for more places in one corner than its day can hold.
+    asakusa = [p for p in tokyo_pois if p.lng > 139.78][:6]
+    plan = build_itinerary(
+        "", days=3, pois=tokyo_pois, city="Tokyo", added=[p.id for p in asakusa],
+    )
+    planned = {s.poi_id for d in plan.day_plans for s in d.stops}
+    skipped = {s.poi_id for d in plan.day_plans for s in d.skipped}
+    for poi in asakusa:
+        assert poi.id in planned or poi.id in skipped, poi.name

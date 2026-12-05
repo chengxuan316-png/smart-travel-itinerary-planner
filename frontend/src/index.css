@@ -2700,6 +2700,182 @@ button.chip:hover:not(:disabled),
   font-size: 0.86rem;
 }
 
+/* ---- importing a guide ------------------------------------------------ */
+
+.explore-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.explore-tools .own-search {
+  flex: 1;
+  min-width: 260px;
+  margin-top: 0;
+}
+
+.guide-open {
+  height: 46px;
+  white-space: nowrap;
+}
+
+.plan-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guide-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.guide-input {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-modes {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--mist);
+}
+
+.guide-modes button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--slate);
+}
+
+.guide-modes button.is-on {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--float);
+}
+
+.guide-text {
+  min-height: 220px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font: inherit;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.guide-text:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.guide-hint,
+.guide-summary {
+  color: var(--slate);
+  font-size: 0.9rem;
+}
+
+.guide-error {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-small);
+  background: var(--warn-wash);
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-list label {
+  display: flex;
+  gap: 12px;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.guide-list label.is-known {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.guide-list input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+
+.guide-place {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.guide-tip,
+.place-card-tip,
+.stop-tip {
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.guide-check {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--warn);
+}
+
+.guide-missing {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--slate);
+}
+
+.guide-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.guide-foot p {
+  font-size: 0.82rem;
+  color: var(--slate);
+}
+
+.guide-go {
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.guide-go:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* ---- map key ----------------------------------------------------------- */
 
 .map-key {

@@ -22,7 +22,8 @@ from app.api.schemas import (
     SkippedStop,
     Stop,
 )
-from app.candidates.filter import filter_pois
+from app.candidates.filter import filter_pois, is_must_visit
+from app.optimization.distance import haversine_km
 from app.models.hours import format_minutes
 from app.models.poi import POI
 from app.models.preferences import Preferences
@@ -354,6 +355,32 @@ def build_itinerary(
                 ),
             )
         )
+
+    # Must-visits the days had no room for at all: said, not silently lost.
+    placed = {poi.id for pois in clustered.values() for poi in pois}
+    homeless = [
+        poi for poi in candidates if poi.id not in placed and is_must_visit(poi, preferences)
+    ]
+    for poi in homeless:
+        nearest = min(
+            day_plans,
+            key=lambda d: min(
+                (haversine_km(poi.lat, poi.lng, s.lat, s.lng) for s in d.stops), default=1e9
+            ),
+            default=None,
+        )
+        if nearest is not None:
+            nearest.skipped.append(
+                SkippedStop(
+                    poi_id=poi.id,
+                    name=poi.name,
+                    opening_hours=poi.opening_hours,
+                    reason=(
+                        f"Every day already holds {preferences.daily_intensity_cap} places you "
+                        "asked for. Pick a busier pace or add a day to fit it."
+                    ),
+                )
+            )
 
     # The chosen routes, as laid out, after the planned days.
     next_index = max((d.day_index for d in day_plans), default=0) + 1

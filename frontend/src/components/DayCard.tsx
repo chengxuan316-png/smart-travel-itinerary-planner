@@ -26,6 +26,7 @@ interface Props {
   onRemove: (poiId: string) => void;
   /** Take a chosen one-day route back out of the trip. */
   onRemoveRoute: (routeId: string) => void;
+  tips: Record<string, string>;
 }
 
 /** The order with `from` lifted out and dropped at `to`. */
@@ -49,6 +50,7 @@ export default function DayCard({
   onRelease,
   onRemove,
   onRemoveRoute,
+  tips,
 }: Props) {
   // A route day keeps the route's own order: no dragging, pinning or removing stops.
   const routeId = day.route_id ?? null;
@@ -209,6 +211,7 @@ export default function DayCard({
                     )}
                     <span>Stay {duration(stop.avg_stay_minutes)}</span>
                   </p>
+                  {tips[stop.poi_id] && <p className="stop-tip">{tips[stop.poi_id]}</p>}
                 </div>
                 {!routeId && (
                 <div className="stop-actions">

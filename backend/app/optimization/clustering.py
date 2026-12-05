@@ -13,7 +13,7 @@ from typing import Dict, List, Sequence, Tuple
 import numpy as np
 from sklearn.cluster import KMeans
 
-from app.candidates.filter import score_poi
+from app.candidates.filter import is_must_visit, score_poi
 from app.models.poi import POI
 from app.models.preferences import Preferences
 from app.optimization.distance import haversine_km
@@ -74,24 +74,50 @@ def _apply_cap(
     # Best matches get first choice of the remaining room.
     overflow.sort(key=lambda poi: -score_poi(poi, preferences))
     for poi in overflow:
+        must = is_must_visit(poi, preferences)
         candidates = [
             day_index
             for day_index, day_pois in kept.items()
             if len(day_pois) < cap and day_index in centroids
         ]
-        if not candidates:
-            break
-        nearest = min(
-            candidates,
-            key=lambda day_index: haversine_km(
-                poi.lat, poi.lng, *centroids[day_index]
-            ),
-        )
-        if haversine_km(poi.lat, poi.lng, *centroids[nearest]) > MAX_REDISTRIBUTION_KM:
-            continue
-        kept[nearest].append(poi)
+        if candidates:
+            nearest = min(
+                candidates,
+                key=lambda day_index: haversine_km(poi.lat, poi.lng, *centroids[day_index]),
+            )
+            # A must-visit goes wherever there is room; anything else only nearby.
+            if must or haversine_km(poi.lat, poi.lng, *centroids[nearest]) <= MAX_REDISTRIBUTION_KM:
+                kept[nearest].append(poi)
+                continue
+        if must:
+            _displace_for(poi, kept, centroids, preferences)
 
     return kept
+
+
+def _displace_for(
+    poi: POI,
+    kept: Dict[int, List[POI]],
+    centroids: Dict[int, Tuple[float, float]],
+    preferences: Preferences,
+) -> None:
+    """Make room for a must-visit when every day is full.
+
+    The traveller asked for it, so it takes the place of the weakest stop
+    they did not ask for, on the nearest day that has one. If every stop on
+    every day is a must-visit, it stays out and the caller reports it.
+    """
+    by_distance = sorted(
+        (day for day in kept if day in centroids),
+        key=lambda day: haversine_km(poi.lat, poi.lng, *centroids[day]),
+    )
+    for day in by_distance:
+        optional = [p for p in kept[day] if not is_must_visit(p, preferences)]
+        if optional:
+            weakest = min(optional, key=lambda p: score_poi(p, preferences))
+            kept[day].remove(weakest)
+            kept[day].append(poi)
+            return
 
 
 def cluster_by_day(

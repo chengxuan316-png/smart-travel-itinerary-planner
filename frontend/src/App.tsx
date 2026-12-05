@@ -9,6 +9,7 @@ import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
 import { ItineraryError, fetchCityPhoto, fetchItinerary, fetchPlaces, fetchRoutes } from './api/itineraryClient';
 import RoutePanel from './components/RoutePanel';
+import GuideImportDialog from './components/GuideImportDialog';
 import PlacePhoto from './components/PlacePhoto';
 import { FEATURED, placeQuery } from './data/locations';
 import type { Place } from './data/locations';
@@ -71,9 +72,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   // What the last "add" did, shown until dismissed or the next change.
   const [notice, setNotice] = useState<AddNotice | null>(null);
-  const pendingAdd = useRef<{ place: PlaceSummary; before: PlanRequest; stops: Map<string, string> } | null>(
+  const pendingAdd = useRef<{ places: PlaceSummary[]; before: PlanRequest; stops: Map<string, string> } | null>(
     null,
   );
+  // What a pasted guide said about its places, by poi id.
+  const [tips, setTips] = useState<Record<string, string>>({});
+  const [isImporting, setIsImporting] = useState(false);
   const [isPlanning, setIsPlanning] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedDay, setFocusedDay] = useState<number | null>(null);
@@ -160,7 +164,7 @@ export default function App() {
       setItinerary(response);
       const added = pendingAdd.current;
       pendingAdd.current = null;
-      setNotice(added ? describeAdd(added.place, added.before, added.stops, response) : null);
+      setNotice(added ? describeAdd(added.places, added.before, added.stops, response) : null);
     } catch (caught) {
       if ((caught as Error).name === 'AbortError') return;
       setError(
@@ -223,29 +227,33 @@ export default function App() {
    * Put a place into the planned trip and say what happened: which day and
    * time it got, or why it could not fit, and anything it pushed out.
    */
-  function addToTrip(place: PlaceSummary) {
+  function addToTrip(place: PlaceSummary | PlaceSummary[]) {
     if (!request.current || !itinerary) return;
-    const known = (places ?? []).some((p) => p.poi_id === place.poi_id);
-    if (!known) {
-      setOwnPlaces((own) => (own.some((p) => p.poi_id === place.poi_id) ? own : [place, ...own]));
+    const adding = Array.isArray(place) ? place : [place];
+    if (adding.length === 0) return;
+    const known = new Set((places ?? []).map((p) => p.poi_id));
+    const extra = adding.filter((p) => !known.has(p.poi_id));
+    const ids = adding.map((p) => p.poi_id);
+    if (extra.length) {
+      setOwnPlaces((own) => [...extra.filter((p) => !own.some((o) => o.poi_id === p.poi_id)), ...own]);
     }
-    setHearted((h) => new Set(h).add(place.poi_id));
+    setHearted((h) => new Set([...h, ...ids]));
     pendingAdd.current = {
-      place,
+      places: adding,
       before: request.current,
       stops: new Map(
         itinerary.day_plans.flatMap((d) => d.stops.map((s) => [s.poi_id, s.name] as [string, string])),
       ),
     };
+    const extraIds = new Set(extra.map((p) => p.poi_id));
     resolveWith((r) => ({
       ...r,
-      added: [...new Set([...r.added, place.poi_id])],
-      removed: r.removed.filter((id) => id !== place.poi_id),
-      extra_places: known
-        ? r.extra_places
-        : [...r.extra_places.filter((p) => p.poi_id !== place.poi_id), place],
+      added: [...new Set([...r.added, ...ids])],
+      removed: r.removed.filter((id) => !ids.includes(id)),
+      extra_places: [...r.extra_places.filter((p) => !extraIds.has(p.poi_id)), ...extra],
     }));
   }
+
 
   /** Take a route as a day of the trip, or give the day back. */
   function toggleRoute(route: DayRoute) {
@@ -288,11 +296,11 @@ export default function App() {
 
   function undoAdd() {
     if (!notice) return;
-    const { place, before } = notice;
+    const { places: added, before } = notice;
     setNotice(null);
     setHearted((h) => {
       const next = new Set(h);
-      next.delete(place.poi_id);
+      added.forEach((p) => next.delete(p.poi_id));
       return next;
     });
     void solve(before);
@@ -341,7 +349,8 @@ export default function App() {
   // Bring the place just added into view, and mark it for a moment.
   useEffect(() => {
     if (notice?.kind !== 'added') return;
-    const element = document.querySelector(`[data-poi="${CSS.escape(notice.place.poi_id)}"]`);
+    const first = notice.places.find((p) => document.querySelector(`[data-poi="${CSS.escape(p.poi_id)}"]`));
+    const element = first && document.querySelector(`[data-poi="${CSS.escape(first.poi_id)}"]`);
     if (!element) return;
     element.scrollIntoView({ block: 'center', behavior: 'smooth' });
     element.classList.add('is-new');
@@ -473,6 +482,8 @@ export default function App() {
           <div className="results-list">
             {stage === 'plan' && itinerary ? (
               <ItineraryPanel
+                onImportGuide={() => setIsImporting(true)}
+                tips={tips}
                 itinerary={itinerary}
                 places={places ? [...ownPlaces, ...places] : ownPlaces}
                 isPlanning={isPlanning}
@@ -515,6 +526,8 @@ export default function App() {
                 />
               ) : (
               <ExplorePanel
+                onImportGuide={() => setIsImporting(true)}
+                tips={tips}
                 routes={routes}
                 routeDays={routeDays}
                 onOpenRoute={(route) => {
@@ -591,6 +604,28 @@ export default function App() {
         </div>
       )}
 
+      {isImporting && city && (
+        <GuideImportDialog
+          city={city}
+          planning={Boolean(itinerary)}
+          known={new Set([...hearted, ...planned])}
+          onClose={() => setIsImporting(false)}
+          onAdd={(picked) => {
+            setIsImporting(false);
+            setTips((t) => ({ ...t, ...Object.fromEntries(picked.filter((p) => p.tip).map((p) => [p.place.poi_id, p.tip])) }));
+            const chosen = picked.map((p) => p.place);
+            if (itinerary) {
+              addToTrip(chosen);
+              return;
+            }
+            const known = new Set((places ?? []).map((p) => p.poi_id));
+            const extra = chosen.filter((p) => !known.has(p.poi_id));
+            setOwnPlaces((own) => [...extra.filter((p) => !own.some((o) => o.poi_id === p.poi_id)), ...own]);
+            setHearted((h) => new Set([...h, ...chosen.map((p) => p.poi_id)]));
+          }}
+        />
+      )}
+
       {isAdding && city && (
         <AddPlaceDialog city={city} planned={planned} onAdd={onAdd} onClose={() => setIsAdding(false)} />
       )}
@@ -600,16 +635,16 @@ export default function App() {
 
 interface AddNotice {
   kind: 'added' | 'not-fitted';
-  place: PlaceSummary;
+  places: PlaceSummary[];
   /** The request before the add, for Undo. */
   before: PlanRequest;
   title: string;
   detail: string | null;
 }
 
-/** What adding `place` did to the plan, in words the traveller can act on. */
+/** What adding places did to the plan, in words the traveller can act on. */
 function describeAdd(
-  place: PlaceSummary,
+  places: PlaceSummary[],
   before: PlanRequest,
   stopsBefore: Map<string, string>,
   response: ItineraryResponse,
@@ -618,26 +653,43 @@ function describeAdd(
   const pushedOut = [...stopsBefore]
     .filter(([id]) => !stopsAfter.has(id))
     .map(([, name]) => name);
-  const day = response.day_plans.find((d) => d.stops.some((s) => s.poi_id === place.poi_id));
-  if (!day) {
-    const skipped = response.day_plans.flatMap((d) => d.skipped).find((s) => s.poi_id === place.poi_id);
+  const madeRoom = pushedOut.length ? `To make room, ${listOf(pushedOut)} came off the plan.` : null;
+  const placed = places.filter((p) => stopsAfter.has(p.poi_id));
+  const missed = places.filter((p) => !stopsAfter.has(p.poi_id));
+
+  if (places.length === 1) {
+    const [place] = places;
+    const day = response.day_plans.find((d) => d.stops.some((s) => s.poi_id === place.poi_id));
+    if (!day) {
+      const skipped = response.day_plans.flatMap((d) => d.skipped).find((s) => s.poi_id === place.poi_id);
+      return {
+        kind: 'not-fitted',
+        places,
+        before,
+        title: `${place.name} could not fit`,
+        detail: skipped?.reason ?? 'No day had room for it inside its opening hours.',
+      };
+    }
+    const stop = day.stops.find((s) => s.poi_id === place.poi_id);
     return {
-      kind: 'not-fitted',
-      place,
+      kind: 'added',
+      places,
       before,
-      title: `${place.name} could not fit`,
-      detail: skipped?.reason ?? 'No day had room for it inside its opening hours.',
+      title: `Added ${place.name} to day ${day.day_index}, ${stop?.arrival_time ?? ''}`,
+      detail: madeRoom,
     };
   }
-  const stop = day.stops.find((s) => s.poi_id === place.poi_id);
+
+  const notes = [
+    missed.length ? `${listOf(missed.map((p) => p.name))} could not fit.` : null,
+    madeRoom,
+  ].filter(Boolean);
   return {
-    kind: 'added',
-    place,
+    kind: placed.length ? 'added' : 'not-fitted',
+    places,
     before,
-    title: `Added ${place.name} to day ${day.day_index}, ${stop?.arrival_time ?? ''}`,
-    detail: pushedOut.length
-      ? `To make room, ${listOf(pushedOut)} came off the plan.`
-      : null,
+    title: `Added ${placed.length} of ${places.length} places to your days`,
+    detail: notes.length ? notes.join(' ') : null,
   };
 }
 

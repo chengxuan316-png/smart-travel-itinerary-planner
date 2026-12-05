@@ -312,3 +312,34 @@ class ItineraryResponse(BaseModel):
 
 
 ItineraryRequest.model_rebuild()
+
+
+class GuideRequest(BaseModel):
+    """A travel guide to read: its pasted text, or a link to it."""
+
+    #: The trip's city: places are looked up there.
+    city: str = Field(max_length=100)
+    text: str = Field(default="", max_length=20000)
+    url: Optional[str] = Field(default=None, max_length=2000)
+
+
+class GuideMatch(BaseModel):
+    #: The place as the guide names it.
+    name: str
+    #: What the guide says about it, in its own language; may be empty.
+    tip: str = ""
+    #: The Google place it names in the trip's city, or None if none was found.
+    place: Optional[PlaceSummary] = None
+    #: Why there is no place, when there is none.
+    reason: Optional[str] = None
+    #: Google's place has a name that shares nothing with the guide's: the
+    #: traveller should check it is the place meant.
+    uncertain: bool = False
+
+
+class GuideResponse(BaseModel):
+    city: str
+    #: The city the guide seems to be about, as Claude read it; may be empty.
+    guide_city: str = ""
+    title: Optional[str] = None
+    matches: List[GuideMatch]

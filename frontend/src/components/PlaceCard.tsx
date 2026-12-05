@@ -11,6 +11,8 @@ interface Props {
   own: boolean;
   hovered: boolean;
   interests: string[];
+  /** What a pasted guide said about the place. */
+  tip?: string;
   /** row: a card in a horizontal carousel. */
   variant?: 'grid' | 'row';
   onHover: (poiId: string | null) => void;
@@ -24,6 +26,7 @@ export default function PlaceCard({
   own,
   hovered,
   interests,
+  tip,
   variant = 'grid',
   onHover,
   onToggleHeart,
@@ -86,6 +89,7 @@ export default function PlaceCard({
         </span>
       </p>
       {hits.length > 0 && <p className="place-card-hits">{hits.map(interestLabel).join(', ')}</p>}
+      {tip && <p className="place-card-tip">{tip}</p>}
     </li>
   );
 }

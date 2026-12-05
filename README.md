@@ -64,6 +64,14 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    Bundeena to Wattamolla). A route opens with its line on the map, drawn along the
    footpaths by Mapbox walking directions. *Use as a day of my trip* gives it one whole day
    in its own order (`route_days`); single stops can be saved instead.
+   **Import from a guide**: paste a Xiaohongshu note, a blog post or an itinerary (any
+   language), or a link to one. Claude lists the places it names, each with a short tip from
+   the guide's own words (`POST /api/guide`); each is found on Google Maps in the trip's city.
+   Places Google names differently from the guide are flagged to check and left unticked;
+   places elsewhere or not found are listed, not added. Picked places become must-sees (or go
+   straight into the days once there is a plan) and carry their tip into the cards and stops.
+   Links are read once like a reading view; pages that need a login (most Xiaohongshu notes)
+   ask for the text instead.
 3. **Plan** — sends the choices as `overrides` and the hearts as `added` (no free text).
    The plan shows day-coloured numbered pills on the map, a timeline per day, and each
    hop's mode and time. A transit hop opens into **step-by-step directions** from the

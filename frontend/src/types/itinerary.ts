@@ -381,3 +381,20 @@ export const ROUTE_KIND_LABELS: Record<RouteKind, string> = {
   signature: 'Classic walk',
   hike: 'Hike',
 };
+
+/** A place a guide names, with what it says about it and the Google place it is. */
+export interface GuideMatch {
+  name: string;
+  tip: string;
+  place: PlaceSummary | null;
+  reason: string | null;
+  /** Google's place shares no name with the guide's: worth a check. */
+  uncertain: boolean;
+}
+
+export interface GuideResponse {
+  city: string;
+  guide_city: string;
+  title: string | null;
+  matches: GuideMatch[];
+}

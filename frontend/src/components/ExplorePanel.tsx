@@ -30,6 +30,8 @@ interface Props {
   routes: DayRoute[] | null;
   routeDays: string[];
   onOpenRoute: (route: DayRoute) => void;
+  onImportGuide: () => void;
+  tips: Record<string, string>;
 }
 
 /**
@@ -102,6 +104,7 @@ export default function ExplorePanel(props: Props) {
       own={ownIds.has(place.poi_id)}
       hovered={props.hoveredId === place.poi_id}
       interests={interests}
+      tip={props.tips[place.poi_id]}
       variant={variant}
       onHover={props.onHover}
       onToggleHeart={props.onToggleHeart}
@@ -110,11 +113,16 @@ export default function ExplorePanel(props: Props) {
 
   const tools = (
     <>
-      <OwnPlaceSearch
-        city={cityQuery}
-        known={new Set([...places, ...own].map((p) => p.poi_id))}
-        onAdd={props.onAddOwn}
-      />
+      <div className="explore-tools">
+        <OwnPlaceSearch
+          city={cityQuery}
+          known={new Set([...places, ...own].map((p) => p.poi_id))}
+          onAdd={props.onAddOwn}
+        />
+        <button type="button" className="btn-secondary guide-open" onClick={props.onImportGuide}>
+          Import from a guide
+        </button>
+      </div>
       {places.some((p) => p.google_place_id) && (
         <p className="google-attribution">
           Place details, ratings and photos from <span lang="en">Google Maps</span>
