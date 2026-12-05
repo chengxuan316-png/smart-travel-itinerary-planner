@@ -17,3 +17,6 @@ frontend/dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Google coordinates may be kept 30 days at most: refreshed, never committed.
+data/curated_route_places.json

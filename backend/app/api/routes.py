@@ -7,7 +7,10 @@ from app.api.schemas import (
     TransitRoute,
     PlaceSummary,
     PlacesResponse,
+    RoutesResponse,
+    TravelMode,
 )
+from app.day_routes import catalog as day_routes
 from app.optimization.clustering import InsufficientCandidatesError
 from app.optimization.pipeline import InvalidOverridesError, build_itinerary
 from app.places import google_photos, google_places, google_routes
@@ -29,6 +32,18 @@ def health() -> dict:
 def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
     """Solve an itinerary for a free-text request."""
     try:
+        route_days = []
+        if request.route_days:
+            if not request.city:
+                raise HTTPException(status_code=422, detail="Pick a city to use its routes.")
+            routes = day_routes.find(request.city, request.route_days, request.travel_mode)
+            missing = set(request.route_days) - {route.id for route in routes}
+            if missing:
+                raise HTTPException(
+                    status_code=422,
+                    detail="A route you picked is no longer available. Pick it again from the list.",
+                )
+            route_days = [route.day for route in routes]
         return build_itinerary(
             request.text,
             request.days,
@@ -39,6 +54,7 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
             removed=request.removed,
             added=request.added,
             extra_places=request.extra_places,
+            route_days=route_days,
         )
     except InsufficientCandidatesError as error:
         # The request is well-formed but unsatisfiable — the filters left
@@ -71,6 +87,17 @@ def _summary(poi) -> PlaceSummary:
         rating_count=poi.rating_count,
         avg_stay_minutes=poi.avg_stay_minutes,
     )
+
+
+@router.get("/routes", response_model=RoutesResponse)
+def list_routes(city: str, mode: TravelMode = "walking") -> RoutesResponse:
+    """One-day routes for a city: named walks and hikes, then neighbourhood walks."""
+    try:
+        return RoutesResponse(city=city, routes=day_routes.routes_for_city(city, mode))
+    except UnsupportedCityError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    except PlacesUnavailableError as error:
+        raise HTTPException(status_code=502, detail=str(error))
 
 
 @router.get("/places/search", response_model=PlacesResponse)

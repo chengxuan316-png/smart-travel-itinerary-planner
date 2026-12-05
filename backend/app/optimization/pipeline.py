@@ -92,6 +92,7 @@ def _to_stop(scheduled: ScheduledStop, order_index: int, pinned: bool) -> Stop:
         departure_time=format_minutes(scheduled.departure_minute),
         pinned=pinned,
         hours_estimated=poi.hours_estimated,
+        google_place_id=poi.google_place_id,
     )
 
 
@@ -243,6 +244,7 @@ def build_itinerary(
     removed: Sequence[str] = (),
     added: Sequence[str] = (),
     extra_places: Sequence[PlaceSummary] = (),
+    route_days: Sequence[DayPlan] = (),
 ) -> ItineraryResponse:
     """Turn a free-text request into a solved, day-by-day itinerary.
 
@@ -251,6 +253,10 @@ def build_itinerary(
     rearrangements, which are re-applied on top of a fresh solve. `city`,
     `overrides`, `removed` and `added` are the traveller's explicit choices
     and win over anything parsed from `text`.
+
+    `route_days` are ready-made days (one-day routes) the traveller chose:
+    each takes one of the `days` as it is, after the planned days, and its
+    places are not planned again.
     """
     parsed, nlu_source = parse_with_source(text, days=days)
     preferences = _apply_overrides(parsed, city, overrides, added)
@@ -268,11 +274,15 @@ def build_itinerary(
         dataset = list(dataset) + [
             _from_summary(place) for place in extra_places if place.poi_id not in known
         ]
-    if removed:
-        gone = set(removed)
+    route_days = list(route_days)[: preferences.days]
+    planned_days = preferences.days - len(route_days)
+    gone = set(removed) | {stop.poi_id for day in route_days for stop in day.stops}
+    if gone:
         dataset = [poi for poi in dataset if poi.id not in gone]
     candidates = filter_pois(dataset, preferences)
-    clustered = cluster_by_day(candidates, preferences.days, preferences)
+    clustered = (
+        cluster_by_day(candidates, planned_days, preferences) if planned_days > 0 else {}
+    )
 
     day_plans: List[DayPlan] = []
     tsp_methods: Dict[int, str] = {}
@@ -344,6 +354,12 @@ def build_itinerary(
                 ),
             )
         )
+
+    # The chosen routes, as laid out, after the planned days.
+    next_index = max((d.day_index for d in day_plans), default=0) + 1
+    for offset, route_day in enumerate(route_days):
+        day_plans.append(route_day.model_copy(update={"day_index": next_index + offset}))
+        scheduled += len(route_day.stops)
 
     return ItineraryResponse(
         preferences=preferences,

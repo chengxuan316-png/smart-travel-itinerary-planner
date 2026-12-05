@@ -1,0 +1,167 @@
+"""One-day routes: neighbourhood walks, hand-written walks and hikes, and route days in a plan."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.day_routes import curated
+from app.day_routes.generated import MIN_SEPARATION_KM, neighbourhood_routes
+from app.main import app
+from app.models.poi import POI
+from app.optimization.distance import haversine_km
+from app.optimization.pipeline import build_itinerary
+
+ROUTE = {
+    "id": "testville-coast",
+    "city": "Testville",
+    "kind": "hike",
+    "title": "Coast walk",
+    "summary": "Along the coast.",
+    "distance_km": 6,
+    "walking_minutes": 120,
+    "duration_text": "2 h",
+    "start": "09:00",
+    "stops": [
+        {"key": "a", "name": "North beach", "query": "North beach", "stay": 20, "note": "Start."},
+        {"key": "b", "name": "Headland", "query": "Headland", "stay": 10},
+        {"key": "c", "name": "South beach", "query": "South beach", "stay": 30},
+    ],
+}
+
+COORDS = {"North beach": (-33.890, 151.270), "Headland": (-33.900, 151.268), "South beach": (-33.920, 151.258)}
+
+
+@pytest.fixture
+def curated_files(tmp_path, monkeypatch):
+    routes = tmp_path / "curated_routes.json"
+    routes.write_text(json.dumps({"routes": [ROUTE]}))
+    places = tmp_path / "curated_route_places.json"
+    monkeypatch.setattr(curated, "ROUTES_PATH", routes)
+    monkeypatch.setattr(curated, "PLACES_PATH", places)
+    return places
+
+
+@pytest.fixture
+def fake_search(monkeypatch):
+    calls = []
+
+    def search(query, city, limit=8):
+        calls.append(query)
+        lat, lng = COORDS[query]
+        return [POI(id=query, name=query, lat=lat, lng=lng, district="x", category="park",
+                    tags=[], opening_hours="24/7", avg_stay_minutes=30, price_tier="free",
+                    google_place_id=f"ChIJ{abs(hash(query))}")]
+
+    monkeypatch.setattr(settings, "google_places_api_key", "test-key")
+    monkeypatch.setattr(curated.google_places, "search_places", search)
+    return calls
+
+
+# --- neighbourhood routes -----------------------------------------------------
+
+
+def test_neighbourhood_routes_are_walkable_days_in_different_areas(tokyo_pois):
+    routes = neighbourhood_routes(tokyo_pois, "Tokyo")
+    assert 1 <= len(routes) <= 3
+    for route in routes:
+        assert route.kind == "neighbourhood"
+        assert route.day.route_id == route.id
+        assert len(route.day.stops) >= 3
+    centres = [r.id for r in routes]
+    assert len(set(centres)) == len(centres)
+    by_id = {p.id: p for p in tokyo_pois}
+    picked = [by_id[r.id.split("-around-")[1]] for r in routes]
+    for i, a in enumerate(picked):
+        for b in picked[i + 1:]:
+            assert haversine_km(a.lat, a.lng, b.lat, b.lng) >= MIN_SEPARATION_KM
+
+
+# --- hand-written routes -------------------------------------------------------
+
+
+def test_a_curated_route_keeps_its_order_and_adds_up_to_its_source(curated_files, fake_search):
+    (raw,) = curated.routes_for("Testville, Nowhere")
+    route = curated.build(raw, "Testville, Nowhere")
+
+    assert [s.name for s in route.day.stops] == ["North beach", "Headland", "South beach"]
+    assert route.day.route_kind == "hike"
+    assert sum(leg.minutes for leg in route.day.legs) == pytest.approx(120, abs=1)
+    assert sum(leg.km for leg in route.day.legs) == pytest.approx(6, abs=0.05)
+    times = [s.arrival_time for s in route.day.stops]  # "HH:MM" sorts as time
+    assert times == sorted(times) and route.day.starts_at == "09:00"
+    assert route.stop_notes == {"testville-coast-a": "Start."}
+    assert all(s.google_place_id for s in route.day.stops)
+
+
+def test_curated_stops_are_looked_up_once_and_only_ids_and_coordinates_kept(curated_files, fake_search):
+    (raw,) = curated.routes_for("Testville")
+    curated.build(raw, "Testville")
+    curated.build(raw, "Testville")
+    assert len(fake_search) == 3  # once per stop, not per build
+
+    stored = json.loads(curated_files.read_text())
+    assert set(stored["testville-coast/a"]) == {"place_id", "lat", "lng", "resolved_at"}
+
+
+def test_stale_coordinates_are_looked_up_again(curated_files, fake_search):
+    (raw,) = curated.routes_for("Testville")
+    curated.build(raw, "Testville")
+    stored = json.loads(curated_files.read_text())
+    for entry in stored.values():
+        entry["resolved_at"] -= curated.COORDINATES_MAX_AGE_SECONDS + 1
+    curated_files.write_text(json.dumps(stored))
+    curated.build(raw, "Testville")
+    assert len(fake_search) == 6
+
+
+def test_without_a_key_or_stored_places_a_curated_route_is_left_out(curated_files):
+    (raw,) = curated.routes_for("Testville")
+    assert curated.build(raw, "Testville") is None
+
+
+def test_the_real_curated_routes_carry_their_source_and_facts():
+    data = json.loads(curated.ROUTES_PATH.read_text())
+    for route in data["routes"]:
+        assert route["source_url"].startswith("https://")
+        assert route["distance_km"] > 0 and route["walking_minutes"] > 0
+        assert len(route["stops"]) >= 2
+        assert len({s["key"] for s in route["stops"]}) == len(route["stops"])
+
+
+# --- route days in a plan --------------------------------------------------------
+
+
+def test_a_route_day_takes_one_of_the_days_and_its_places_are_not_planned_again(tokyo_pois):
+    route = neighbourhood_routes(tokyo_pois, "Tokyo")[0]
+    plan = build_itinerary("", days=3, pois=tokyo_pois, city="Tokyo", route_days=[route.day])
+
+    assert len(plan.day_plans) == 3
+    last = plan.day_plans[-1]
+    assert last.route_id == route.id and last.day_index == 3
+    route_ids = {s.poi_id for s in route.day.stops}
+    planned = {s.poi_id for d in plan.day_plans[:-1] for s in d.stops}
+    assert not route_ids & planned
+
+
+def test_a_trip_can_be_all_route_days(tokyo_pois):
+    route = neighbourhood_routes(tokyo_pois, "Tokyo")[0]
+    plan = build_itinerary("", days=1, pois=tokyo_pois, city="Tokyo", route_days=[route.day])
+    assert [d.route_id for d in plan.day_plans] == [route.id]
+
+
+def test_the_api_lists_routes_and_plans_with_them():
+    client = TestClient(app)
+    listed = client.get("/api/routes", params={"city": "Tokyo"})
+    assert listed.status_code == 200
+    routes = listed.json()["routes"]
+    assert routes and all(r["kind"] == "neighbourhood" for r in routes)
+
+    body = {"days": 2, "city": "Tokyo", "route_days": [routes[0]["id"]]}
+    planned = client.post("/api/itinerary", json=body)
+    assert planned.status_code == 200
+    assert planned.json()["day_plans"][-1]["route_id"] == routes[0]["id"]
+
+    unknown = client.post("/api/itinerary", json={**body, "route_days": ["nope"]})
+    assert unknown.status_code == 422

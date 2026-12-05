@@ -76,6 +76,9 @@ class ItineraryRequest(BaseModel):
     #: does not include. Added to the candidates; list their ids in `added`
     #: to make them must-visits.
     extra_places: List["PlaceSummary"] = Field(default_factory=list, max_length=30)
+    #: Ids of one-day routes (GET /api/routes) the traveller chose. Each
+    #: takes a whole day as the route lays it out; the rest are planned.
+    route_days: List[str] = Field(default_factory=list, max_length=14)
 
 
 class Stop(BaseModel):
@@ -101,6 +104,8 @@ class Stop(BaseModel):
     pinned: bool = False
     #: True when `opening_hours` is estimated, not reported (market streets).
     hours_estimated: bool = False
+    #: Google's id for the place, when known: the UI fetches its photo.
+    google_place_id: Optional[str] = None
 
 
 class RouteGeometry(BaseModel):
@@ -169,7 +174,46 @@ class DayPlan(BaseModel):
     #: last departure.
     starts_at: Optional[str] = None
     ends_at: Optional[str] = None
+    #: Set when the day is a one-day route the traveller chose: it keeps the
+    #: route's own order and is not re-planned.
+    route_id: Optional[str] = None
+    route_kind: Optional[str] = None
+    route_title: Optional[str] = None
 
+
+
+RouteKind = Literal["neighbourhood", "signature", "hike"]
+
+
+class DayRoute(BaseModel):
+    """A ready-made day: a walk through one neighbourhood, a named walk, or a hike.
+
+    `neighbourhood` routes are built from the city's places by the planner;
+    `signature` walks and `hike`s are written by hand, with their facts
+    taken from the source they link to.
+    """
+
+    id: str
+    kind: RouteKind
+    title: str
+    summary: str
+    distance_km: float
+    #: As the source gives it ("2-3 h"), or the planner's own estimate.
+    duration_text: str
+    difficulty: Optional[str] = None
+    getting_there: Optional[str] = None
+    #: Closures or conditions worth knowing before setting out.
+    alert: Optional[str] = None
+    source_name: Optional[str] = None
+    source_url: Optional[str] = None
+    #: A line about a stop, by poi id.
+    stop_notes: Dict[str, str] = Field(default_factory=dict)
+    day: DayPlan
+
+
+class RoutesResponse(BaseModel):
+    city: str
+    routes: List[DayRoute]
 
 class ItineraryMeta(BaseModel):
     """How the itinerary was produced — useful for debugging and for showing

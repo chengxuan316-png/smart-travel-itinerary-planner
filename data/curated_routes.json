@@ -1,0 +1,252 @@
+{
+  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json.",
+  "routes": [
+    {
+      "id": "sydney-bondi-coogee",
+      "city": "Sydney",
+      "kind": "signature",
+      "title": "Bondi to Coogee Coastal Walk",
+      "summary": "Cliff tops, ocean pools and five beaches on Sydney's best-known coastal path. Swim on the way if the day is warm.",
+      "distance_km": 6,
+      "walking_minutes": 150,
+      "duration_text": "2-3 h walking",
+      "difficulty": "Grade 2, suitable for most ages; some steep stairs",
+      "getting_there": "Buses run to both Bondi and Coogee. Parking is limited, so public transport is easier.",
+      "source_name": "Sydney.com (Destination NSW)",
+      "source_url": "https://www.sydney.com/things-to-do/nature-and-parks/walks/bondi-to-coogee-coastal-walk",
+      "start": "09:00",
+      "stops": [
+        {
+          "key": "bondi",
+          "name": "Bondi Beach",
+          "query": "Bondi Beach",
+          "category": "waterfront",
+          "stay": 30,
+          "note": "Start at the south end, by the Icebergs pool."
+        },
+        {
+          "key": "tamarama",
+          "name": "Tamarama Beach",
+          "query": "Tamarama Beach",
+          "category": "waterfront",
+          "stay": 15,
+          "note": "Small beach between Bondi and Bronte."
+        },
+        {
+          "key": "bronte",
+          "name": "Bronte Beach",
+          "query": "Bronte Beach",
+          "category": "waterfront",
+          "stay": 30,
+          "note": "Toilets and drinking water here: a good place for a break."
+        },
+        {
+          "key": "waverley",
+          "name": "Waverley Cemetery",
+          "query": "Waverley Cemetery Bronte",
+          "category": "landmark",
+          "stay": 15,
+          "note": "Clifftop cemetery beside the path."
+        },
+        {
+          "key": "clovelly",
+          "name": "Clovelly Beach",
+          "query": "Clovelly Beach",
+          "category": "waterfront",
+          "stay": 20,
+          "note": "The Clovelly Hotel, a restored pub with a beer garden, is close by."
+        },
+        {
+          "key": "gordons",
+          "name": "Gordons Bay",
+          "query": "Gordons Bay Clovelly",
+          "category": "waterfront",
+          "stay": 15,
+          "note": "Rocky bay just before Coogee."
+        },
+        {
+          "key": "coogee",
+          "name": "Coogee Beach",
+          "query": "Coogee Beach",
+          "category": "waterfront",
+          "stay": 30,
+          "note": "The end of the walk; buses back from here."
+        }
+      ]
+    },
+    {
+      "id": "sydney-spit-manly",
+      "city": "Sydney",
+      "kind": "signature",
+      "title": "Spit Bridge to Manly Walk",
+      "summary": "Bush, harbour beaches and Aboriginal rock engravings on the way to Manly, with the ferry back across the harbour.",
+      "distance_km": 10,
+      "walking_minutes": 240,
+      "duration_text": "3 h 30 min - 4 h 30 min walking",
+      "difficulty": "Grade 3, short steep hills and many steps",
+      "getting_there": "Buses run from Wynyard to the Spit Bridge. From Manly, take the ferry back to Circular Quay.",
+      "alert": "Sections are sometimes closed or detoured for track work. Check NSW National Parks alerts before you go.",
+      "source_name": "NSW National Parks",
+      "source_url": "https://www.nationalparks.nsw.gov.au/things-to-do/walking-tracks/manly-scenic-walkway",
+      "start": "09:00",
+      "stops": [
+        {
+          "key": "spit",
+          "name": "Spit Bridge",
+          "query": "Spit Bridge Mosman",
+          "category": "landmark",
+          "stay": 10,
+          "note": "Cross the bridge on its west footpath to find the track."
+        },
+        {
+          "key": "clontarf",
+          "name": "Clontarf Beach",
+          "query": "Clontarf Beach",
+          "category": "waterfront",
+          "stay": 20,
+          "note": "Harbour beach on the way to Castle Rock."
+        },
+        {
+          "key": "castle-rock",
+          "name": "Castle Rock Beach",
+          "query": "Castle Rock Beach Clontarf",
+          "category": "waterfront",
+          "stay": 15,
+          "note": "Where the track enters Sydney Harbour National Park."
+        },
+        {
+          "key": "grotto",
+          "name": "Grotto Point engravings",
+          "query": "Grotto Point Aboriginal Engraving Site",
+          "category": "landmark",
+          "stay": 15,
+          "note": "Aboriginal rock engravings, a short way off the main track."
+        },
+        {
+          "key": "dobroyd",
+          "name": "Dobroyd Head",
+          "query": "Arabanoo Lookout Dobroyd Head",
+          "category": "viewpoint",
+          "stay": 20,
+          "note": "For many, the best lookout on the walk."
+        },
+        {
+          "key": "reef",
+          "name": "Reef Beach",
+          "query": "Reef Beach Balgowlah Heights",
+          "category": "waterfront",
+          "stay": 15,
+          "note": "A picturesque beach at Dobroyd Head with Aboriginal and historic significance."
+        },
+        {
+          "key": "manly",
+          "name": "Manly Wharf",
+          "query": "Manly Wharf",
+          "category": "landmark",
+          "stay": 30,
+          "note": "Ferries leave here for Circular Quay."
+        }
+      ]
+    },
+    {
+      "id": "sydney-prince-henry-cliff-walk",
+      "city": "Sydney",
+      "kind": "hike",
+      "title": "Prince Henry Cliff Walk, Blue Mountains",
+      "summary": "Along the cliff edge from Katoomba to Leura, past the Three Sisters at Echo Point and some of the best valley views in NSW.",
+      "distance_km": 7,
+      "walking_minutes": 210,
+      "duration_text": "3-4 h walking, one way",
+      "difficulty": "Grade 3, moderate",
+      "getting_there": "Train from Central to Katoomba, just over two hours. The walk runs from Katoomba Cascades, south of the town, to Gordon Falls near Leura.",
+      "alert": "Parts of the track close for repairs and landslides, with detours via Cliff Drive. Check NSW National Parks alerts before you go.",
+      "source_name": "NSW National Parks",
+      "source_url": "https://www.nationalparks.nsw.gov.au/things-to-do/walking-tracks/prince-henry-cliff-walk",
+      "start": "10:30",
+      "stops": [
+        {
+          "key": "katoomba-falls",
+          "name": "Katoomba Cascades",
+          "query": "Katoomba Cascades Katoomba",
+          "category": "park",
+          "stay": 15,
+          "note": "The start, near Katoomba Falls."
+        },
+        {
+          "key": "echo-point",
+          "name": "Echo Point and the Three Sisters",
+          "query": "Echo Point Lookout Katoomba",
+          "category": "viewpoint",
+          "stay": 30,
+          "note": "The classic view of the Three Sisters."
+        },
+        {
+          "key": "leura-cascades",
+          "name": "Leura Cascades",
+          "query": "Leura Cascades picnic area",
+          "category": "park",
+          "stay": 20,
+          "note": "Waterfall and picnic area halfway along."
+        },
+        {
+          "key": "gordon-falls",
+          "name": "Gordon Falls",
+          "query": "Gordon Falls Lookout Leura",
+          "category": "viewpoint",
+          "stay": 20,
+          "note": "The end of the walk, near Leura."
+        }
+      ]
+    },
+    {
+      "id": "sydney-bundeena-wattamolla",
+      "city": "Sydney",
+      "kind": "hike",
+      "title": "Coast Track: Bundeena to Wattamolla, Royal National Park",
+      "summary": "The northern section of one of Australia's great coastal walks: sandstone cliffs, heath and empty beaches, with whales offshore from May to October.",
+      "distance_km": 10,
+      "walking_minutes": 330,
+      "duration_text": "5-6 h walking, one way",
+      "difficulty": "Hard: part of the Coast Track, Grade 5 as a whole",
+      "getting_there": "Train to Cronulla, then the ferry to Bundeena, then 1.5 km on foot to the start. There is no public transport in the park, so arrange a car pickup at Wattamolla.",
+      "alert": "No drinking water on the track: carry at least 2 litres each. Park entry fees apply for cars. Check NSW National Parks alerts for closures.",
+      "source_name": "NSW National Parks",
+      "source_url": "https://www.nationalparks.nsw.gov.au/things-to-do/walking-tracks/the-coast-track",
+      "start": "09:30",
+      "stops": [
+        {
+          "key": "bundeena",
+          "name": "Bundeena (start)",
+          "query": "Beachcomber Avenue Bundeena",
+          "category": "landmark",
+          "stay": 10,
+          "note": "The track starts at Eric St and Beachcomber Ave."
+        },
+        {
+          "key": "marley",
+          "name": "Marley Beach",
+          "query": "Marley Beach Royal National Park",
+          "category": "waterfront",
+          "stay": 20,
+          "note": "Beach on the Coast Track."
+        },
+        {
+          "key": "little-marley",
+          "name": "Little Marley Beach",
+          "query": "Little Marley Beach Royal National Park",
+          "category": "waterfront",
+          "stay": 30,
+          "note": "One of the park's good swimming beaches."
+        },
+        {
+          "key": "wattamolla",
+          "name": "Wattamolla",
+          "query": "Wattamolla Beach Royal National Park",
+          "category": "waterfront",
+          "stay": 30,
+          "note": "Lagoon, beach and picnic area: the end of the walk."
+        }
+      ]
+    }
+  ]
+}

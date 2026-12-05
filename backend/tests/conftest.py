@@ -3,6 +3,7 @@ from typing import List
 import pytest
 
 from app.config import settings
+from app.day_routes import catalog as day_routes
 from app.models.poi import POI, load_pois
 from app.optimization import travel
 from app.places import google_places
@@ -28,6 +29,7 @@ def offline_by_default(monkeypatch):
     monkeypatch.setattr(settings, "google_places_api_key", None)
     travel.clear_cache()
     google_places.clear_cache()
+    day_routes.clear_cache()
 
 
 @pytest.fixture(scope="session")
