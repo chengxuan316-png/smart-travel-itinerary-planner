@@ -46,6 +46,14 @@ export interface SkippedStop {
   reason: string;
 }
 
+/** A pin the planner had to let go because it conflicted with the others.
+ *  The stop is then placed like any other: in `stops` unpinned, or `skipped`. */
+export interface ReleasedPin {
+  poi_id: string;
+  name: string;
+  reason: string;
+}
+
 /** GeoJSON LineString. Coordinates are [lng, lat] — the reverse of Stop. */
 export interface RouteGeometry {
   type: 'LineString';
@@ -57,6 +65,7 @@ export interface DayPlan {
   district_label: string;
   stops: Stop[];
   skipped: SkippedStop[];
+  released_pins: ReleasedPin[];
   route_geojson: RouteGeometry | null;
   total_distance_km: number;
   total_travel_minutes: number;

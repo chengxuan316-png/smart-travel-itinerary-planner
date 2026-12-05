@@ -36,6 +36,19 @@ function withoutPin(edits: DayEdit[], dayIndex: number, poiId: string): DayEdit[
     .filter((edit) => edit.pinned.length > 0);
 }
 
+/** Stop sending pins the planner had to release, so the next solve does not
+ *  run into the same conflict and the traveller is not stuck with it. */
+function withoutReleased(edits: DayEdit[], response: ItineraryResponse): DayEdit[] {
+  return response.day_plans.reduce(
+    (pruned, day) =>
+      day.released_pins.reduce(
+        (acc, pin) => withoutPin(acc, day.day_index, pin.poi_id),
+        pruned,
+      ),
+    edits,
+  );
+}
+
 export default function App() {
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +64,11 @@ export default function App() {
     setIsPlanning(true);
     setError(null);
     try {
-      setItinerary(await fetchItinerary(plan.text, plan.days, edits));
+      const response = await fetchItinerary(plan.text, plan.days, edits);
+      setItinerary(response);
+      if (response.day_plans.some((day) => day.released_pins.length > 0)) {
+        setDayEdits(withoutReleased(edits, response));
+      }
     } catch (caught) {
       setItinerary(null);
       setError(

@@ -152,6 +152,24 @@ export default function DayCard({
         </ol>
       )}
 
+      {isOpen && day.released_pins.length > 0 && (
+        <div className="skipped released" role="status">
+          <p className="skipped-heading">
+            {day.released_pins.length === 1
+              ? "Couldn't keep that placement"
+              : "Couldn't keep these placements"}
+          </p>
+          <ul>
+            {day.released_pins.map((pin) => (
+              <li key={pin.poi_id}>
+                <span className="skipped-name">{pin.name}</span>
+                <span className="skipped-reason">{pin.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {isOpen && day.skipped.length > 0 && (
         <div className="skipped">
           <p className="skipped-heading">
