@@ -102,3 +102,14 @@ def place_photo(place_id: str, w: int = 480) -> PhotoResponse:
     if photo is None:
         raise HTTPException(status_code=404, detail="No photo for this place.")
     return PhotoResponse(**photo)
+
+
+@router.get("/city-photo", response_model=PhotoResponse)
+def city_photo(city: str, w: int = 800) -> PhotoResponse:
+    """A photo of a city for the home screen, with its required credit."""
+    if not google_photos.is_available():
+        raise HTTPException(status_code=404, detail="Place photos are not enabled.")
+    photo = google_photos.fetch_city_photo(city, w)
+    if photo is None:
+        raise HTTPException(status_code=404, detail="No photo for this city.")
+    return PhotoResponse(**photo)

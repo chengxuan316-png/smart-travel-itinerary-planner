@@ -33,8 +33,9 @@ visit them in are all decided by classical algorithms.
 
 The flow follows a booking site: **pick a place first, explore it, then plan.**
 
-1. **Where** — continent, then country or region, then city, from the search bar or the
-   destinations on the home screen.
+1. **Where** — continent, then country or region, then city, from the search bar or one of
+   six photo cards on the home screen (`GET /api/city-photo`; a city's Google place id is
+   looked up once and kept in `data/city_place_ids.json`).
 2. **Explore** — every candidate place in the city, as a list beside a street map where
    each place is a name pill (overlapping pills give way to dots, like price pills on a
    rental map). A filter row sets the **pace** (Chill, Balanced, Busy), **budget**,

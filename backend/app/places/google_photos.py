@@ -9,9 +9,12 @@ but say a photo name cannot be cached and expires, so it is looked up again
 for each request; the key never leaves the server.
 """
 
+import json
 import logging
 import re
-from typing import Optional
+from pathlib import Path
+from threading import Lock
+from typing import Dict, Optional
 
 import httpx
 
@@ -88,3 +91,71 @@ def fetch_photo(place_id: str, max_width: int = 480) -> Optional[dict]:
         "author_uri": author.get("uri"),
         "maps_uri": photo.get("googleMapsUri"),
     }
+
+
+# --- cities -----------------------------------------------------------------
+
+_SEARCH = f"{_PLACES}/places:searchText"
+_city_lock = Lock()
+
+
+def _load_city_ids(path: Path) -> Dict[str, str]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def city_place_id(city: str) -> Optional[str]:
+    """A city's Google place id, looked up once and then kept.
+
+    The lookup asks Text Search for `places.id` only (the IDs-only tier).
+    Keeping the id is allowed; photos for it are still fetched fresh.
+    """
+    name = city.strip()
+    if not name or not is_available():
+        return None
+    path = Path(settings.city_place_ids_path)
+    with _city_lock:
+        known = _load_city_ids(path)
+    if name in known:
+        return known[name]
+
+    try:
+        response = httpx.post(
+            _SEARCH,
+            headers={
+                "X-Goog-Api-Key": settings.google_places_api_key or "",
+                "X-Goog-FieldMask": "places.id",
+            },
+            json={"textQuery": name, "pageSize": 1},
+            timeout=_TIMEOUT_SECONDS,
+        )
+        if response.status_code != 200:
+            logger.warning("City lookup answered %s", response.status_code)
+            return None
+        places = response.json().get("places") or []
+    except (httpx.HTTPError, ValueError) as error:
+        logger.warning("Could not look up a city (%s)", error)
+        return None
+
+    place_id = places[0].get("id") if places else None
+    if not place_id or not valid_place_id(place_id):
+        return None
+    with _city_lock:
+        known = _load_city_ids(path)
+        known[name] = place_id
+        try:
+            path.write_text(
+                json.dumps(dict(sorted(known.items())), indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as error:
+            # Costs a repeat lookup next time, nothing worse.
+            logger.warning("Could not save a city place id (%s)", error)
+    return place_id
+
+
+def fetch_city_photo(city: str, max_width: int = 800) -> Optional[dict]:
+    place_id = city_place_id(city)
+    return fetch_photo(place_id, max_width) if place_id else None

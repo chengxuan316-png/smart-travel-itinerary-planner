@@ -65,3 +65,15 @@ export async function fetchPhoto(placeId: string, width: number): Promise<PhotoR
     return null;
   }
 }
+
+/** A photo of a city for the home screen, or null without one. */
+export async function fetchCityPhoto(city: string, width: number): Promise<PhotoResponse | null> {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/city-photo?city=${encodeURIComponent(city)}&w=${width}`,
+    );
+    return response.ok ? ((await response.json()) as PhotoResponse) : null;
+  } catch {
+    return null;
+  }
+}

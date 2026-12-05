@@ -6,7 +6,8 @@ import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
 import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
-import { ItineraryError, fetchItinerary, fetchPlaces } from './api/itineraryClient';
+import { ItineraryError, fetchCityPhoto, fetchItinerary, fetchPlaces } from './api/itineraryClient';
+import PlacePhoto from './components/PlacePhoto';
 import { FEATURED, placeQuery } from './data/locations';
 import type { Place } from './data/locations';
 import type {
@@ -282,18 +283,35 @@ export default function App() {
             opening hours.
           </p>
           <div className="destinations">
-            {FEATURED.map((place) => (
-              <button
-                key={`${place.city}-${place.country}`}
-                type="button"
-                className="destination"
-                onClick={() => pickPlace(place)}
-              >
-                <span className="destination-city">{place.city}</span>
-                <span className="destination-country">{place.country}</span>
-              </button>
-            ))}
+            {FEATURED.map((place) => {
+              const query = placeQuery(place);
+              return (
+                <article key={query} className="destination">
+                  <div className="destination-photo">
+                    <PlacePhoto
+                      lookupKey={`city-photo:${query}`}
+                      load={() => fetchCityPhoto(query, 800)}
+                      name={place.city}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="destination-pick"
+                    onClick={() => pickPlace(place)}
+                  >
+                    <span className="destination-city">{place.city}</span>
+                    <span className="destination-country">{place.country}</span>
+                  </button>
+                </article>
+              );
+            })}
           </div>
+          <p className="home-foot">
+            Not here? Pick any of 40 cities from <strong>Where</strong> in the search bar.
+            <span className="google-attribution">
+              Photos from <span lang="en">Google Maps</span>
+            </span>
+          </p>
         </main>
       ) : (
         <main className="results">

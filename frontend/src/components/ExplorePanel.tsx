@@ -1,6 +1,7 @@
 import type { PlaceSummary } from '../types/itinerary';
 import { interestLabel } from '../types/itinerary';
 import PlacePhoto from './PlacePhoto';
+import { fetchPhoto } from '../api/itineraryClient';
 
 interface Props {
   city: string;
@@ -101,7 +102,11 @@ export default function ExplorePanel({
               <div className={`place-tile tile-${place.category}`}>
                 <CategoryIcon category={place.category} />
                 {place.google_place_id && (
-                  <PlacePhoto placeId={place.google_place_id} name={place.name} />
+                  <PlacePhoto
+                    lookupKey={place.google_place_id}
+                    load={() => fetchPhoto(place.google_place_id ?? '', 480)}
+                    name={place.name}
+                  />
                 )}
                 <button
                   type="button"

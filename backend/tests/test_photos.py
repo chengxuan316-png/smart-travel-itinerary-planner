@@ -126,3 +126,68 @@ def test_the_api_rejects_something_that_is_not_a_place_id():
 def test_live_pois_carry_their_place_id():
     poi = to_poi(place(place_id=PLACE_ID), CATEGORIES[0], "Kyoto")
     assert poi.google_place_id == PLACE_ID
+
+
+# --- city photos -------------------------------------------------------------
+
+
+def test_a_city_id_is_looked_up_once_then_kept(live, monkeypatch, tmp_path):
+    store = tmp_path / "city_place_ids.json"
+    monkeypatch.setattr(settings, "city_place_ids_path", store)
+    searches = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        searches.append((json, headers))
+        return httpx.Response(200, json={"places": [{"id": PLACE_ID}]}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(google_photos.httpx, "post", fake_post)
+    live(FakeGoogle())
+
+    first = google_photos.fetch_city_photo("Kyoto, Japan")
+    second = google_photos.fetch_city_photo("Kyoto, Japan")
+
+    assert first and second and first["photo_uri"] == second["photo_uri"]
+    assert len(searches) == 1
+    assert searches[0][1]["X-Goog-FieldMask"] == "places.id"  # IDs-only tier
+    assert searches[0][0]["textQuery"] == "Kyoto, Japan"
+    import json as _json
+    assert _json.loads(store.read_text()) == {"Kyoto, Japan": PLACE_ID}
+
+
+def test_only_the_place_id_is_kept_for_a_city(live, monkeypatch, tmp_path):
+    """No photo names or URLs reach the file: those may not be stored."""
+    store = tmp_path / "city_place_ids.json"
+    monkeypatch.setattr(settings, "city_place_ids_path", store)
+    monkeypatch.setattr(
+        google_photos.httpx, "post",
+        lambda url, **kw: httpx.Response(200, json={"places": [{"id": PLACE_ID}]}, request=httpx.Request("POST", url)),
+    )
+    live(FakeGoogle())
+    google_photos.fetch_city_photo("Rome, Italy")
+    text = store.read_text()
+    assert "photos/" not in text and "googleusercontent" not in text
+
+
+def test_a_city_without_a_match_has_no_photo(live, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "city_place_ids_path", tmp_path / "ids.json")
+    monkeypatch.setattr(
+        google_photos.httpx, "post",
+        lambda url, **kw: httpx.Response(200, json={}, request=httpx.Request("POST", url)),
+    )
+    live(FakeGoogle())
+    assert google_photos.fetch_city_photo("Atlantis") is None
+
+
+def test_the_city_photo_endpoint(live, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "city_place_ids_path", tmp_path / "ids.json")
+    monkeypatch.setattr(
+        google_photos.httpx, "post",
+        lambda url, **kw: httpx.Response(200, json={"places": [{"id": PLACE_ID}]}, request=httpx.Request("POST", url)),
+    )
+    live(FakeGoogle())
+    body = TestClient(app).get("/api/city-photo", params={"city": "Paris, France"}).json()
+    assert body["author_name"] == "Aiko"
+
+
+def test_the_city_photo_endpoint_404s_without_a_key():
+    assert TestClient(app).get("/api/city-photo", params={"city": "Paris"}).status_code == 404

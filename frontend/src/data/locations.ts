@@ -95,18 +95,12 @@ export function placeQuery(place: Place): string {
 
 export const DEFAULT_PLACE: Place = { continent: 'Asia', country: 'Japan', city: 'Tokyo' };
 
-/** A few to start from on the empty screen, one row per continent. */
+/** Six to start from on the home screen; the location menus have the rest. */
 export const FEATURED: Place[] = [
   { continent: 'Asia', country: 'Japan', city: 'Tokyo' },
   { continent: 'Asia', country: 'Japan', city: 'Kyoto' },
-  { continent: 'Asia', country: 'South Korea', city: 'Seoul' },
-  { continent: 'Asia', country: 'Thailand', city: 'Bangkok' },
   { continent: 'Europe', country: 'France', city: 'Paris' },
-  { continent: 'Europe', country: 'Italy', city: 'Rome' },
   { continent: 'Europe', country: 'Spain', city: 'Barcelona' },
-  { continent: 'Europe', country: 'Portugal', city: 'Lisbon' },
   { continent: 'North America', country: 'United States', city: 'New York' },
   { continent: 'Oceania', country: 'Australia', city: 'Sydney' },
-  { continent: 'South America', country: 'Peru', city: 'Cusco' },
-  { continent: 'Africa', country: 'Morocco', city: 'Marrakech' },
 ];

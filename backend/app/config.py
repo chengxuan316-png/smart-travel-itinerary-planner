@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     #: The city the local dataset covers. Requests for it use the dataset;
     #: any other city needs live data from Google Places.
     poi_dataset_city: str = "Tokyo"
+    #: City name -> Google place id, filled in as cities are first shown.
+    #: Place ids are the Places data Google allows to be stored indefinitely.
+    city_place_ids_path: Path = REPO_ROOT / "data" / "city_place_ids.json"
     cors_origins: List[str] = ["http://localhost:5173"]
     anthropic_api_key: Optional[str] = None
     #: Model for the NLU parse. A one-line extraction, so the small fast

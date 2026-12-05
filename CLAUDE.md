@@ -227,6 +227,9 @@ not a cleanup.
   every call. The client asks only for cards near the viewport and keeps results for the
   session. Each photo must show `author_name` (linked) and link to `maps_uri`; any list
   showing Google data off a Google map shows the words "Google Maps".
+- **City photos resolve a place id once, then fetch fresh.** `city_place_id` keeps
+  name -> id in `data/city_place_ids.json` (ids may be stored; IDs-only Text Search to
+  find them). Never write photo names or URLs there.
 - **Blank text skips parsing** (`nlu_source` "none"). The UI sets trips through menus and
   chips; Claude would otherwise be called on nothing and report a fallback.
 - **`leg_mode` reads the costing, it does not re-decide it.** A walking leg is "transit"
