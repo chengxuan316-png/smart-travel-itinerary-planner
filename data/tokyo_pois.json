@@ -9,7 +9,8 @@
     "tags": ["iconic", "photo-spot", "busy"],
     "opening_hours": "24/7",
     "avg_stay_minutes": 20,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJK9EM68qLGGARacmu4KJj5SA"
   },
   {
     "id": "shibuya-sky",
@@ -21,7 +22,8 @@
     "tags": ["view", "photo-spot", "indoor"],
     "opening_hours": "10:00-22:30",
     "avg_stay_minutes": 60,
-    "price_tier": "high"
+    "price_tier": "high",
+    "google_place_id": "ChIJ4Rr2JWiLGGARcyRSHuZ-9G8"
   },
   {
     "id": "meiji-shrine",
@@ -33,7 +35,8 @@
     "tags": ["historic", "nature", "quiet"],
     "opening_hours": "05:00-18:00",
     "avg_stay_minutes": 60,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJ5SZMmreMGGARcz8QSTiJyo8"
   },
   {
     "id": "takeshita-street",
@@ -45,7 +48,8 @@
     "tags": ["busy", "youth-culture", "photo-spot"],
     "opening_hours": "10:00-20:00",
     "avg_stay_minutes": 45,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJlVne8bqMGGARtX5O6ojMvsI"
   },
   {
     "id": "yoyogi-park",
@@ -57,7 +61,8 @@
     "tags": ["nature", "family-friendly", "quiet"],
     "opening_hours": "24/7",
     "avg_stay_minutes": 45,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJMwpiebSMGGARPr_454zHvDQ"
   },
   {
     "id": "cat-street-cafe",
@@ -69,7 +74,8 @@
     "tags": ["cafe", "local-favorite", "budget"],
     "opening_hours": "08:00-19:00",
     "avg_stay_minutes": 40,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJAbjR1TuNGGARFvEvs7dVsKA"
   },
   {
     "id": "shinjuku-gyoen",
@@ -81,7 +87,8 @@
     "tags": ["nature", "quiet", "photo-spot"],
     "opening_hours": "09:00-16:30",
     "avg_stay_minutes": 75,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJPyOTG8KMGGARh_IXobWxHmo"
   },
   {
     "id": "omoide-yokocho",
@@ -93,7 +100,8 @@
     "tags": ["local-favorite", "food", "atmospheric"],
     "opening_hours": "17:00-24:00",
     "avg_stay_minutes": 60,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJP9eKBdeMGGAR0zzBXJNVj5A"
   },
   {
     "id": "tocho-observatory",
@@ -105,7 +113,8 @@
     "tags": ["view", "free", "indoor"],
     "opening_hours": "09:30-22:00",
     "avg_stay_minutes": 40,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJnctryNSMGGARLv4MknPFseU"
   },
   {
     "id": "kabukicho",
@@ -117,7 +126,8 @@
     "tags": ["busy", "neon", "photo-spot"],
     "opening_hours": "18:00-24:00",
     "avg_stay_minutes": 45,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJNVyGTtiMGGARrO_-DeAYNAM"
   },
   {
     "id": "shinjuku-third-cafe",
@@ -129,7 +139,8 @@
     "tags": ["cafe", "quiet", "wifi"],
     "opening_hours": "07:30-20:00",
     "avg_stay_minutes": 35,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJRTalcMWMGGARlThRGi6TE1w"
   },
   {
     "id": "senso-ji",
@@ -141,7 +152,8 @@
     "tags": ["historic", "iconic", "photo-spot"],
     "opening_hours": "06:00-17:00",
     "avg_stay_minutes": 60,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJ8T1GpMGOGGARDYGSgpooDWw"
   },
   {
     "id": "nakamise-street",
@@ -153,7 +165,8 @@
     "tags": ["local-favorite", "food", "souvenirs"],
     "opening_hours": "09:00-19:00",
     "avg_stay_minutes": 40,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJPd37MMGOGGARvJ2hfxoiNVE"
   },
   {
     "id": "sumida-park",
@@ -165,7 +178,8 @@
     "tags": ["nature", "view", "quiet"],
     "opening_hours": "24/7",
     "avg_stay_minutes": 30,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJZ4oTScOOGGAR16BfN7ADXMk"
   },
   {
     "id": "asakusa-riverside-cafe",
@@ -177,7 +191,8 @@
     "tags": ["cafe", "view", "local-favorite"],
     "opening_hours": "09:00-18:00",
     "avg_stay_minutes": 40,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJI6BbNgCPGGARWKfdOlKqBI4"
   },
   {
     "id": "tokyo-skytree",
@@ -189,7 +204,8 @@
     "tags": ["iconic", "view", "photo-spot"],
     "opening_hours": "10:00-21:00",
     "avg_stay_minutes": 90,
-    "price_tier": "high"
+    "price_tier": "high",
+    "google_place_id": "ChIJ35ov0dCOGGARKvdDH7NPHX0"
   },
   {
     "id": "ginza-crossing",
@@ -201,7 +217,8 @@
     "tags": ["upscale", "photo-spot", "busy"],
     "opening_hours": "24/7",
     "avg_stay_minutes": 20,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJVWOBe-aLGGARGTZ9JNbvLWI"
   },
   {
     "id": "kabuki-za",
@@ -213,7 +230,8 @@
     "tags": ["historic", "traditional-arts", "indoor"],
     "opening_hours": "10:00-18:00",
     "avg_stay_minutes": 45,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJbUAZSOeLGGARGMEf4WW16AE"
   },
   {
     "id": "ginza-department-store",
@@ -225,7 +243,8 @@
     "tags": ["upscale", "indoor", "souvenirs"],
     "opening_hours": "10:30-20:00",
     "avg_stay_minutes": 50,
-    "price_tier": "high"
+    "price_tier": "high",
+    "google_place_id": "ChIJX9MhjuaLGGARvoMvduRK-5E"
   },
   {
     "id": "ginza-patisserie-cafe",
@@ -237,7 +256,8 @@
     "tags": ["cafe", "upscale", "dessert"],
     "opening_hours": "10:00-19:00",
     "avg_stay_minutes": 40,
-    "price_tier": "high"
+    "price_tier": "high",
+    "google_place_id": "ChIJqfi71luLGGARgef0PfzZQsg"
   },
   {
     "id": "hamarikyu-gardens",
@@ -249,7 +269,8 @@
     "tags": ["nature", "historic", "quiet"],
     "opening_hours": "09:00-17:00",
     "avg_stay_minutes": 60,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJwfegutyLGGARGjiY-L2eSps"
   },
   {
     "id": "ueno-park",
@@ -261,7 +282,8 @@
     "tags": ["nature", "family-friendly", "photo-spot"],
     "opening_hours": "05:00-23:00",
     "avg_stay_minutes": 60,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJw2qQRZuOGGARWmROEiM2y7E"
   },
   {
     "id": "tokyo-national-museum",
@@ -273,7 +295,8 @@
     "tags": ["historic", "indoor", "art"],
     "opening_hours": "09:30-17:00",
     "avg_stay_minutes": 90,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJEX3XFIOOGGAR3XdJvRjWLyM"
   },
   {
     "id": "ameyoko-market",
@@ -285,7 +308,8 @@
     "tags": ["local-favorite", "food", "budget"],
     "avg_stay_minutes": 40,
     "opening_hours": "10:00-20:00",
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJh7eDrwCPGGARCs9fpCkKS2U"
   },
   {
     "id": "ueno-zoo",
@@ -297,7 +321,8 @@
     "tags": ["family-friendly", "indoor", "outdoor"],
     "opening_hours": "09:30-17:00",
     "avg_stay_minutes": 90,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJf2129yiMGGAR9I6Yoe-1uHY"
   },
   {
     "id": "ueno-teahouse",
@@ -309,7 +334,8 @@
     "tags": ["cafe", "quiet", "traditional"],
     "opening_hours": "09:00-17:00",
     "avg_stay_minutes": 30,
-    "price_tier": "low"
+    "price_tier": "low",
+    "google_place_id": "ChIJ-aFub_aPGGARvZDD3pNuAKA"
   },
   {
     "id": "akihabara-electric-town",
@@ -321,7 +347,8 @@
     "tags": ["busy", "electronics", "otaku-culture"],
     "opening_hours": "10:00-20:00",
     "avg_stay_minutes": 60,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJZzSYoB2MGGARfBcicn7sx28"
   },
   {
     "id": "kanda-myojin-shrine",
@@ -333,7 +360,8 @@
     "tags": ["historic", "quiet", "photo-spot"],
     "opening_hours": "24/7",
     "avg_stay_minutes": 30,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJ7RsWzB6MGGARi3xBv7bkl_M"
   },
   {
     "id": "akihabara-maid-cafe",
@@ -345,7 +373,8 @@
     "tags": ["cafe", "otaku-culture", "novelty"],
     "opening_hours": "11:00-22:00",
     "avg_stay_minutes": 60,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJrVcrBkiNGGAR8WISntXhjEY"
   },
   {
     "id": "yodobashi-akiba",
@@ -357,7 +386,8 @@
     "tags": ["indoor", "electronics", "budget"],
     "opening_hours": "09:30-22:00",
     "avg_stay_minutes": 45,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJGU_M2aeOGGARdnOLcMYXuXs"
   },
   {
     "id": "roppongi-hills",
@@ -369,7 +399,8 @@
     "tags": ["view", "upscale", "indoor"],
     "opening_hours": "10:00-22:00",
     "avg_stay_minutes": 60,
-    "price_tier": "high"
+    "price_tier": "high",
+    "google_place_id": "ChIJ__9ThIKLGGAR2FCxue47YLg"
   },
   {
     "id": "mori-art-museum",
@@ -381,7 +412,8 @@
     "tags": ["art", "indoor", "contemporary"],
     "opening_hours": "10:00-22:00",
     "avg_stay_minutes": 75,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJg5RCD3eLGGAR6dbIHRM98w8"
   },
   {
     "id": "roppongi-crossing-cafe",
@@ -393,7 +425,8 @@
     "tags": ["cafe", "upscale", "wifi"],
     "opening_hours": "07:00-21:00",
     "avg_stay_minutes": 35,
-    "price_tier": "medium"
+    "price_tier": "medium",
+    "google_place_id": "ChIJE256bgCLGGARuebAvF9ooQs"
   },
   {
     "id": "nogi-shrine",
@@ -405,7 +438,8 @@
     "tags": ["quiet", "historic", "local-favorite"],
     "opening_hours": "24/7",
     "avg_stay_minutes": 25,
-    "price_tier": "free"
+    "price_tier": "free",
+    "google_place_id": "ChIJwR2lZ36LGGAR43Z0b6e3Gw4"
   },
   {
     "id": "tokyo-tower",
@@ -417,6 +451,7 @@
     "tags": ["iconic", "view", "photo-spot"],
     "opening_hours": "09:00-23:00",
     "avg_stay_minutes": 60,
-    "price_tier": "high"
+    "price_tier": "high",
+    "google_place_id": "ChIJCewJkL2LGGAR3Qmk0vCTGkg"
   }
 ]
