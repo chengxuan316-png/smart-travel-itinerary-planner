@@ -24,7 +24,7 @@ from app.config import settings
 from app.models.hours import format_minutes
 from app.models.poi import POI, load_pois
 from app.models.preferences import Preferences
-from app.nlu.parser import parse_preferences
+from app.nlu.parser import parse_with_source
 from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
     SOURCE_ESTIMATE,
@@ -174,7 +174,7 @@ def build_itinerary(
     """
     dataset = pois if pois is not None else load_pois()
 
-    preferences = parse_preferences(text, days=days)
+    preferences, nlu_source = parse_with_source(text, days=days)
     candidates = filter_pois(dataset, preferences)
     clustered = cluster_by_day(candidates, preferences.days, preferences)
 
@@ -265,5 +265,6 @@ def build_itinerary(
                 else sorted(travel_sources)[0]
             ),
             travel_profile=settings.travel_profile,
+            nlu_source=nlu_source,
         ),
     )

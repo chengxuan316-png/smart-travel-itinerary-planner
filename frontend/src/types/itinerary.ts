@@ -84,6 +84,19 @@ export interface ItineraryMeta {
   /** "mapbox_matrix" when times are really routed, "haversine_estimate" otherwise. */
   travel_source: string;
   travel_profile: string;
+  /** Which parser read the request. "mock_fallback" means a key is set but
+   *  the Claude call failed, so the keyword rules stood in. */
+  nlu_source: 'claude' | 'mock' | 'mock_fallback';
+}
+
+const NLU_LABELS: Record<ItineraryMeta['nlu_source'], string> = {
+  claude: 'Request read by Claude',
+  mock: 'Request read by keyword rules (no API key set)',
+  mock_fallback: "Claude couldn't be reached, so keyword rules read the request",
+};
+
+export function nluLabel(meta: ItineraryMeta): string {
+  return NLU_LABELS[meta.nlu_source] ?? NLU_LABELS.mock;
 }
 
 export function isRoutedTravel(meta: ItineraryMeta): boolean {

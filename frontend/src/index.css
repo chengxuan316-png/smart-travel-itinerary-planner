@@ -234,6 +234,29 @@ button {
   background: var(--accent);
 }
 
+.travel-source.nlu-claude,
+.travel-source.nlu-mock {
+  margin-top: -0.5rem;
+  color: var(--ink-faint);
+}
+
+.travel-source.nlu-claude::before {
+  background: var(--accent);
+}
+
+.travel-source.nlu-mock::before {
+  background: var(--ink-faint);
+}
+
+.travel-source.nlu-mock_fallback {
+  margin-top: -0.5rem;
+  color: var(--danger);
+}
+
+.travel-source.nlu-mock_fallback::before {
+  background: var(--danger);
+}
+
 .travel-source.estimated {
   color: var(--ink-faint);
 }

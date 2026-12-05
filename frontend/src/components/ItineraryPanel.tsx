@@ -1,5 +1,5 @@
 import type { ItineraryResponse } from '../types/itinerary';
-import { isRoutedTravel } from '../types/itinerary';
+import { isRoutedTravel, nluLabel } from '../types/itinerary';
 import DayCard from './DayCard';
 
 interface Props {
@@ -56,6 +56,8 @@ export default function ItineraryPanel({
           ? `Real ${meta.travel_profile} routes · long legs assumed by transit`
           : 'Estimated from straight-line distance'}
       </p>
+
+      <p className={`travel-source nlu-${meta.nlu_source}`}>{nluLabel(meta)}</p>
 
       {dayPlans.map((day) => (
         <DayCard

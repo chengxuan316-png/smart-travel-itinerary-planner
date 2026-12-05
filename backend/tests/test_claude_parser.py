@@ -464,3 +464,34 @@ def test_other_bad_requests_are_not_retried(monkeypatch):
         claude_parser.request_parse(client, "Tokyo", "claude-haiku-4-5")
     assert len(calls) == 1
     assert claude_parser._NO_TEMPERATURE == set()
+
+
+# --- which parser ran is reported ------------------------------------------
+
+
+def test_source_is_mock_without_a_key(monkeypatch):
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
+    _, source = parser.parse_with_source(REFERENCE, days=5)
+    assert source == claude_parser.SOURCE_MOCK
+
+
+def test_source_is_claude_when_the_call_succeeds(with_key, monkeypatch):
+    stub_parse(monkeypatch, wire())
+    prefs, source = parser.parse_with_source(REFERENCE, days=5)
+    assert source == claude_parser.SOURCE_CLAUDE
+    assert prefs.tag_weights == {"cafe": 3.0}
+
+
+def test_source_marks_a_fallback_when_the_call_fails(with_key, monkeypatch):
+    """The case that used to be invisible: key set, call failed, mock ran."""
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    stub_parse(
+        monkeypatch,
+        anthropic.AuthenticationError(
+            "invalid x-api-key",
+            response=httpx.Response(401, request=request),
+            body=None,
+        ),
+    )
+    _, source = parser.parse_with_source(REFERENCE, days=5)
+    assert source == claude_parser.SOURCE_FALLBACK

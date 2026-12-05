@@ -6,7 +6,7 @@ parser when a key is configured, the rule-based mock otherwise, and the mock
 again whenever the real one cannot deliver.
 """
 
-from typing import Optional
+from typing import Optional, Tuple
 
 from app.models.preferences import Preferences
 from app.nlu import claude_parser, mock_parser
@@ -21,6 +21,14 @@ def active_mode() -> str:
 
 
 def parse_preferences(text: str, days: Optional[int] = None) -> Preferences:
+    return parse_with_source(text, days)[0]
+
+
+def parse_with_source(
+    text: str, days: Optional[int] = None
+) -> Tuple[Preferences, str]:
+    """Preferences plus the parser that produced them: "claude", "mock"
+    (no key configured) or "mock_fallback" (the Claude call failed)."""
     if claude_parser.is_available():
-        return claude_parser.parse_preferences(text, days=days)
-    return mock_parser.parse_preferences(text, days=days)
+        return claude_parser.parse_with_source(text, days=days)
+    return mock_parser.parse_preferences(text, days=days), claude_parser.SOURCE_MOCK

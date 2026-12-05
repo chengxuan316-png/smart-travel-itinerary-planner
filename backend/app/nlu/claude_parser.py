@@ -17,7 +17,7 @@ Two rules make that separation hold:
 """
 
 import logging
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 import anthropic
 from pydantic import BaseModel, Field, ValidationError
@@ -32,6 +32,13 @@ from app.models.preferences import (
 from app.nlu import mock_parser
 
 logger = logging.getLogger(__name__)
+
+#: Which parser produced a request's preferences, as reported to the client.
+SOURCE_CLAUDE = "claude"
+#: No key configured: the mock ran by design.
+SOURCE_MOCK = "mock"
+#: A key is configured but the Claude call failed, so the mock stood in.
+SOURCE_FALLBACK = "mock_fallback"
 
 #: The interest vocabulary the candidate filter actually scores against —
 #: the categories and tags present in the POI dataset.
@@ -293,39 +300,54 @@ def parse_preferences(text: str, days: Optional[int] = None) -> Preferences:
     """Parse a free-text travel request, falling back to the mock parser.
 
     Signature and return type match `mock_parser.parse_preferences` exactly,
-    so nothing downstream can tell which one ran.
+    so the planner's contract does not depend on which one ran.
+    """
+    return parse_with_source(text, days)[0]
+
+
+def _fallback(text: str, days: Optional[int]) -> Tuple[Preferences, str]:
+    return mock_parser.parse_preferences(text, days=days), SOURCE_FALLBACK
+
+
+def parse_with_source(
+    text: str, days: Optional[int] = None
+) -> Tuple[Preferences, str]:
+    """As `parse_preferences`, plus which parser actually produced the result.
+
+    Reported to the client so a fallback is visible: a revoked key or a
+    rejected request otherwise looks exactly like a working planner.
     """
     if not is_available():
-        return mock_parser.parse_preferences(text, days=days)
+        return mock_parser.parse_preferences(text, days=days), SOURCE_MOCK
 
     try:
         response = request_parse(_client(), text, settings.anthropic_model)
     except anthropic.AuthenticationError:
         logger.warning("Anthropic key rejected; parsing with the mock instead")
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)
     except anthropic.BadRequestError as error:
         # Most likely the output schema was refused. Worth a loud log: it
         # means the real parser will never run until it is fixed.
         logger.error("Anthropic rejected the request (%s); using the mock", error)
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)
     except anthropic.RateLimitError:
         logger.warning("Anthropic rate limited; parsing with the mock instead")
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)
     except (anthropic.APIStatusError, anthropic.APIConnectionError) as error:
         logger.warning("Anthropic call failed (%s); parsing with the mock", error)
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)
 
     if getattr(response, "stop_reason", None) == "refusal":
         logger.warning("Anthropic declined to parse the request; using the mock")
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)
 
     parsed = getattr(response, "parsed_output", None)
     if parsed is None:
         logger.warning("Anthropic returned no parsed output; using the mock")
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)
 
     try:
-        return _to_preferences(parsed, days)
+        return _to_preferences(parsed, days), SOURCE_CLAUDE
     except (ValidationError, ValueError, AttributeError, TypeError) as error:
         logger.warning("Parsed preferences failed validation (%s); using the mock", error)
-        return mock_parser.parse_preferences(text, days=days)
+        return _fallback(text, days)

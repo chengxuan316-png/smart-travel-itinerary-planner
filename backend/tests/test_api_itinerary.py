@@ -425,3 +425,9 @@ def test_stops_dropped_to_hold_a_pin_name_the_pin():
     for skipped in day["skipped"]:
         assert "pinned Early Bird" in skipped["reason"]
         assert "release the pin" in skipped["reason"]
+
+
+def test_the_response_says_which_parser_ran(client):
+    """The suite runs without a key, so the mock is reported, by design."""
+    body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 5}).json()
+    assert body["meta"]["nlu_source"] == "mock"

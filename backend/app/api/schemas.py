@@ -135,6 +135,10 @@ class ItineraryMeta(BaseModel):
     #: precision the numbers may not have.
     travel_source: str
     travel_profile: str
+    #: Which parser read the request: "claude", "mock" (no key configured)
+    #: or "mock_fallback" (a key is set but the Claude call failed). Reported
+    #: because a fallback is otherwise indistinguishable from a working parse.
+    nlu_source: str = "mock"
 
 
 class ItineraryResponse(BaseModel):
