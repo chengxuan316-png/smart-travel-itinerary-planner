@@ -1,12 +1,19 @@
 import { Fragment, useState } from 'react';
-import type { DayPlan } from '../types/itinerary';
+import type React from 'react';
+import { fetchPhoto } from '../api/itineraryClient';
+import { categoryStyle } from '../data/categories';
+import type { DayPlan, PlaceSummary } from '../types/itinerary';
 import { LEG_LABELS, dayColor, duration } from '../types/itinerary';
 import DayTimeline from './DayTimeline';
+import PlacePhoto from './PlacePhoto';
+import { CategoryIcon } from './PlaceCard';
 import TransitDetails from './TransitDetails';
 import { ModeIcon } from './SearchBar';
 
 interface Props {
   day: DayPlan;
+  /** The city's places by id, for each stop's photo. */
+  lookup: Map<string, PlaceSummary>;
   dayStart: number;
   dayEnd: number;
   isFocused: boolean;
@@ -27,21 +34,9 @@ function moved(order: string[], from: number, to: number): string[] {
   return next;
 }
 
-const CATEGORY_NAMES: Record<string, string> = {
-  shrine_temple: 'Temple or shrine',
-  landmark: 'Landmark',
-  museum: 'Museum',
-  park: 'Park or garden',
-  viewpoint: 'Viewpoint',
-  market: 'Market',
-  cafe: 'Café',
-  nightlife: 'Nightlife',
-  shopping: 'Shopping',
-  attraction: 'Attraction',
-};
-
 export default function DayCard({
   day,
+  lookup,
   dayStart,
   dayEnd,
   isFocused,
@@ -105,6 +100,31 @@ export default function DayCard({
       </header>
 
       {day.stops.length > 0 && (
+        <ul className="day-strip" aria-hidden="true">
+          {day.stops.slice(0, 5).map((stop) => {
+            const placeId = lookup.get(stop.poi_id)?.google_place_id;
+            const style = categoryStyle(stop.category);
+            return (
+              <li
+                key={stop.poi_id}
+                className="day-strip-tile place-tile"
+                style={{ '--tile': style.tint, '--tile-ink': style.color } as React.CSSProperties}
+              >
+                <CategoryIcon category={stop.category} />
+                {placeId && (
+                  <PlacePhoto
+                    lookupKey={placeId}
+                    load={() => fetchPhoto(placeId, 800)}
+                    name={stop.name}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {day.stops.length > 0 && (
         <DayTimeline day={day} dayStart={dayStart} dayEnd={dayEnd} color={color} />
       )}
 
@@ -162,7 +182,7 @@ export default function DayCard({
                     )}
                   </p>
                   <p className="stop-meta">
-                    <span>{CATEGORY_NAMES[stop.category] ?? stop.category}</span>
+                    <span>{categoryStyle(stop.category).one}</span>
                     <span>{stop.district}</span>
                     <span>
                       Open {stop.opening_hours}

@@ -22,6 +22,8 @@ interface Props {
   /** Every candidate in the city, in priority order: earlier ones win label space. */
   places: PlaceSummary[] | null;
   itinerary: ItineraryResponse | null;
+  /** Every place the page can show, for hover and cards on places not pinned on the map. */
+  lookup?: PlaceSummary[] | null;
   hearted: Set<string>;
   hoveredId: string | null;
   focusedDay: number | null;
@@ -137,6 +139,7 @@ const PILL_LAYOUT = {
 export default function MapView({
   places,
   itinerary,
+  lookup,
   hearted,
   hoveredId,
   focusedDay,
@@ -149,8 +152,8 @@ export default function MapView({
   const [ready, setReady] = useState(false);
 
   // Latest props for map event handlers, which are bound once.
-  const latest = useRef({ places, itinerary, hearted, onHover, onToggleHeart });
-  latest.current = { places, itinerary, hearted, onHover, onToggleHeart };
+  const latest = useRef({ places, lookup, itinerary, hearted, onHover, onToggleHeart });
+  latest.current = { places, lookup, itinerary, hearted, onHover, onToggleHeart };
 
   // Create the map once.
   useEffect(() => {
@@ -301,10 +304,10 @@ export default function MapView({
     });
 
     function openPopup(instance: mapboxgl.Map, id: string) {
-      const { places: all, itinerary: plan, hearted: saved } = latest.current;
+      const { places: all, lookup: every, itinerary: plan, hearted: saved } = latest.current;
       const stopDay = plan?.day_plans.find((d) => d.stops.some((s) => s.poi_id === id));
       const stop = stopDay?.stops.find((s) => s.poi_id === id);
-      const place = all?.find((p) => p.poi_id === id);
+      const place = all?.find((p) => p.poi_id === id) ?? every?.find((p) => p.poi_id === id);
       const lngLat: [number, number] | null = stop
         ? [stop.lng, stop.lat]
         : place
@@ -441,7 +444,8 @@ export default function MapView({
     const instance = map.current;
     if (!ready || !instance) return;
     const stop = itinerary?.day_plans.flatMap((d) => d.stops).find((s) => s.poi_id === hoveredId);
-    const place = places?.find((p) => p.poi_id === hoveredId);
+    const place =
+      places?.find((p) => p.poi_id === hoveredId) ?? lookup?.find((p) => p.poi_id === hoveredId);
     const target = stop ?? place;
     const features: Point[] = target
       ? [
@@ -453,7 +457,7 @@ export default function MapView({
         ]
       : [];
     (instance.getSource('hover') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
-  }, [ready, hoveredId, places, itinerary]);
+  }, [ready, hoveredId, places, lookup, itinerary]);
 
   if (!MAPBOX_TOKEN) {
     return (

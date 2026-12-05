@@ -1,61 +1,81 @@
-import type React from 'react';
-import { fetchPhoto } from '../api/itineraryClient';
+import { fetchCityPhoto } from '../api/itineraryClient';
+import { exploreRows, mustSees } from '../data/explore';
 import type { PlaceSummary } from '../types/itinerary';
 import { interestLabel } from '../types/itinerary';
-import { categoryStyle } from '../data/categories';
 import OwnPlaceSearch from './OwnPlaceSearch';
+import PlaceCard from './PlaceCard';
 import PlacePhoto from './PlacePhoto';
 
 interface Props {
   city: string;
+  country: string;
   /** The city query sent to the server, e.g. "Paris, France". */
   cityQuery: string;
-  /** What to show, already chosen and ordered (see data/explore.ts). */
+  /** Every place in the city, or null while loading. */
+  places: PlaceSummary[] | null;
+  /** With interests picked: the matches, best rated first, saved ones first. */
   shown: PlaceSummary[] | null;
-  totalCount: number;
+  counts: Record<string, number> | null;
   error: string | null;
   interests: string[];
   hearted: Set<string>;
-  ownIds: Set<string>;
+  own: PlaceSummary[];
   hoveredId: string | null;
   onHover: (poiId: string | null) => void;
   onToggleHeart: (poiId: string) => void;
   onAddOwn: (place: PlaceSummary) => void;
+  onPickInterest: (tag: string) => void;
 }
 
 /**
- * Must-see sights first; picking interests swaps them for the matching
- * places by Google rating. A heart makes a place a must-see in the plan,
- * and the search adds places the city's list does not have.
+ * The city at a glance: a cover, its must-sees with the top one featured,
+ * then rows of the best-rated places per interest. Picking interests swaps
+ * all of that for one list of matches, best rated first.
  */
-export default function ExplorePanel({
-  city,
-  cityQuery,
-  shown,
-  totalCount,
-  error,
-  interests,
-  hearted,
-  ownIds,
-  hoveredId,
-  onHover,
-  onToggleHeart,
-  onAddOwn,
-}: Props) {
+export default function ExplorePanel(props: Props) {
+  const { city, country, cityQuery, places, shown, counts, error, interests, hearted, own } = props;
+  const ownIds = new Set(own.map((p) => p.poi_id));
+
+  const hero = (
+    <header className="city-hero">
+      <div className="city-hero-photo">
+        <PlacePhoto
+          lookupKey={`city-hero:${cityQuery}`}
+          load={() => fetchCityPhoto(cityQuery, 1600)}
+          name={city}
+        />
+      </div>
+      <div className="city-hero-text">
+        <h1 className="city-hero-name">{city}</h1>
+        <p className="city-hero-facts">
+          {places ? (
+            <>
+              <span>{country}</span>
+              <span>{places.length} places</span>
+              {counts?.food ? <span>{counts.food} places to eat</span> : null}
+              {hearted.size > 0 && <span>{hearted.size} saved</span>}
+            </>
+          ) : (
+            <span>Finding places in {city}…</span>
+          )}
+        </p>
+      </div>
+    </header>
+  );
+
   if (error) {
     return (
       <div className="explore">
-        <h1 className="plan-city">{city}</h1>
+        {hero}
         <p className="explore-error">{error}</p>
       </div>
     );
   }
 
-  if (!shown) {
+  if (!places || !shown) {
     return (
       <div className="explore">
-        <h1 className="plan-city">{city}</h1>
-        <p className="explore-lede">Finding places in {city}…</p>
+        {hero}
         <div className="place-grid" aria-hidden="true">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="place-card is-skeleton">
@@ -69,103 +89,101 @@ export default function ExplorePanel({
     );
   }
 
-  const lede = interests.length
-    ? `${interests.map(interestLabel).join(', ')} in ${city}, best rated first.`
-    : `The must-see sights of ${city}, most visited first. Pick interests above to see more of the ${totalCount} places.`;
-  const known = new Set(shown.map((p) => p.poi_id));
+  const card = (place: PlaceSummary, variant: 'grid' | 'feature' | 'row' = 'grid') => (
+    <PlaceCard
+      key={place.poi_id}
+      place={place}
+      saved={hearted.has(place.poi_id)}
+      own={ownIds.has(place.poi_id)}
+      hovered={props.hoveredId === place.poi_id}
+      interests={interests}
+      variant={variant}
+      onHover={props.onHover}
+      onToggleHeart={props.onToggleHeart}
+    />
+  );
 
-  return (
-    <div className="explore">
-      <h1 className="plan-city">{interests.length ? `${city} for you` : `Must-see ${city}`}</h1>
-      <p className="explore-lede">{lede}</p>
-
-      <OwnPlaceSearch city={cityQuery} known={known} onAdd={onAddOwn} />
-
-      {shown.some((p) => p.google_place_id) && (
+  const tools = (
+    <>
+      <OwnPlaceSearch
+        city={cityQuery}
+        known={new Set([...places, ...own].map((p) => p.poi_id))}
+        onAdd={props.onAddOwn}
+      />
+      {places.some((p) => p.google_place_id) && (
         <p className="google-attribution">
           Place details, ratings and photos from <span lang="en">Google Maps</span>
         </p>
       )}
+    </>
+  );
 
-      {interests.length > 0 && shown.length === 0 && (
-        <p className="explore-lede">Nothing in {city} matches those interests yet. Try another.</p>
+  if (interests.length > 0) {
+    return (
+      <div className="explore">
+        {hero}
+        {tools}
+        <section className="explore-section">
+          <h2 className="section-title">{interests.map(interestLabel).join(', ')}</h2>
+          <p className="section-lede">
+            {shown.length} {shown.length === 1 ? 'place' : 'places'} in {city}, best rated first.
+          </p>
+          {shown.length === 0 ? (
+            <p className="section-lede">Nothing in {city} matches those interests. Try another.</p>
+          ) : (
+            <ul className="place-grid">{shown.map((p) => card(p))}</ul>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  const top = mustSees(places);
+  const [featured, ...rest] = top;
+  const topIds = new Set(top.map((p) => p.poi_id));
+  const saved = [...own, ...places].filter(
+    (p, i, all) =>
+      (hearted.has(p.poi_id) || ownIds.has(p.poi_id)) &&
+      !topIds.has(p.poi_id) &&
+      all.findIndex((q) => q.poi_id === p.poi_id) === i,
+  );
+  const rows = exploreRows(places, [...top, ...saved], city);
+
+  return (
+    <div className="explore">
+      {hero}
+      {tools}
+
+      {saved.length > 0 && (
+        <section className="explore-section">
+          <h2 className="section-title">Your places</h2>
+          <p className="section-lede">Saved or added by you. Each one goes into the plan.</p>
+          <ul className="place-grid">{saved.map((p) => card(p))}</ul>
+        </section>
       )}
 
-      <ul className="place-grid">
-        {shown.map((place) => {
-          const saved = hearted.has(place.poi_id);
-          const own = ownIds.has(place.poi_id);
-          const hits = place.tags.filter((t) => interests.includes(t));
-          return (
-            <li
-              key={place.poi_id}
-              className={`place-card ${hoveredId === place.poi_id ? 'is-hovered' : ''}`}
-              onMouseEnter={() => onHover(place.poi_id)}
-              onMouseLeave={() => onHover(null)}
-            >
-              <div
-                className="place-tile"
-                style={
-                  {
-                    '--tile': categoryStyle(place.category).tint,
-                    '--tile-ink': categoryStyle(place.category).color,
-                  } as React.CSSProperties
-                }
-              >
-                <CategoryIcon category={place.category} />
-                {place.google_place_id && (
-                  <PlacePhoto
-                    lookupKey={place.google_place_id}
-                    load={() => fetchPhoto(place.google_place_id ?? '', 800)}
-                    name={place.name}
-                  />
-                )}
-                {own && <span className="own-badge">Added by you</span>}
-                <button
-                  type="button"
-                  className={`heart ${saved ? 'is-saved' : ''}`}
-                  aria-pressed={saved}
-                  aria-label={saved ? `Unsave ${place.name}` : `Save ${place.name} as a must-see`}
-                  onClick={() => onToggleHeart(place.poi_id)}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" />
-                  </svg>
-                </button>
-              </div>
-              <div className="place-card-head">
-                <p className="place-card-name">{place.name}</p>
-                {place.rating ? (
-                  <p className="place-card-rating" title={`${place.rating_count ?? 0} Google reviews`}>
-                    ★ {place.rating.toFixed(1)}
-                    {place.rating_count ? (
-                      <span> ({place.rating_count.toLocaleString()})</span>
-                    ) : null}
-                  </p>
-                ) : null}
-              </div>
-              <p className="place-card-meta">
-                <span>{place.district}</span>
-                <span>
-                  {place.opening_hours === '24/7' ? 'Always open' : place.opening_hours}
-                  {place.hours_estimated && ' (est.)'}
-                </span>
-              </p>
-              {hits.length > 0 && (
-                <p className="place-card-hits">{hits.map(interestLabel).join(', ')}</p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
+      {featured && (
+        <section className="explore-section">
+          <h2 className="section-title">Start with the must-sees</h2>
+          <p className="section-lede">The sights most people visit, by Google reviews.</p>
+          <ul className="place-grid">
+            {card(featured, 'feature')}
+            {rest.map((p) => card(p))}
+          </ul>
+        </section>
+      )}
 
-export function CategoryIcon({ category }: { category: string }) {
-  return (
-    <svg className="category-icon" viewBox="0 0 48 48" aria-hidden="true">
-      <path d={categoryStyle(category).path} />
-    </svg>
+      {rows.map((row) => (
+        <section key={row.tag} className="explore-section explore-row">
+          <div className="row-head">
+            <h2 className="section-title">{row.title}</h2>
+            <button type="button" className="row-all" onClick={() => props.onPickInterest(row.tag)}>
+              See all {row.total}
+            </button>
+          </div>
+          <ul className="row-track">{row.places.map((p) => card(p, 'row'))}</ul>
+        </section>
+      ))}
+    </div>
   );
 }

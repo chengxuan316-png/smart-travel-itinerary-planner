@@ -1,9 +1,12 @@
-import type { ItineraryResponse } from '../types/itinerary';
+import { useMemo } from 'react';
+import type { ItineraryResponse, PlaceSummary } from '../types/itinerary';
 import { TRAVEL_MODES, isRoutedTravel, nluLabel } from '../types/itinerary';
 import DayCard from './DayCard';
 
 interface Props {
   itinerary: ItineraryResponse;
+  /** The city's places, for photos of the stops. */
+  places: PlaceSummary[];
   isPlanning: boolean;
   focusedDay: number | null;
   removedCount: number;
@@ -19,6 +22,7 @@ interface Props {
 
 export default function ItineraryPanel({
   itinerary,
+  places,
   isPlanning,
   focusedDay,
   removedCount,
@@ -32,6 +36,7 @@ export default function ItineraryPanel({
   onBack,
 }: Props) {
   const { meta, preferences, day_plans: dayPlans } = itinerary;
+  const lookup = useMemo(() => new Map(places.map((p) => [p.poi_id, p])), [places]);
   const mode = TRAVEL_MODES.find((m) => m.value === meta.travel_profile) ?? TRAVEL_MODES[0];
   const parserNote = nluLabel(meta);
   const cityName = meta.poi_city.split(',')[0] || preferences.city;
@@ -85,6 +90,7 @@ export default function ItineraryPanel({
           <DayCard
             key={day.day_index}
             day={day}
+            lookup={lookup}
             dayStart={preferences.day_start_minute}
             dayEnd={preferences.day_end_minute}
             isFocused={focusedDay === day.day_index}

@@ -1983,6 +1983,311 @@ button.chip:hover:not(:disabled),
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- explore: city cover, sections, rows ------------------------------- */
+
+.city-hero {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 2.1 / 1;
+  min-height: 240px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #f3dfd6, #dfe6f3);
+  color: #fff;
+}
+
+.city-hero-photo,
+.city-hero-photo .photo {
+  position: absolute;
+  inset: 0;
+}
+
+/* The cover is scenery here, not a link out; the credit stays clickable. */
+.city-hero-photo .photo-link {
+  pointer-events: none;
+}
+
+.city-hero-photo .photo-credit {
+  top: 14px;
+  right: 14px;
+  bottom: auto;
+  left: auto;
+  pointer-events: auto;
+}
+
+.city-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 40%, rgb(0 0 0 / 0.55));
+  pointer-events: none;
+}
+
+.city-hero-text {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 22px;
+  z-index: 1;
+}
+
+.city-hero-name {
+  margin: 0;
+  font-size: clamp(3rem, 6.4vw, 5.6rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  text-shadow: 0 2px 24px rgb(0 0 0 / 0.25);
+}
+
+.city-hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 10px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.explore > .own-search {
+  margin-top: 22px;
+}
+
+.explore-section {
+  margin-top: 44px;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.section-lede {
+  margin-top: 4px;
+  color: var(--slate);
+}
+
+.explore-section .place-grid {
+  margin-top: 18px;
+}
+
+/* The city's top sight leads the must-sees across the whole width. */
+.place-card.is-feature {
+  grid-column: 1 / -1;
+}
+
+.place-card.is-feature .place-tile {
+  aspect-ratio: 2.4 / 1;
+  border-radius: 18px;
+}
+
+.place-card.is-feature .place-card-name {
+  font-size: 1.3rem;
+  letter-spacing: -0.01em;
+}
+
+.row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.row-all {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 210px;
+  gap: 18px;
+  margin: 16px 0 0;
+  padding: 0 0 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.row-track > .place-card {
+  scroll-snap-align: start;
+}
+
+/* The kind of place, in the same colour and icon as its pill on the map. */
+.cat-chip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 64px);
+  padding: 3px 9px 3px 3px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: rgb(255 255 255 / 0.95);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.cat-chip-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.cat-chip-icon svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- home: two staggered columns of covers ------------------------------ */
+
+.home {
+  width: min(1120px, 100%);
+}
+
+.home .destinations {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 44px;
+}
+
+.home .destination {
+  align-self: start; /* not stretched to the row, or the label falls off the photo */
+}
+
+/* The right column sits lower, so the covers read as a wall, not a table. */
+.home .destination:nth-child(even) {
+  margin-top: 72px;
+}
+
+.home .destination-photo {
+  aspect-ratio: 5 / 4;
+  border-radius: 20px;
+}
+
+.home .destination-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 55%, rgb(0 0 0 / 0.5));
+  pointer-events: none;
+}
+
+.home .destination-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 24px 26px;
+  border-radius: 20px;
+  color: #fff;
+}
+
+.home .destination-pick::after {
+  display: none;
+}
+
+.home .destination-pick:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.home .destination-city {
+  font-size: clamp(1.8rem, 3.4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 0.25);
+}
+
+.home .destination-country {
+  margin-top: 6px;
+  color: rgb(255 255 255 / 0.88);
+  font-weight: 500;
+}
+
+.home .destination .photo-credit {
+  top: 14px;
+  right: 14px;
+  bottom: auto;
+  left: auto;
+  z-index: 2;
+}
+
+@media (max-width: 640px) {
+  .home .destinations {
+    grid-template-columns: 1fr;
+  }
+
+  .home .destination:nth-child(even) {
+    margin-top: 0;
+  }
+}
+
+/* ---- plan: a strip of the day's stops ---------------------------------- */
+
+.day-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.day-strip-tile.place-tile {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.day-strip-tile:first-child {
+  border-top-left-radius: 16px;
+  border-bottom-left-radius: 16px;
+}
+
+.day-strip-tile .category-icon {
+  width: 40%;
+}
+
+/* Google requires the credit wherever its photo shows: kept, just small. */
+.day-strip-tile .photo-credit {
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  padding: 1px 5px;
+  font-size: 0.55rem;
+}
+
+.day-strip-tile .photo-maps {
+  display: none;
+}
+
 /* ---- map key ----------------------------------------------------------- */
 
 .map-key {

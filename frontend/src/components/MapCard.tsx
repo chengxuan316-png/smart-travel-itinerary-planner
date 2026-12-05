@@ -2,7 +2,7 @@ import type React from 'react';
 import { fetchPhoto } from '../api/itineraryClient';
 import { categoryStyle } from '../data/categories';
 import type { PlaceSummary, Stop } from '../types/itinerary';
-import { CategoryIcon } from './ExplorePanel';
+import { CategoryIcon } from './PlaceCard';
 import PlacePhoto from './PlacePhoto';
 
 interface Props {

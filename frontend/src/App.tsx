@@ -346,6 +346,7 @@ export default function App() {
             {stage === 'plan' && itinerary ? (
               <ItineraryPanel
                 itinerary={itinerary}
+                places={places ? [...ownPlaces, ...places] : ownPlaces}
                 isPlanning={isPlanning}
                 focusedDay={focusedDay}
                 removedCount={request.current?.removed.length ?? 0}
@@ -364,23 +365,30 @@ export default function App() {
             ) : (
               <ExplorePanel
                 city={trip.place?.city ?? ''}
+                country={trip.place?.country ?? ''}
                 cityQuery={city ?? ''}
+                places={places}
                 shown={shown}
-                totalCount={places?.length ?? 0}
+                counts={counts}
                 error={placesError}
                 interests={choices.interests}
                 hearted={hearted}
-                ownIds={new Set(ownPlaces.map((p) => p.poi_id))}
+                own={ownPlaces}
                 hoveredId={hoveredId}
                 onHover={setHoveredId}
                 onToggleHeart={toggleHeart}
                 onAddOwn={addOwn}
+                onPickInterest={(tag) => {
+                  changeChoices({ ...choices, interests: [tag] });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
               />
             )}
           </div>
           <div className="results-map">
             <MapView
               places={shown}
+              lookup={places ? [...ownPlaces, ...places] : null}
               itinerary={itinerary}
               hearted={hearted}
               hoveredId={hoveredId}
