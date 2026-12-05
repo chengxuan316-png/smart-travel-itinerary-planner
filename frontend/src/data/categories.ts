@@ -16,7 +16,7 @@ const PIN =
   'M24 40s-12-11-12-20a12 12 0 0 1 24 0c0 9-12 20-12 20Zm0-15a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z';
 
 export const CATEGORIES: Record<string, CategoryStyle> = {
-  landmark: { label: 'Landmarks', color: '#1d7a80', tint: '#ddeeee', path: PIN },
+  landmark: { label: 'Landmarks', color: '#22272b', tint: '#e9eaeb', path: PIN },
   shrine_temple: {
     label: 'Temples & shrines',
     color: '#c2542d',
@@ -65,7 +65,7 @@ export const CATEGORIES: Record<string, CategoryStyle> = {
     tint: '#f6e4ec',
     path: 'M11 16h26l-2 22H13l-2-22ZM18 16v-2a6 6 0 0 1 12 0v2',
   },
-  attraction: { label: 'Attractions', color: '#4a4f53', tint: '#ececec', path: PIN },
+  attraction: { label: 'Attractions', color: '#7a8086', tint: '#efefef', path: PIN },
 };
 
 export const FALLBACK_CATEGORY = 'attraction';
