@@ -11,8 +11,8 @@ interface Props {
   own: boolean;
   hovered: boolean;
   interests: string[];
-  /** feature: the city's top sight, twice the size. row: a card in a carousel. */
-  variant?: 'grid' | 'feature' | 'row';
+  /** row: a card in a horizontal carousel. */
+  variant?: 'grid' | 'row';
   onHover: (poiId: string | null) => void;
   onToggleHeart: (poiId: string) => void;
 }

@@ -89,7 +89,7 @@ export default function ExplorePanel(props: Props) {
     );
   }
 
-  const card = (place: PlaceSummary, variant: 'grid' | 'feature' | 'row' = 'grid') => (
+  const card = (place: PlaceSummary, variant: 'grid' | 'row' = 'grid') => (
     <PlaceCard
       key={place.poi_id}
       place={place}
@@ -139,7 +139,6 @@ export default function ExplorePanel(props: Props) {
   }
 
   const top = mustSees(places);
-  const [featured, ...rest] = top;
   const topIds = new Set(top.map((p) => p.poi_id));
   const saved = [...own, ...places].filter(
     (p, i, all) =>
@@ -162,14 +161,11 @@ export default function ExplorePanel(props: Props) {
         </section>
       )}
 
-      {featured && (
+      {top.length > 0 && (
         <section className="explore-section">
           <h2 className="section-title">Start with the must-sees</h2>
           <p className="section-lede">The sights most people visit, by Google reviews.</p>
-          <ul className="place-grid">
-            {card(featured, 'feature')}
-            {rest.map((p) => card(p))}
-          </ul>
+          <ul className="place-grid">{top.map((p) => card(p))}</ul>
         </section>
       )}
 

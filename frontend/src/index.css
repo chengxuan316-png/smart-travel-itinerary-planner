@@ -615,7 +615,7 @@ svg {
 
 .results {
   display: grid;
-  grid-template-columns: minmax(440px, 56%) 1fr;
+  grid-template-columns: minmax(420px, 4fr) 6fr; /* list 40%, map 60% */
   gap: 24px;
   padding: 0 24px 0 32px;
 }
@@ -1524,7 +1524,7 @@ button.chip:hover:not(:disabled),
 }
 
 .results {
-  grid-template-columns: minmax(440px, 56%) 1fr;
+  grid-template-columns: minmax(420px, 4fr) 6fr; /* list 40%, map 60% */
 }
 
 .results-map {
@@ -2032,7 +2032,7 @@ button.chip:hover:not(:disabled),
 
 .city-hero-name {
   margin: 0;
-  font-size: clamp(3rem, 6.4vw, 5.6rem);
+  font-size: clamp(2.6rem, 4.4vw, 4.4rem);
   font-weight: 700;
   line-height: 0.95;
   letter-spacing: -0.045em;
@@ -2071,21 +2071,6 @@ button.chip:hover:not(:disabled),
 
 .explore-section .place-grid {
   margin-top: 18px;
-}
-
-/* The city's top sight leads the must-sees across the whole width. */
-.place-card.is-feature {
-  grid-column: 1 / -1;
-}
-
-.place-card.is-feature .place-tile {
-  aspect-ratio: 2.4 / 1;
-  border-radius: 18px;
-}
-
-.place-card.is-feature .place-card-name {
-  font-size: 1.3rem;
-  letter-spacing: -0.01em;
 }
 
 .row-head {

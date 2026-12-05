@@ -37,8 +37,7 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    six photo cards on the home screen (`GET /api/city-photo`; a city's Google place id is
    looked up once and kept in `data/city_place_ids.json`).
 2. **Explore** — the city opens on its cover photo with its name set large and a line of
-   counts from the data (places, places to eat, saved). Below: the top must-see across the
-   full width, the other must-sees, then up to five rows of the best-rated places for an
+   counts from the data (places, places to eat, saved). Below: the must-sees, then up to five rows of the best-rated places for an
    interest (*Where to eat*, *Hidden gems*, *Live shows*…), one branch of a chain per row,
    each with *See all*. Every card carries its category chip in the map's colour. Beside it,
    a street map of every place in the city (framed on where they are dense; interests narrow
