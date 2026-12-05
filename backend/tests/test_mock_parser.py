@@ -120,3 +120,10 @@ def test_empty_text_still_produces_usable_defaults():
     assert prefs.days == 4
     assert prefs.daily_intensity_cap > 0
     assert prefs.tag_weights == {}
+
+
+def test_other_cities_are_recognised_not_read_as_tokyo():
+    assert parse_preferences("Paris, 3 days, museums").city == "Paris"
+    assert parse_preferences("3 days in New York").city == "New York"
+    assert parse_preferences("Kyoto then Osaka").city == "Kyoto"
+    assert parse_preferences("no city named here").city == "Tokyo"

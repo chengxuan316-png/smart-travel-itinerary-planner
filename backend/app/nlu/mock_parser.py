@@ -129,16 +129,31 @@ _BUDGET_KEYWORDS: List[tuple] = [
     ("expensive", "high"),
 ]
 
-#: Phase 1 is single-city; this exists so the parser reports what it saw
-#: rather than silently assuming.
-_KNOWN_CITIES = ("tokyo",)
+#: Cities the keyword rules recognise. Recognising a city is what lets the
+#: planner refuse one it cannot plan: with "tokyo" alone, "Paris, 3 days"
+#: read as Tokyo and was answered with a Tokyo itinerary.
+_KNOWN_CITIES = (
+    "tokyo", "kyoto", "osaka", "nara", "sapporo", "fukuoka", "hiroshima",
+    "yokohama", "seoul", "busan", "beijing", "shanghai", "hong kong", "taipei",
+    "singapore", "bangkok", "hanoi", "ho chi minh city", "kuala lumpur", "bali",
+    "sydney", "melbourne", "auckland", "paris", "london", "rome", "barcelona",
+    "madrid", "lisbon", "amsterdam", "berlin", "prague", "vienna", "istanbul",
+    "dubai", "new york", "los angeles", "san francisco", "chicago", "toronto",
+    "vancouver", "mexico city",
+)
 
 
 def _extract_city(text: str) -> str:
-    for city in _KNOWN_CITIES:
-        if city in text:
-            return city.title()
-    return DEFAULT_CITY
+    """The first known city named in the (lowercased) text."""
+    found = [
+        (match.start(), city)
+        for city in _KNOWN_CITIES
+        for match in [re.search(r"\b" + re.escape(city) + r"\b", text)]
+        if match
+    ]
+    if not found:
+        return DEFAULT_CITY
+    return min(found)[1].title()
 
 
 def _extract_days(text: str) -> Optional[int]:
