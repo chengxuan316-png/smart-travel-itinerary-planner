@@ -190,7 +190,11 @@ not a cleanup.
   `UnsupportedCityError` (422), an upstream failure `PlacesUnavailableError` (502). The
   mock parser must keep recognising other cities for this to hold — with "tokyo" as its
   only city, "Paris" read as Tokyo and was planned as Tokyo.
-- **Google places without opening hours are dropped, not given defaults.** Hours are hard
+- **Google places without opening hours are dropped, not given defaults** — except market
+  streets and arcades (types market / farmers_market / shopping_mall, not an
+  association), which get `ESTIMATED_STREET_HOURS` and `hours_estimated=True`, shown as
+  "(estimated)". Every stall keeps its own hours, so Google reports none, and dropping
+  them lost Kyoto's Nishiki Market. Hours are hard
   constraints. Each place collapses to the one daily window it keeps on most of its open
   days (closed days ignored, a lunch break keeps its longer stretch), because `POI` has
   no weekdays.

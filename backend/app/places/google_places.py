@@ -6,9 +6,12 @@ planner already understands. Nothing downstream knows the data is live.
 
 Three rules shape the normalisation:
 
-* **No opening hours, no POI.** The scheduler treats hours as hard
-  constraints, so a place without them cannot be scheduled honestly. It is
-  dropped rather than given invented hours.
+* **No opening hours, no POI** — with one exception. The scheduler treats
+  hours as hard constraints, so a place without them cannot be scheduled
+  honestly and is dropped. Market streets and shopping arcades are the
+  exception: they have no single schedule because every stall keeps its own,
+  yet they are often the point of a visit (Kyoto's Nishiki Market reports no
+  hours). They get conservative daytime hours, flagged as estimated.
 * **One daily window.** `POI.opening_hours` is a single "HH:MM-HH:MM" (or
   "24/7"), with no weekdays. A place's window is the one it keeps on most of
   the days it opens; days it is closed are ignored. A museum shut on Mondays
@@ -73,6 +76,11 @@ MAX_KM_FROM_CENTRE = 20.0
 
 #: Review count at which a place is treated as one of the city's sights.
 ICONIC_REVIEW_COUNT = 10_000
+
+#: Stand-in hours for a market street or arcade that reports none: the part
+#: of the day most of its stalls are reliably open.
+ESTIMATED_STREET_HOURS = "10:00-18:00"
+_STREET_TYPES = {"market", "farmers_market", "shopping_mall"}
 
 
 @dataclass(frozen=True)
@@ -254,6 +262,15 @@ def _district(components: Sequence[dict]) -> Optional[str]:
     return None
 
 
+def _is_street(place: dict) -> bool:
+    """A market or arcade, where hours belong to each stall, not the place.
+
+    Excludes the merchants' association that often shares the street's name.
+    """
+    types = set(place.get("types", []))
+    return bool(types & _STREET_TYPES) and "association_or_organization" not in types
+
+
 def _price(place: dict, category: Category, hours: str) -> str:
     if place.get("priceLevel") in PRICE_LEVELS:
         return PRICE_LEVELS[place["priceLevel"]]
@@ -267,8 +284,11 @@ def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
     if place.get("businessStatus") not in (None, "OPERATIONAL"):
         return None
     hours = daily_window(place.get("regularOpeningHours") or {})
+    estimated = False
     if hours is None:
-        return None
+        if not _is_street(place):
+            return None
+        hours, estimated = ESTIMATED_STREET_HOURS, True
 
     location = place.get("location") or {}
     name = (place.get("displayName") or {}).get("text")
@@ -295,6 +315,7 @@ def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
         opening_hours=hours,
         avg_stay_minutes=category.avg_stay_minutes,
         price_tier=_price(place, category, hours),
+        hours_estimated=estimated,
     )
 
 

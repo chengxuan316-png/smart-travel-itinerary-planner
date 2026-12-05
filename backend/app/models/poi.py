@@ -34,6 +34,9 @@ class POI(BaseModel):
     opening_hours: str
     avg_stay_minutes: int = Field(gt=0)
     price_tier: str
+    #: True when `opening_hours` is a stand-in rather than reported hours —
+    #: a market street with no single schedule. The UI says so.
+    hours_estimated: bool = False
 
     def model_post_init(self, __context) -> None:
         if self.price_tier not in VALID_PRICE_TIERS:

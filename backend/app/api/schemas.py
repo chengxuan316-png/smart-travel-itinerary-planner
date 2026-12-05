@@ -63,6 +63,8 @@ class Stop(BaseModel):
     #: True when the traveller placed this stop themselves, so the UI can
     #: show it as held rather than solver-chosen.
     pinned: bool = False
+    #: True when `opening_hours` is estimated, not reported (market streets).
+    hours_estimated: bool = False
 
 
 class RouteGeometry(BaseModel):

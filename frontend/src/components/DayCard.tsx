@@ -125,6 +125,7 @@ export default function DayCard({
                 <span className="stop-meta">
                   until {stop.departure_time} · {stop.category.replace('_', ' ')} ·{' '}
                   {stop.district} · open {stop.opening_hours}
+                  {stop.hours_estimated ? ' (estimated)' : ''}
                 </span>
               </span>
               <span className="stop-move">

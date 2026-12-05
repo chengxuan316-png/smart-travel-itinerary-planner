@@ -29,6 +29,8 @@ export interface Stop {
   departure_time: string;
   /** True when the traveller placed this stop themselves. */
   pinned: boolean;
+  /** True when opening_hours is an estimate (a market street with no single schedule). */
+  hours_estimated: boolean;
 }
 
 /** One day as the traveller rearranged it, sent back with the next request. */

@@ -347,3 +347,48 @@ def test_a_district_with_no_english_name_falls_back_to_the_city():
         {"longText": "京都市", "types": ["locality"]},
     ]
     assert to_poi(place(addressComponents=components), MUSEUM, "Kyoto").district == "Kyoto"
+
+
+# --- market streets without hours ----------------------------------------------
+
+MARKET = next(c for c in CATEGORIES if c.name == "market")
+
+
+def no_hours(**extra):
+    data = place(**extra)
+    del data["regularOpeningHours"]
+    return data
+
+
+def test_a_market_street_without_hours_gets_estimated_daytime_hours():
+    """Kyoto's Nishiki Market reports no hours; dropping it lost the city's market."""
+    nishiki = to_poi(no_hours(name="Nishiki Market", types=["market", "tourist_attraction"]),
+                     MARKET, "Kyoto")
+    assert nishiki.opening_hours == google_places.ESTIMATED_STREET_HOURS
+    assert nishiki.hours_estimated is True
+
+
+def test_reported_hours_are_not_marked_estimated():
+    assert to_poi(place(types=["market"]), MARKET, "Kyoto").hours_estimated is False
+
+
+def test_only_streets_get_estimated_hours():
+    assert to_poi(no_hours(types=["museum"]), MUSEUM, "Kyoto") is None
+
+
+def test_the_merchants_association_is_not_a_street():
+    union = no_hours(name="Shinkyogoku Shopping Street Union",
+                     types=["shopping_mall", "association_or_organization"])
+    assert to_poi(union, MARKET, "Kyoto") is None
+
+
+def test_the_api_flags_estimated_hours(live):
+    live(FakePlaces({"markets in Kyoto": [
+        no_hours(place_id="n1", name="Nishiki Market", types=["market"]),
+        place("m2", "Another Market", 35.0, 135.77, types=["market"]),
+        place("m3", "Third Market", 35.01, 135.76, types=["market"]),
+    ]}))
+    body = build_itinerary("Kyoto, 1 day, markets", 1).model_dump()
+    stops = {s["name"]: s for d in body["day_plans"] for s in d["stops"]}
+    assert stops["Nishiki Market"]["hours_estimated"] is True
+    assert stops["Another Market"]["hours_estimated"] is False

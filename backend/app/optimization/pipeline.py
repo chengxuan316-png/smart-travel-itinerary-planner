@@ -88,6 +88,7 @@ def _to_stop(scheduled: ScheduledStop, order_index: int, pinned: bool) -> Stop:
         arrival_time=format_minutes(scheduled.arrival_minute),
         departure_time=format_minutes(scheduled.departure_minute),
         pinned=pinned,
+        hours_estimated=poi.hours_estimated,
     )
 
 
