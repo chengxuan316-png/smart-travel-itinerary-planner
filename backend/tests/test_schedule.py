@@ -437,6 +437,41 @@ def test_a_lone_pin_is_held_by_dropping_unpinned_stops_ahead_of_it():
     assert [s.poi.id for s in result.stops][-1] == "morning-only"
     assert result.dropped, "the stops ahead of it should have given way"
     assert all(p.id.startswith("p") for p in result.dropped)
+    # And they are reported as displaced by the pin, not as out of time.
+    assert result.displaced_by_pins == result.dropped
+
+
+def test_stops_that_never_fit_are_not_blamed_on_a_pin():
+    """A stop dropped with or without the pin stays a time problem."""
+    pois = flexible_day(2) + [
+        make_poi("tiny-window", 35.6, 139.7, opening_hours="09:00-09:20",
+                 avg_stay_minutes=15),
+        # Dropped even unpinned: waiting until 17:00 costs more than it is worth.
+        make_poi("opens-late", 35.6, 139.7, opening_hours="17:00-23:00",
+                 avg_stay_minutes=60),
+    ]
+    # Unpinned, tiny-window goes first and fits; pinning p1 first pushes it
+    # past its window, so it is displaced. opens-late was never going to fit.
+    result = schedule_day(
+        pois,
+        even_matrix(4, minutes=10.0),
+        prefs(),
+        DayArrangement(order=["p1", "tiny-window", "p0", "opens-late"], pinned=("p1",)),
+    )
+    assert "opens-late" in {p.id for p in result.dropped}
+    assert [p.id for p in result.displaced_by_pins] == ["tiny-window"]
+
+    unpinned = schedule_day(pois, even_matrix(4, minutes=10.0), prefs())
+    assert unpinned.displaced_by_pins == []
+
+
+def test_a_day_without_drops_reports_nothing_displaced():
+    pois = flexible_day(4)
+    wanted = [pois[3], pois[0], pois[1], pois[2]]
+    result = schedule_day(
+        pois, even_matrix(4), prefs(), arrangement_of(wanted, {"p3"})
+    )
+    assert result.dropped == [] and result.displaced_by_pins == []
 
 
 def test_satisfiable_pins_release_nothing():

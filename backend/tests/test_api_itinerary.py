@@ -397,3 +397,31 @@ def test_a_pin_that_cannot_hold_is_released_and_reported():
     assert "anytime" in stops
     assert "early-two" not in stops
     assert [s["poi_id"] for s in day["skipped"]] == ["early-two"]
+
+
+def test_stops_dropped_to_hold_a_pin_name_the_pin():
+    """Not "no time left": the traveller is told which pin cost them."""
+    pois = [
+        make_poi("slow-one", 35.680, 139.760, avg_stay_minutes=60),
+        make_poi("slow-two", 35.682, 139.762, avg_stay_minutes=60),
+        make_poi("early-bird", 35.681, 139.761,
+                 opening_hours="09:00-10:00", avg_stay_minutes=45),
+    ]
+    body = build_itinerary(
+        "Tokyo, 1 day",
+        1,
+        pois=pois,
+        day_edits=[DayEdit(
+            day_index=1,
+            order=["slow-one", "slow-two", "early-bird"],
+            pinned=["early-bird"],
+        )],
+    ).model_dump()
+
+    day = body["day_plans"][0]
+    assert day["released_pins"] == []
+    assert day["stops"][-1]["poi_id"] == "early-bird"
+    assert day["skipped"], "holding the pin should have cost the stops above it"
+    for skipped in day["skipped"]:
+        assert "pinned Early Bird" in skipped["reason"]
+        assert "release the pin" in skipped["reason"]

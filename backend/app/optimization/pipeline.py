@@ -115,6 +115,25 @@ def _to_skipped(poi: POI, preferences: Preferences) -> SkippedStop:
     )
 
 
+def _to_displaced(poi: POI, held: List[ScheduledStop]) -> SkippedStop:
+    """Explain a stop the solver gave up to keep the traveller's pins.
+
+    Names the pins but not their rank: once stops ahead of a pin are
+    dropped, its displayed position no longer matches where it was placed.
+    """
+    names = ", ".join(stop.poi.name for stop in held)
+    around = f"pinned {names}" if len(held) == 1 else f"your pinned stops ({names})"
+    return SkippedStop(
+        poi_id=poi.id,
+        name=poi.name,
+        opening_hours=poi.opening_hours,
+        reason=(
+            f"dropped to keep the order you set around {around} - "
+            f"release the pin to bring it back"
+        ),
+    )
+
+
 def _to_released(poi: POI, arrangement: DayArrangement) -> ReleasedPin:
     """Explain why a pin was let go."""
     rank = (arrangement.rank_of(poi.id) or 0) + 1
@@ -184,6 +203,8 @@ def build_itinerary(
         ordered = day.pois
         released_ids = {poi.id for poi in day.released_pins}
         held = set(arrangement.pinned) - released_ids
+        held_stops = [stop for stop in day.stops if stop.poi.id in held]
+        displaced_ids = {poi.id for poi in day.displaced_by_pins}
 
         position = {poi.id: index for index, poi in enumerate(day_pois)}
         solved_order = [position[poi.id] for poi in ordered]
@@ -202,7 +223,12 @@ def build_itinerary(
                     _to_stop(stop, i, stop.poi.id in held)
                     for i, stop in enumerate(day.stops)
                 ],
-                skipped=[_to_skipped(poi, preferences) for poi in day.dropped],
+                skipped=[
+                    _to_displaced(poi, held_stops)
+                    if poi.id in displaced_ids and held_stops
+                    else _to_skipped(poi, preferences)
+                    for poi in day.dropped
+                ],
                 released_pins=[
                     _to_released(poi, arrangement) for poi in day.released_pins
                 ],

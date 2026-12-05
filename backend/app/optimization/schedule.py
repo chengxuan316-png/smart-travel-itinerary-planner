@@ -115,6 +115,10 @@ class DaySchedule:
     #: Pinned stops whose pin could not be honoured alongside the others.
     #: Each is then placed by the solver like any other stop (or dropped).
     released_pins: List[POI] = field(default_factory=list)
+    #: Dropped stops that fit the day without the pins: the solver gave them
+    #: up to hold a pinned stop where the traveller put it. A subset of
+    #: `dropped`, reported so the reason can name the pin, not the clock.
+    displaced_by_pins: List[POI] = field(default_factory=list)
 
     @property
     def pois(self) -> List[POI]:
@@ -235,13 +239,14 @@ def schedule_day(
         return _solve(pois, schedulable, matrix, preferences, arrangement, held)
 
     solved = solve(pins)
+    kept: List[str] = list(pins)
     released: List[str] = []
     if solved is None:
         # The pins admit no schedule together. Rather than empty the day,
         # re-admit them in the order they were placed and release whichever
         # one breaks feasibility: earlier decisions stand, and the placement
         # that caused the conflict is the one undone.
-        kept: List[str] = []
+        kept = []
         for pin in pins:
             attempt = solve(kept + [pin])
             if attempt is None:
@@ -263,12 +268,23 @@ def schedule_day(
     ]
     by_id = {poi.id: poi for poi in schedulable}
 
+    # A pin is honoured partly by dropping stops ranked around it, which
+    # would otherwise read as "no time left". Re-solving without pins tells
+    # the two apart: a stop that fits then was displaced by a pin.
+    displaced: List[POI] = []
+    lost = [poi for poi in schedulable if poi.id not in scheduled_ids]
+    if kept and lost:
+        unpinned = solve([])
+        fits_unpinned = {stop.poi.id for stop in unpinned[0]} if unpinned else set()
+        displaced = [poi for poi in lost if poi.id in fits_unpinned]
+
     return DaySchedule(
         stops=stops,
         dropped=dropped,
         travel_minutes=_travel_minutes_between(matrix, visited),
         method=METHOD_VRPTW,
         released_pins=[by_id[pin] for pin in released],
+        displaced_by_pins=displaced,
     )
 
 
