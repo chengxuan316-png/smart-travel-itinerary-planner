@@ -374,6 +374,80 @@ def test_an_unsatisfiable_pin_reports_rather_than_crashing():
     assert len(result.stops) + len(result.dropped) == 2
 
 
+def narrow_pair_and_filler():
+    """Two stops that cannot share their narrow morning window, plus a free one."""
+    a = make_poi("a", 35.6, 139.7, opening_hours="09:00-10:00", avg_stay_minutes=45)
+    b = make_poi("b", 35.6, 139.7, opening_hours="09:00-10:00", avg_stay_minutes=45)
+    c = make_poi("c", 35.6, 139.7, opening_hours="24/7", avg_stay_minutes=30)
+    return [a, b, c]
+
+
+def test_conflicting_pins_release_the_later_one_and_keep_the_day():
+    """The day used to come back empty; now only the conflicting pin goes."""
+    pois = narrow_pair_and_filler()
+    result = schedule_day(
+        pois,
+        even_matrix(3, minutes=30.0),
+        prefs(),
+        DayArrangement(order=["b", "a", "c"], pinned=("b", "a")),
+    )
+
+    assert [p.id for p in result.released_pins] == ["a"]
+    scheduled = [s.poi.id for s in result.stops]
+    assert scheduled[0] == "b"
+    assert "c" in scheduled
+    assert [p.id for p in result.dropped] == ["a"]
+
+
+def test_placement_order_decides_which_pin_gives_way():
+    pois = narrow_pair_and_filler()
+    result = schedule_day(
+        pois,
+        even_matrix(3, minutes=30.0),
+        prefs(),
+        DayArrangement(order=["b", "a", "c"], pinned=("a", "b")),
+    )
+
+    # "a" was placed first, so it stands; "b" is the placement undone.
+    assert [p.id for p in result.released_pins] == ["b"]
+    assert "a" in {s.poi.id for s in result.stops}
+
+
+def test_a_lone_pin_is_held_by_dropping_unpinned_stops_ahead_of_it():
+    """Not a release: precedence only binds stops that stay in the day.
+
+    Pinned behind three slow stops its 11:00 close cannot follow, the pin
+    still holds — the solver drops unpinned stops ranked above it until it fits. Pins
+    only conflict with each other, because only pinned stops are undroppable.
+    """
+    morning = make_poi(
+        "morning-only", 35.6, 139.7, opening_hours="09:00-11:00", avg_stay_minutes=30
+    )
+    others = flexible_day(3)
+    pois = others + [morning]
+
+    result = schedule_day(
+        pois,
+        even_matrix(4, minutes=45.0),
+        prefs(),
+        DayArrangement(order=[p.id for p in pois], pinned=("morning-only",)),
+    )
+
+    assert result.released_pins == []
+    assert [s.poi.id for s in result.stops][-1] == "morning-only"
+    assert result.dropped, "the stops ahead of it should have given way"
+    assert all(p.id.startswith("p") for p in result.dropped)
+
+
+def test_satisfiable_pins_release_nothing():
+    pois = flexible_day(4)
+    wanted = [pois[3], pois[0], pois[1], pois[2]]
+    result = schedule_day(
+        pois, even_matrix(4), prefs(), arrangement_of(wanted, {"p3"})
+    )
+    assert result.released_pins == []
+
+
 def test_pins_naming_unknown_stops_are_ignored():
     pois = flexible_day(3)
     result = schedule_day(

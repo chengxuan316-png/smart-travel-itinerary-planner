@@ -90,11 +90,26 @@ class SkippedStop(BaseModel):
     reason: str
 
 
+class ReleasedPin(BaseModel):
+    """A stop the traveller pinned whose pin could not be honoured.
+
+    Pins are hard constraints, so when they admit no schedule together the
+    planner releases the conflicting one rather than emptying the day. The
+    stop is then placed like any other — it appears in `stops` unpinned, or
+    in `skipped` — and the client should stop sending the pin.
+    """
+
+    poi_id: str
+    name: str
+    reason: str
+
+
 class DayPlan(BaseModel):
     day_index: int
     district_label: str
     stops: List[Stop]
     skipped: List[SkippedStop] = Field(default_factory=list)
+    released_pins: List[ReleasedPin] = Field(default_factory=list)
     route_geojson: Optional[RouteGeometry] = None
     total_distance_km: float
     total_travel_minutes: int

@@ -14,11 +14,15 @@ Two things follow from adding time:
 * Waiting is allowed. Arriving before a place opens is legal; the schedule
   simply shows the wait.
 
+Pins the traveller set are hard constraints. When they admit no schedule
+together, the one that breaks feasibility is released and reported, and the
+rest of the day is still solved.
+
 Pure: same stops, matrix and preferences in, same schedule out.
 """
 
-from dataclasses import dataclass
-from typing import FrozenSet, List, Optional, Sequence, Tuple
+from dataclasses import dataclass, field
+from typing import List, Optional, Sequence, Tuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
@@ -63,8 +67,10 @@ class DayArrangement:
     """What the traveller did to a day by hand.
 
     `order` is the day as they arranged it; `pinned` are the stops they
-    placed deliberately. Pinned stops hold their rank in that order and are
-    not dropped; everything else is re-solved around them.
+    placed deliberately, in the order they placed them. Pinned stops hold
+    their rank in that order and are not dropped; everything else is
+    re-solved around them. The placement order only matters when pins
+    conflict: earlier ones are kept and the later one is released.
 
     Order without pins carries no weight — it is only the reference the
     pinned ranks are read against, so re-solving an untouched day is
@@ -72,7 +78,7 @@ class DayArrangement:
     """
 
     order: Sequence[str] = ()
-    pinned: FrozenSet[str] = frozenset()
+    pinned: Sequence[str] = ()
 
     def rank_of(self, poi_id: str) -> Optional[int]:
         try:
@@ -106,6 +112,9 @@ class DaySchedule:
     dropped: List[POI]
     travel_minutes: float
     method: str
+    #: Pinned stops whose pin could not be honoured alongside the others.
+    #: Each is then placed by the solver like any other stop (or dropped).
+    released_pins: List[POI] = field(default_factory=list)
 
     @property
     def pois(self) -> List[POI]:
@@ -220,6 +229,82 @@ def schedule_day(
             method=METHOD_TRIVIAL,
         )
 
+    pins = _usable_pins(schedulable, arrangement)
+
+    def solve(held: Sequence[str]):
+        return _solve(pois, schedulable, matrix, preferences, arrangement, held)
+
+    solved = solve(pins)
+    released: List[str] = []
+    if solved is None:
+        # The pins admit no schedule together. Rather than empty the day,
+        # re-admit them in the order they were placed and release whichever
+        # one breaks feasibility: earlier decisions stand, and the placement
+        # that caused the conflict is the one undone.
+        kept: List[str] = []
+        for pin in pins:
+            attempt = solve(kept + [pin])
+            if attempt is None:
+                released.append(pin)
+            else:
+                kept.append(pin)
+                solved = attempt
+        if solved is None:
+            solved = solve([])
+
+    if solved is None:
+        # Unreachable in practice: with no pins every stop is droppable.
+        return DaySchedule([], list(pois), 0.0, METHOD_VRPTW)
+
+    stops, visited = solved
+    scheduled_ids = {stop.poi.id for stop in stops}
+    dropped = unschedulable + [
+        poi for poi in schedulable if poi.id not in scheduled_ids
+    ]
+    by_id = {poi.id: poi for poi in schedulable}
+
+    return DaySchedule(
+        stops=stops,
+        dropped=dropped,
+        travel_minutes=_travel_minutes_between(matrix, visited),
+        method=METHOD_VRPTW,
+        released_pins=[by_id[pin] for pin in released],
+    )
+
+
+def _usable_pins(
+    schedulable: Sequence[POI], arrangement: DayArrangement
+) -> List[str]:
+    """Pins that name a schedulable stop with a rank, in placement order.
+
+    A set carries no placement order, so it is read in rank order instead.
+    """
+    present = {poi.id for poi in schedulable}
+    placed = (
+        list(arrangement.pinned)
+        if isinstance(arrangement.pinned, (list, tuple))
+        else sorted(arrangement.pinned, key=lambda pin: arrangement.rank_of(pin) or 0)
+    )
+    return [
+        pin
+        for pin in dict.fromkeys(placed)
+        if pin in present and arrangement.rank_of(pin) is not None
+    ]
+
+
+def _solve(
+    pois: List[POI],
+    schedulable: List[POI],
+    matrix: TravelMatrix,
+    preferences: Preferences,
+    arrangement: DayArrangement,
+    pins: Sequence[str],
+) -> Optional[Tuple[List[ScheduledStop], List[int]]]:
+    """Build and solve one day's model with `pins` held at their ranks.
+
+    Returns the scheduled stops and their indices into `pois`, or None when
+    no schedule satisfies the pins.
+    """
     index_in_full = {poi.id: i for i, poi in enumerate(pois)}
     size = len(schedulable)
     dummy = size
@@ -276,11 +361,7 @@ def schedule_day(
         routing.End(0), preferences.day_start_minute, IDLE_PENALTY_WEIGHT
     )
 
-    pinned_nodes = [
-        node
-        for node, poi in enumerate(schedulable)
-        if poi.id in arrangement.pinned and arrangement.rank_of(poi.id) is not None
-    ]
+    pinned_nodes = [node for node, poi in enumerate(schedulable) if poi.id in pins]
 
     for node, poi in enumerate(schedulable):
         index = manager.NodeToIndex(node)
@@ -289,8 +370,8 @@ def schedule_day(
         )
         if node in pinned_nodes:
             # The traveller put this one here on purpose, so it is not the
-            # solver's to drop. If it truly cannot be scheduled the solve
-            # fails and every stop is reported as skipped, with a reason.
+            # solver's to drop. If the pins cannot all hold, `schedule_day`
+            # releases one and solves again.
             continue
         # Dropping is allowed but expensive, and least expensive for the
         # stops that matched the request worst.
@@ -325,9 +406,7 @@ def schedule_day(
 
     solution = routing.SolveWithParameters(params)
     if solution is None:
-        # No feasible ordering at all. Report it as everything dropped
-        # rather than raising: the day is simply empty.
-        return DaySchedule([], list(pois), 0.0, METHOD_VRPTW)
+        return None
 
     stops: List[ScheduledStop] = []
     visited: List[int] = []
@@ -340,14 +419,4 @@ def schedule_day(
             visited.append(index_in_full[schedulable[node].id])
         index = solution.Value(routing.NextVar(index))
 
-    scheduled_ids = {stop.poi.id for stop in stops}
-    dropped = unschedulable + [
-        poi for poi in schedulable if poi.id not in scheduled_ids
-    ]
-
-    return DaySchedule(
-        stops=stops,
-        dropped=dropped,
-        travel_minutes=_travel_minutes_between(matrix, visited),
-        method=METHOD_VRPTW,
-    )
+    return stops, visited

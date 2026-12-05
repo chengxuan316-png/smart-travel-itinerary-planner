@@ -3,6 +3,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.optimization.pipeline import build_itinerary
+from app.api.schemas import DayEdit
+from tests.conftest import make_poi
 
 REFERENCE = "Tokyo, 5 days, medium budget, relaxed, minimal walking, lots of cafes"
 
@@ -361,3 +363,37 @@ def test_pipeline_is_reproducible(tokyo_pois):
     first = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
     second = build_itinerary(REFERENCE, 5, pois=tokyo_pois)
     assert first.model_dump() == second.model_dump()
+
+
+def test_a_pin_that_cannot_hold_is_released_and_reported():
+    """The day stays planned and the response says which pin gave way."""
+    pois = [
+        make_poi("early-one", 35.680, 139.760,
+                 opening_hours="09:00-10:00", avg_stay_minutes=45),
+        make_poi("early-two", 35.681, 139.761,
+                 opening_hours="09:00-10:00", avg_stay_minutes=45),
+        make_poi("anytime", 35.682, 139.762, avg_stay_minutes=30),
+    ]
+    # Both narrow stops pinned, one after the other: they cannot share the
+    # 09:00-10:00 window, so the second placement gives way.
+    body = build_itinerary(
+        "Tokyo, 1 day",
+        1,
+        pois=pois,
+        day_edits=[DayEdit(
+            day_index=1,
+            order=["early-one", "early-two", "anytime"],
+            pinned=["early-one", "early-two"],
+        )],
+    ).model_dump()
+
+    day = body["day_plans"][0]
+    assert [r["poi_id"] for r in day["released_pins"]] == ["early-two"]
+    reason = day["released_pins"][0]["reason"]
+    assert "stop 2" in reason and "other pins" in reason
+
+    stops = {s["poi_id"]: s for s in day["stops"]}
+    assert stops["early-one"]["pinned"] is True
+    assert "anytime" in stops
+    assert "early-two" not in stops
+    assert [s["poi_id"] for s in day["skipped"]] == ["early-two"]

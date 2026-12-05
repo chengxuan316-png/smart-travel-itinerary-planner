@@ -14,6 +14,7 @@ from app.api.schemas import (
     DayPlan,
     ItineraryMeta,
     ItineraryResponse,
+    ReleasedPin,
     RouteGeometry,
     SkippedStop,
     Stop,
@@ -58,10 +59,13 @@ def _arrangements(
 
         present = {poi.id for poi in day_pois}
         order = [poi_id for poi_id in edit.order if poi_id in present]
-        pinned = {poi_id for poi_id in edit.pinned if poi_id in set(order)}
+        # Kept in the order the client sent them, which is the order they
+        # were placed: it decides which pin gives way if they conflict.
+        in_order = set(order)
+        pinned = [poi_id for poi_id in dict.fromkeys(edit.pinned) if poi_id in in_order]
         if pinned:
             arrangements[edit.day_index] = DayArrangement(
-                order=order, pinned=frozenset(pinned)
+                order=order, pinned=tuple(pinned)
             )
     return arrangements
 
@@ -108,6 +112,21 @@ def _to_skipped(poi: POI, preferences: Preferences) -> SkippedStop:
         name=poi.name,
         opening_hours=poi.opening_hours,
         reason=reason,
+    )
+
+
+def _to_released(poi: POI, arrangement: DayArrangement) -> ReleasedPin:
+    """Explain why a pin was let go."""
+    rank = (arrangement.rank_of(poi.id) or 0) + 1
+    others = " your other pins" if len(arrangement.pinned) > 1 else ""
+    return ReleasedPin(
+        poi_id=poi.id,
+        name=poi.name,
+        reason=(
+            f"couldn't hold it as stop {rank}: its hours ({poi.opening_hours}) "
+            f"don't fit there alongside{others or ' the rest of the day'}, "
+            f"so the pin was released"
+        ),
     )
 
 
@@ -163,6 +182,8 @@ def build_itinerary(
         arrangement = arrangements.get(day_index, EMPTY_ARRANGEMENT)
         day = schedule_day(day_pois, matrix, preferences, arrangement)
         ordered = day.pois
+        released_ids = {poi.id for poi in day.released_pins}
+        held = set(arrangement.pinned) - released_ids
 
         position = {poi.id: index for index, poi in enumerate(day_pois)}
         solved_order = [position[poi.id] for poi in ordered]
@@ -178,10 +199,13 @@ def build_itinerary(
                 day_index=day_index,
                 district_label=dominant_district(ordered),
                 stops=[
-                    _to_stop(stop, i, stop.poi.id in arrangement.pinned)
+                    _to_stop(stop, i, stop.poi.id in held)
                     for i, stop in enumerate(day.stops)
                 ],
                 skipped=[_to_skipped(poi, preferences) for poi in day.dropped],
+                released_pins=[
+                    _to_released(poi, arrangement) for poi in day.released_pins
+                ],
                 route_geojson=_route_geometry(ordered),
                 total_distance_km=round(distance_km, 2),
                 total_travel_minutes=round(day.travel_minutes),
