@@ -87,7 +87,11 @@ backend/app/
   optimization/ distance.py, travel.py, clustering.py, tsp.py, schedule.py, pipeline.py
 backend/scripts/  run_clustering.py, run_tsp.py, run_schedule.py — standalone runners
 backend/tests/
-frontend/src/  components/, api/itineraryClient.ts, types/itinerary.ts
+frontend/src/  App.tsx (plan state: one PlanRequest, every edit re-solves a copy)
+               components/ SearchBar (where/days/mode/text pill), PreferenceChips,
+                 DayCard + DayTimeline, AddPlaceDialog, ItineraryPanel, MapView
+               data/locations.ts (continent -> country -> city menus)
+               api/itineraryClient.ts, types/itinerary.ts (mirrors schemas.py)
 data/tokyo_pois.json  — 35 POIs across 8 districts
 ```
 
@@ -206,6 +210,12 @@ not a cleanup.
   every search Enterprise-tier (1,000 free a month); Google's terms limit storing Places
   content, so do not lengthen it casually.
 - **`conftest.py` clears `GOOGLE_PLACES_API_KEY`** with the other credentials.
+- **The request's explicit fields win over the parse.** `city` (from the location menus),
+  `overrides` (from the chips), `added` and `removed` are applied in
+  `_apply_overrides` after parsing; `travel_mode` replaces the old server-wide
+  `TRAVEL_PROFILE` per request. The frontend sends cities as "City, Country".
+- **`leg_mode` reads the costing, it does not re-decide it.** A walking leg is "transit"
+  exactly when the transit estimate is the minimum the matrix stored.
 - **Keyword tables match longest phrase first.** "nightlife and bars, early nights"
   contains both an interest word and an explicit day-end statement; list order would
   otherwise decide which wins.

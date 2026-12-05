@@ -29,6 +29,22 @@ visit them in are all decided by classical algorithms.
   Map + timed itinerary cards
 ```
 
+## The interface
+
+A floating search bar picks the trip: **Where** (continent, then country or region, then
+city), **How long**, **Getting around** (walk + transit, drive, or cycle) and free text for
+what you are into. The result is a list beside a sticky map:
+
+- **Editable chips** show what the planner understood (stops per day, budget, day hours,
+  interests). Changing one re-plans with that correction (`overrides`).
+- **A timeline per day**: time at stops, time moving and free time, from your start to
+  your end of day.
+- **Every hop between stops** says how it is travelled and how long it takes. In walk +
+  transit mode a hop is transit where the transit estimate beats walking.
+- **Add or remove places.** Remove sends `removed`; *Add a place* searches the city's
+  candidates (`GET /api/places`) and sends `added`, planned as must-visits.
+- **Drag or arrow a stop** to pin it; click a day to frame it on the map.
+
 ## Status
 
 Working end to end. Tokyo is planned from a curated local dataset; any other city comes
