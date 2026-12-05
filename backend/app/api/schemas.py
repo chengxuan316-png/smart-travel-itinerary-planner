@@ -72,6 +72,10 @@ class ItineraryRequest(BaseModel):
     removed: List[str] = Field(default_factory=list, max_length=100)
     #: POI ids the traveller added: planned as must-visits.
     added: List[str] = Field(default_factory=list, max_length=50)
+    #: Places the traveller found by searching, which the city's own list
+    #: does not include. Added to the candidates; list their ids in `added`
+    #: to make them must-visits.
+    extra_places: List["PlaceSummary"] = Field(default_factory=list, max_length=30)
 
 
 class Stop(BaseModel):
@@ -208,6 +212,9 @@ class PlaceSummary(BaseModel):
     price_tier: str
     tags: List[str]
     google_place_id: Optional[str] = None
+    rating: Optional[float] = None
+    rating_count: Optional[int] = None
+    avg_stay_minutes: int = 60
 
 
 class PlacesResponse(BaseModel):
@@ -227,7 +234,37 @@ class PhotoResponse(BaseModel):
     maps_uri: Optional[str] = None
 
 
+class TransitStep(BaseModel):
+    """One part of a hop: a walk, or a ride on one line."""
+
+    kind: str  # "walk" or "transit"
+    minutes: int
+    meters: int = 0
+    line_name: Optional[str] = None
+    line_short: Optional[str] = None
+    #: Hex colours as the operator publishes them, for a line badge.
+    line_color: Optional[str] = None
+    line_text_color: Optional[str] = None
+    #: "SUBWAY", "BUS", "RAIL", "TRAM" and so on.
+    vehicle_type: Optional[str] = None
+    vehicle_name: Optional[str] = None
+    from_stop: Optional[str] = None
+    to_stop: Optional[str] = None
+    stop_count: Optional[int] = None
+    headsign: Optional[str] = None
+    depart_text: Optional[str] = None
+    arrive_text: Optional[str] = None
+
+
+class TransitRoute(BaseModel):
+    minutes: int
+    steps: List[TransitStep]
+
+
 class ItineraryResponse(BaseModel):
     preferences: Preferences
     day_plans: List[DayPlan]
     meta: ItineraryMeta
+
+
+ItineraryRequest.model_rebuild()

@@ -14,6 +14,7 @@ from app.api.schemas import (
     DayPlan,
     ItineraryMeta,
     Leg,
+    PlaceSummary,
     PreferenceOverrides,
     ItineraryResponse,
     ReleasedPin,
@@ -195,6 +196,26 @@ def _apply_overrides(
         raise InvalidOverridesError(f"Those settings don't work together: {error}") from error
 
 
+def _from_summary(place: PlaceSummary) -> POI:
+    """A place the traveller added by search, as a candidate POI."""
+    return POI(
+        id=place.poi_id,
+        name=place.name,
+        lat=place.lat,
+        lng=place.lng,
+        district=place.district,
+        category=place.category,
+        tags=place.tags,
+        opening_hours=place.opening_hours,
+        avg_stay_minutes=place.avg_stay_minutes,
+        price_tier=place.price_tier,
+        hours_estimated=place.hours_estimated,
+        google_place_id=place.google_place_id,
+        rating=place.rating,
+        rating_count=place.rating_count,
+    )
+
+
 def _legs(day_stops, position: Dict[str, int], matrix, profile: str) -> List[Leg]:
     legs = []
     for here, there in zip(day_stops, day_stops[1:]):
@@ -221,6 +242,7 @@ def build_itinerary(
     overrides: Optional[PreferenceOverrides] = None,
     removed: Sequence[str] = (),
     added: Sequence[str] = (),
+    extra_places: Sequence[PlaceSummary] = (),
 ) -> ItineraryResponse:
     """Turn a free-text request into a solved, day-by-day itinerary.
 
@@ -241,6 +263,11 @@ def build_itinerary(
     else:
         places = places_for_city(preferences.city)
         dataset, poi_source, poi_city = places.pois, places.source, places.city
+    if extra_places:
+        known = {poi.id for poi in dataset}
+        dataset = list(dataset) + [
+            _from_summary(place) for place in extra_places if place.poi_id not in known
+        ]
     if removed:
         gone = set(removed)
         dataset = [poi for poi in dataset if poi.id not in gone]

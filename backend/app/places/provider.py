@@ -48,7 +48,17 @@ def _same_city(a: str, b: str) -> bool:
 
 def places_for_city(city: str) -> CityPlaces:
     dataset_city = settings.poi_dataset_city
-    if not city or _same_city(city, dataset_city):
+    is_dataset_city = not city or _same_city(city, dataset_city)
+    if is_dataset_city and not (google_places.is_available() and settings.prefer_live_places):
+        return CityPlaces(dataset_city, load_pois(), SOURCE_LOCAL)
+    if is_dataset_city:
+        # Live first for its ratings; the curated dataset if Google fails.
+        try:
+            pois = google_places.fetch_city(city or dataset_city)
+        except google_places.PlacesApiError:
+            pois = []
+        if pois:
+            return CityPlaces(city or dataset_city, pois, SOURCE_GOOGLE)
         return CityPlaces(dataset_city, load_pois(), SOURCE_LOCAL)
 
     if not google_places.is_available():

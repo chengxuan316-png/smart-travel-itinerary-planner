@@ -42,6 +42,10 @@ class POI(BaseModel):
     #: Place ids are the one piece of Places data that may be stored
     #: indefinitely, which is why photos are fetched through them.
     google_place_id: Optional[str] = None
+    #: Google's rating (1-5) and how many reviews it rests on, for live
+    #: places. Used to rank, never stored beyond the in-memory search cache.
+    rating: Optional[float] = None
+    rating_count: Optional[int] = None
 
     def model_post_init(self, __context) -> None:
         if self.price_tier not in VALID_PRICE_TIERS:

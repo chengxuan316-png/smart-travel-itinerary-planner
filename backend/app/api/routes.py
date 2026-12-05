@@ -4,12 +4,13 @@ from app.api.schemas import (
     ItineraryRequest,
     ItineraryResponse,
     PhotoResponse,
+    TransitRoute,
     PlaceSummary,
     PlacesResponse,
 )
 from app.optimization.clustering import InsufficientCandidatesError
 from app.optimization.pipeline import InvalidOverridesError, build_itinerary
-from app.places import google_photos
+from app.places import google_photos, google_places, google_routes
 from app.places.provider import (
     PlacesUnavailableError,
     UnsupportedCityError,
@@ -37,6 +38,7 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
             overrides=request.overrides,
             removed=request.removed,
             added=request.added,
+            extra_places=request.extra_places,
         )
     except InsufficientCandidatesError as error:
         # The request is well-formed but unsatisfiable — the filters left
@@ -50,6 +52,40 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
     except PlacesUnavailableError as error:
         # The upstream place data failed, not the request.
         raise HTTPException(status_code=502, detail=str(error))
+
+
+def _summary(poi) -> PlaceSummary:
+    return PlaceSummary(
+        poi_id=poi.id,
+        name=poi.name,
+        lat=poi.lat,
+        lng=poi.lng,
+        category=poi.category,
+        district=poi.district,
+        opening_hours=poi.opening_hours,
+        hours_estimated=poi.hours_estimated,
+        price_tier=poi.price_tier,
+        tags=poi.tags,
+        google_place_id=poi.google_place_id,
+        rating=poi.rating,
+        rating_count=poi.rating_count,
+        avg_stay_minutes=poi.avg_stay_minutes,
+    )
+
+
+@router.get("/places/search", response_model=PlacesResponse)
+def search_places(city: str, q: str) -> PlacesResponse:
+    """Find any place in the city by name, for the traveller to add."""
+    if not google_places.is_available():
+        raise HTTPException(
+            status_code=422,
+            detail="Searching for your own places needs GOOGLE_PLACES_API_KEY in backend/.env.",
+        )
+    try:
+        found = google_places.search_places(q, city)
+    except google_places.PlacesApiError as error:
+        raise HTTPException(status_code=502, detail=f"Couldn't search Google Places: {error}")
+    return PlacesResponse(city=city, source="google_places", places=[_summary(p) for p in found])
 
 
 @router.get("/places", response_model=PlacesResponse)
@@ -69,20 +105,7 @@ def list_places(city: str) -> PlacesResponse:
         city=places.city,
         source=places.source,
         places=[
-            PlaceSummary(
-                poi_id=poi.id,
-                name=poi.name,
-                lat=poi.lat,
-                lng=poi.lng,
-                category=poi.category,
-                district=poi.district,
-                opening_hours=poi.opening_hours,
-                hours_estimated=poi.hours_estimated,
-                price_tier=poi.price_tier,
-                tags=poi.tags,
-                google_place_id=poi.google_place_id,
-            )
-            for poi in sorted(places.pois, key=lambda p: p.name.lower())
+            _summary(poi) for poi in sorted(places.pois, key=lambda p: p.name.lower())
         ],
     )
 
@@ -113,3 +136,27 @@ def city_photo(city: str, w: int = 800) -> PhotoResponse:
     if photo is None:
         raise HTTPException(status_code=404, detail="No photo for this city.")
     return PhotoResponse(**photo)
+
+
+@router.get("/transit", response_model=TransitRoute)
+def transit(
+    from_lat: float, from_lng: float, to_lat: float, to_lng: float, at: str = "10:00"
+) -> TransitRoute:
+    """Step-by-step transit for one hop, asked when the traveller opens it."""
+    for lat, lng in ((from_lat, from_lng), (to_lat, to_lng)):
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            raise HTTPException(status_code=422, detail="Coordinates out of range.")
+    if not google_routes.is_available():
+        raise HTTPException(
+            status_code=422,
+            detail="Transit directions need GOOGLE_PLACES_API_KEY with the Routes API enabled.",
+        )
+    try:
+        route = google_routes.transit_route(from_lat, from_lng, to_lat, to_lng, at)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    except google_routes.RoutesApiError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+    if route is None:
+        raise HTTPException(status_code=404, detail="Google has no transit route for this hop.")
+    return TransitRoute(**route)

@@ -79,6 +79,9 @@ ICONIC_REVIEW_COUNT = 10_000
 #: Stand-in hours for a market street or arcade that reports none: the part
 #: of the day most of its stalls are reliably open.
 ESTIMATED_STREET_HOURS = "10:00-18:00"
+#: Stand-in hours for a place the traveller added themselves that reports
+#: none: they asked for it, so it is kept, flagged as estimated.
+ESTIMATED_DAY_HOURS = "09:00-18:00"
 _STREET_TYPES = {"market", "farmers_market", "shopping_mall"}
 
 
@@ -278,16 +281,25 @@ def _price(place: dict, category: Category, hours: str) -> str:
     return category.default_price
 
 
-def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
-    """Normalise one Text Search result, or None if it cannot be scheduled."""
+def to_poi(
+    place: dict, category: Category, city: str, estimate_missing: bool = False
+) -> Optional[POI]:
+    """Normalise one Text Search result, or None if it cannot be scheduled.
+
+    `estimate_missing` keeps a place without hours, with daytime hours
+    flagged as estimated: for places the traveller searched for and chose.
+    """
     if place.get("businessStatus") not in (None, "OPERATIONAL"):
         return None
     hours = daily_window(place.get("regularOpeningHours") or {})
     estimated = False
     if hours is None:
-        if not _is_street(place):
+        if _is_street(place):
+            hours, estimated = ESTIMATED_STREET_HOURS, True
+        elif estimate_missing:
+            hours, estimated = ESTIMATED_DAY_HOURS, True
+        else:
             return None
-        hours, estimated = ESTIMATED_STREET_HOURS, True
 
     location = place.get("location") or {}
     name = (place.get("displayName") or {}).get("text")
@@ -316,7 +328,53 @@ def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
         price_tier=_price(place, category, hours),
         hours_estimated=estimated,
         google_place_id=place_id,
+        rating=place.get("rating"),
+        rating_count=place.get("userRatingCount"),
     )
+
+
+#: Google types to the category a searched-for place joins, most specific first.
+_TYPE_CATEGORIES = (
+    (("museum", "art_gallery", "art_museum", "history_museum"), "museum"),
+    (("place_of_worship", "church", "hindu_temple", "buddhist_temple", "mosque",
+      "synagogue", "shinto_shrine"), "shrine_temple"),
+    (("park", "national_park", "garden", "botanical_garden"), "park"),
+    (("observation_deck",), "viewpoint"),
+    (("market", "farmers_market"), "market"),
+    (("cafe", "coffee_shop", "bakery", "dessert_shop"), "cafe"),
+    (("bar", "night_club"), "nightlife"),
+    (("shopping_mall", "department_store", "store"), "shopping"),
+)
+
+
+def category_for(place: dict) -> Category:
+    """The category a place found by name belongs to, from its types."""
+    types = set(place.get("types", []))
+    by_name = {category.name: category for category in CATEGORIES}
+    for type_names, category_name in _TYPE_CATEGORIES:
+        if types.intersection(type_names):
+            return by_name[category_name]
+    return by_name["landmark"]
+
+
+def search_places(query: str, city: str, limit: int = 8) -> List[POI]:
+    """Places matching the traveller's own search, for them to add.
+
+    Kept even without reported hours (flagged as estimated): the traveller
+    is asking for this place by name.
+    """
+    text = query.strip()
+    if not text:
+        return []
+    places = _search(f"{text}, {city}")
+    results: List[POI] = []
+    for place in places:
+        poi = to_poi(place, category_for(place), city, estimate_missing=True)
+        if poi is not None:
+            results.append(poi)
+        if len(results) >= limit:
+            break
+    return results
 
 
 # --- fetching ----------------------------------------------------------------

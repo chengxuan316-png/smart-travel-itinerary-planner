@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     #: Enables cities beyond the local dataset, from Google Places Text
     #: Search. Without it, only `poi_dataset_city` can be planned.
     google_places_api_key: Optional[str] = None
+    #: With a Places key, plan every city from live data, the dataset city
+    #: included: only live data has ratings. The dataset stays the fallback
+    #: for that city, and the only source without a key.
+    prefer_live_places: bool = True
     #: How long a Places search is reused, in minutes. Memory only, so it
     #: also ends with the server process: Google's terms allow storing only
     #: place ids and (for 30 days) coordinates.
