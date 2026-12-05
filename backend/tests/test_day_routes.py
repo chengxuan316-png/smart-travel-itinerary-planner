@@ -52,15 +52,13 @@ def curated_files(tmp_path, monkeypatch):
 def fake_search(monkeypatch):
     calls = []
 
-    def search(query, city, limit=8):
+    def locate(query, city):
         calls.append(query)
         lat, lng = COORDS[query]
-        return [POI(id=query, name=query, lat=lat, lng=lng, district="x", category="park",
-                    tags=[], opening_hours="24/7", avg_stay_minutes=30, price_tier="free",
-                    google_place_id=f"ChIJ{abs(hash(query))}")]
+        return f"ChIJ{abs(hash(query))}", lat, lng
 
     monkeypatch.setattr(settings, "google_places_api_key", "test-key")
-    monkeypatch.setattr(curated.google_places, "search_places", search)
+    monkeypatch.setattr(curated.google_places, "locate", locate)
     return calls
 
 
@@ -157,7 +155,8 @@ def test_a_trip_can_be_all_route_days(tokyo_pois):
     assert [d.route_id for d in plan.day_plans] == [route.id]
 
 
-def test_the_api_lists_routes_and_plans_with_them():
+def test_the_api_lists_routes_and_plans_with_them(curated_files):
+    # curated_files: no hand-written routes or stored places from this machine leak in.
     client = TestClient(app)
     listed = client.get("/api/routes", params={"city": "Tokyo"})
     assert listed.status_code == 200
@@ -246,3 +245,38 @@ def test_every_real_day_trip_says_how_each_hop_is_made():
         assert route.get("from_city")
         for stop in route["stops"][:-1]:
             assert stop["to_next"]["mode"] in ("walk", "transit")
+
+
+def test_a_route_with_a_stop_found_far_away_is_left_out(curated_files, monkeypatch):
+    far = dict(COORDS, **{"South beach": (-27.47, 153.02)})  # Brisbane, not the coast here
+
+    def locate(query, city):
+        lat, lng = far[query]
+        return "ChIJx", lat, lng
+
+    monkeypatch.setattr(settings, "google_places_api_key", "test-key")
+    monkeypatch.setattr(curated.google_places, "locate", locate)
+    assert curated.build(curated.routes_for("Testville")[0], "Testville") is None
+
+
+def test_a_route_searches_its_own_town(curated_files, monkeypatch):
+    towns = []
+
+    def locate(query, city):
+        towns.append(city)
+        lat, lng = COORDS[query]
+        return "ChIJx", lat, lng
+
+    monkeypatch.setattr(settings, "google_places_api_key", "test-key")
+    monkeypatch.setattr(curated.google_places, "locate", locate)
+    curated.build({**curated.routes_for("Testville")[0], "where": "Seaside, Testland"}, "Testville")
+    assert set(towns) == {"Seaside, Testland"}
+
+
+def test_locate_keeps_a_place_closed_for_the_season(monkeypatch):
+    from app.places import google_places
+
+    closed = {"id": "ChIJmonet", "location": {"latitude": 49.07, "longitude": 1.53},
+              "businessStatus": "CLOSED_TEMPORARILY", "displayName": {"text": "Monet"}}
+    monkeypatch.setattr(google_places, "_search", lambda query: [closed])
+    assert google_places.locate("Monet's garden", "Giverny") == ("ChIJmonet", 49.07, 1.53)

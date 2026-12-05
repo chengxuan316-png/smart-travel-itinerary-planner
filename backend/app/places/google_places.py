@@ -449,6 +449,20 @@ def category_for(place: dict) -> Category:
     return by_name["landmark"]
 
 
+def locate(query: str, city: str) -> Optional[Tuple[str, float, float]]:
+    """Google's place id and coordinates for the first match, open or not.
+
+    For hand-written routes, which only need to know where a stop is: a
+    garden closed for the winter is still where it was, and the route says
+    when it opens. `search_places` drops such places, rightly, for planning.
+    """
+    for place in _search(f"{query}, {city}"):
+        location = place.get("location") or {}
+        if place.get("id") and "latitude" in location:
+            return place["id"], location["latitude"], location["longitude"]
+    return None
+
+
 def search_places(query: str, city: str, limit: int = 8) -> List[POI]:
     """Places matching the traveller's own search, for them to add.
 

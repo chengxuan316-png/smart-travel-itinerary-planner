@@ -77,20 +77,18 @@ def _resolve(route: dict, city: str) -> Optional[Dict[str, dict]]:
                 if not google_places.is_available():
                     return None
                 try:
-                    results = google_places.search_places(query, city, limit=1)
+                    # A day trip's stops are in its own town, not the city it
+                    # starts from: searching "Barcelona" for Girona's walls
+                    # finds a street in Barcelona.
+                    found_place = google_places.locate(query, route.get("where") or city)
                 except google_places.PlacesApiError as error:
                     logger.warning("Could not find %s on Google (%s)", query, error)
                     return None
-                if not results:
+                if not found_place:
                     logger.warning("Google found nothing for curated stop %r", query)
                     return None
-                poi = results[0]
-                entry = {
-                    "place_id": poi.google_place_id,
-                    "lat": poi.lat,
-                    "lng": poi.lng,
-                    "resolved_at": now,
-                }
+                place_id, lat, lng = found_place
+                entry = {"place_id": place_id, "lat": lat, "lng": lng, "resolved_at": now}
                 stored[key] = entry
                 changed = True
             found[name] = entry
@@ -131,6 +129,21 @@ def walking_path(points: Sequence[Tuple[float, float]]) -> List[List[float]]:
     return line or straight
 
 
+#: How far one stop may be from the middle of its route's others.
+MAX_STOP_SPREAD_KM = 20.0
+
+
+def _stray_stop(stops: List[dict], points: List[Tuple[float, float]]) -> Optional[str]:
+    """The name of a stop that lies far from the route's middle, if any."""
+    lats = sorted(lat for lat, _ in points)
+    lngs = sorted(lng for _, lng in points)
+    middle = (lats[len(lats) // 2], lngs[len(lngs) // 2])
+    for stop, (lat, lng) in zip(stops, points):
+        if haversine_km(lat, lng, *middle) > MAX_STOP_SPREAD_KM:
+            return stop["name"]
+    return None
+
+
 def _minutes(clock: str) -> int:
     hours, minutes = clock.split(":")
     return int(hours) * 60 + int(minutes)
@@ -149,6 +162,12 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
 
     stops = route["stops"]
     points = [(places[s["key"]]["lat"], places[s["key"]]["lng"]) for s in stops]
+    stray = _stray_stop(stops, points)
+    if stray:
+        # A stop Google placed far from the others is the wrong place:
+        # better no route than a route through somewhere else.
+        logger.warning("Leaving out %s: %s is far from the other stops", route["id"], stray)
+        return None
 
     def via(stop: dict) -> List[Tuple[float, float]]:
         keys = [f"{stop['key']}/via{i}" for i in range(len(stop.get("via", [])))]

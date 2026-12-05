@@ -1,6 +1,468 @@
 {
-  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json. A stop's optional `via` lists lookouts the line passes on the way to the next stop: they shape the path on the map (Mapbox walking directions prefer streets) and are not stops. Day trips (`daytrip`) give each stop's way to the next in `to_next` (mode, minutes, note), and `from_city` says how far the place is.",
+  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json. A stop's optional `via` lists lookouts the line passes on the way to the next stop: they shape the path on the map (Mapbox walking directions prefer streets) and are not stops. Day trips (`daytrip`) give each stop's way to the next in `to_next` (mode, minutes, note), and `from_city` says how far the place is. `where` names the town a route is in, for finding its stops (default: the city).",
   "routes": [
+    {
+      "id": "tokyo-nikko-day",
+      "city": "Tokyo",
+      "title": "Nikko: Toshogu and the World Heritage shrines",
+      "summary": "Lavish Edo-period shrines and temples in cedar forest: the red Shinkyo Bridge, Rinno-ji, Nikko Toshogu and Futarasan Shrine.",
+      "duration_text": "A full day",
+      "from_city": "About 1 h 50 min by Tobu limited express from Asakusa",
+      "getting_there": "Tobu limited express from Asakusa to Tobu-Nikko, about two hours, one or two trains an hour. A local bus reaches the Shinkyo stop in about 7 minutes. JR passes are not valid on Tobu trains.",
+      "alert": "Kegon Falls and Lake Chuzenji are further up the mountain by bus and are not on this route; the World Heritage pass does not cover those buses.",
+      "source_name": "japan-guide.com",
+      "source_url": "https://www.japan-guide.com/e/e3805.html",
+      "start": "10:00",
+      "stops": [
+        {
+          "key": "shinkyo",
+          "name": "Shinkyo Bridge",
+          "query": "Shinkyo Bridge Nikko",
+          "category": "landmark",
+          "stay": 20,
+          "note": "The sacred red bridge at the entrance to the shrine area.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10,
+            "note": "Up the stone steps into the woods"
+          }
+        },
+        {
+          "key": "rinnoji",
+          "name": "Rinno-ji",
+          "query": "Nikkozan Rinnoji Temple",
+          "category": "shrine_temple",
+          "stay": 45,
+          "note": "Nikko's head temple.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "toshogu",
+          "name": "Nikko Toshogu",
+          "query": "Nikko Toshogu",
+          "category": "shrine_temple",
+          "stay": 90,
+          "note": "The most lavishly decorated of Nikko's shrines.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "futarasan",
+          "name": "Futarasan Shrine",
+          "query": "Nikko Futarasan Shrine",
+          "category": "shrine_temple",
+          "stay": 30,
+          "note": "Shrine to the mountains around Nikko."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Nikko, Tochigi, Japan"
+    },
+    {
+      "id": "tokyo-hakone-day",
+      "city": "Tokyo",
+      "title": "Hakone: Owakudani, Lake Ashi and Hakone Shrine",
+      "summary": "The classic Hakone loop by mountain railway, cable car, ropeway and lake cruise: volcanic Owakudani, Lake Ashi with Mt Fuji on clear days, and the lakeside torii of Hakone Shrine.",
+      "duration_text": "A full day",
+      "from_city": "About 80 min by Romancecar from Shinjuku",
+      "getting_there": "Odakyu Romancecar from Shinjuku to Hakone-Yumoto, about 80 minutes (reserved seats; an express fee applies). The Hakone Freepass covers the trains, cable car, ropeway, cruise and buses on the loop.",
+      "source_name": "Hakone Navi (official)",
+      "source_url": "https://www.hakonenavi.jp/international/en/course/244",
+      "start": "09:30",
+      "stops": [
+        {
+          "key": "yumoto",
+          "name": "Hakone-Yumoto",
+          "query": "Hakone-Yumoto Station",
+          "category": "landmark",
+          "stay": 15,
+          "note": "The gateway to Hakone, where the loop starts.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 80,
+            "note": "Hakone Tozan Train to Gora, cable car to Sounzan, then the ropeway to Owakudani"
+          }
+        },
+        {
+          "key": "owakudani",
+          "name": "Owakudani",
+          "query": "Owakudani",
+          "category": "viewpoint",
+          "stay": 60,
+          "note": "Volcanic valley with steaming vents; try the black eggs boiled in the hot springs.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 70,
+            "note": "Ropeway to Togendai, then the sightseeing cruise across Lake Ashi to Motohakone"
+          }
+        },
+        {
+          "key": "hakone-jinja",
+          "name": "Hakone Shrine",
+          "query": "Hakone Shrine",
+          "category": "shrine_temple",
+          "stay": 45,
+          "note": "Its Gate of Peace stands in Lake Ashi. Buses run from Motohakone back to Hakone-Yumoto, about 40 minutes."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Hakone, Kanagawa, Japan"
+    },
+    {
+      "id": "kyoto-arashiyama-day",
+      "city": "Kyoto",
+      "title": "Arashiyama: Tenryu-ji, the bamboo grove and Togetsukyo",
+      "summary": "Kyoto's western hills: the great Zen temple Tenryu-ji and its garden, the towering Sagano bamboo grove, and the wooden Togetsukyo Bridge over the river.",
+      "duration_text": "Most of a day",
+      "from_city": "About 15 min by JR Sagano Line from Kyoto Station",
+      "getting_there": "JR Sagano Line from Kyoto Station to Saga-Arashiyama, about 15 minutes; central Arashiyama is a walk of 10 to 15 minutes.",
+      "alert": "The bamboo grove is open all day and free, and very crowded from mid-morning: go before 9 am or in the evening.",
+      "source_name": "Kyoto City Official Travel Guide",
+      "source_url": "https://kyoto.travel/en/see-and-do/getting_from_kyoto_station_to_arashiyama_and_sagano.html",
+      "start": "08:30",
+      "stops": [
+        {
+          "key": "bamboo",
+          "name": "Arashiyama Bamboo Grove",
+          "query": "Arashiyama Bamboo Grove",
+          "category": "park",
+          "stay": 30,
+          "note": "About 400 m of path between Nonomiya Shrine and Okochi Sanso.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5,
+            "note": "To Tenryu-ji's north gate"
+          }
+        },
+        {
+          "key": "tenryuji",
+          "name": "Tenryu-ji",
+          "query": "Tenryu-ji Temple",
+          "category": "shrine_temple",
+          "stay": 75,
+          "note": "A World Heritage Zen temple with one of Kyoto's finest gardens.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10,
+            "note": "Down the main street, with its food and shops"
+          }
+        },
+        {
+          "key": "togetsukyo",
+          "name": "Togetsukyo Bridge",
+          "query": "Togetsukyo Bridge",
+          "category": "landmark",
+          "stay": 30,
+          "note": "The wooden bridge at the heart of Arashiyama; boats and riverside cafés nearby."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Arashiyama, Kyoto, Japan"
+    },
+    {
+      "id": "kyoto-uji-day",
+      "city": "Kyoto",
+      "title": "Uji: Byodo-in and the home of matcha",
+      "summary": "A riverside tea town: the Phoenix Hall of Byodo-in (the temple on the ¥10 coin), the islands in the Uji River, hand-rolled tea and Ujigami Shrine.",
+      "duration_text": "Half a day or more",
+      "from_city": "About 20 min by JR Nara Line from Kyoto Station",
+      "getting_there": "JR Nara Line from Kyoto Station to JR Uji, about 20 minutes by rapid train or 30 by local; Byodo-in is about 10 minutes on foot.",
+      "source_name": "Kyoto City Tourism Association",
+      "source_url": "https://kyototourism.org/en/itineraries/34314",
+      "start": "10:00",
+      "stops": [
+        {
+          "key": "byodoin",
+          "name": "Byodo-in",
+          "query": "Byodo-in Temple Uji",
+          "category": "shrine_temple",
+          "stay": 75,
+          "note": "World Heritage temple; its Phoenix Hall is on the ¥10 coin.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 8
+          }
+        },
+        {
+          "key": "islands",
+          "name": "Uji River islands",
+          "query": "Tachibanajima Uji",
+          "category": "park",
+          "stay": 20,
+          "note": "Tonoshima and Tachibanajima, linked by bridges in the river.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "fukujuen",
+          "name": "Fukujuen Uji tea workshop",
+          "query": "Fukujuen Uji Tea Workshop",
+          "category": "cafe",
+          "stay": 60,
+          "note": "Hand-roll tea or grind your own matcha.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 3
+          }
+        },
+        {
+          "key": "ujigami",
+          "name": "Ujigami Shrine",
+          "query": "Ujigami Shrine",
+          "category": "shrine_temple",
+          "stay": 30,
+          "note": "A World Heritage shrine, a short walk up the hill."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Uji, Kyoto, Japan"
+    },
+    {
+      "id": "paris-giverny-day",
+      "city": "Paris",
+      "title": "Giverny: Monet's house and gardens",
+      "summary": "Claude Monet's house, flower garden and water-lily pond, then the Museum of Impressionisms and the village where he is buried.",
+      "duration_text": "Most of a day",
+      "from_city": "About 45-50 min by train from Saint-Lazare",
+      "getting_there": "Train from Gare Saint-Lazare to Vernon-Giverny, then the Vernon-Giverny shuttle (about 5 km) to the village.",
+      "alert": "Monet's house and gardens open only from 1 April to 1 November (2026), daily 10 am to 6 pm, last admission 5.30 pm. Book a time slot ahead.",
+      "source_name": "Fondation Claude Monet",
+      "source_url": "https://claudemonetgiverny.fr/en/useful-information/",
+      "start": "10:00",
+      "stops": [
+        {
+          "key": "monet",
+          "name": "Monet's house and gardens",
+          "query": "Maison et Jardins de Claude Monet Giverny",
+          "category": "park",
+          "stay": 150,
+          "note": "The water garden with its Japanese bridge and water lilies, and the flower garden by the house.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "museum",
+          "name": "Musée des impressionnismes Giverny",
+          "query": "Musée des impressionnismes Giverny",
+          "category": "museum",
+          "stay": 60,
+          "note": "Impressionist exhibitions and gardens, across the road.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10,
+            "note": "Along Rue Claude Monet"
+          }
+        },
+        {
+          "key": "church",
+          "name": "Church of Sainte-Radegonde",
+          "query": "Église Sainte-Radegonde de Giverny",
+          "category": "shrine_temple",
+          "stay": 20,
+          "note": "Monet's grave is in the churchyard."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Giverny, France"
+    },
+    {
+      "id": "barcelona-girona-day",
+      "city": "Barcelona",
+      "title": "Girona: the old town, cathedral and city walls",
+      "summary": "A medieval old town above the Onyar river: the cathedral steps, the Arab Baths, the Jewish quarter and a walk along the city walls.",
+      "duration_text": "A full day",
+      "from_city": "About 40 min by high-speed train from Barcelona Sants",
+      "getting_there": "AVE and Avant high-speed trains from Barcelona Sants, about 40 minutes, more than 20 a day; regional trains take up to 90 minutes. The old town is 10 to 15 minutes on foot from Girona station.",
+      "source_name": "Frommer's",
+      "source_url": "https://www.frommers.com/destinations/girona/planning-a-trip/",
+      "start": "10:00",
+      "stops": [
+        {
+          "key": "onyar",
+          "name": "Onyar river houses",
+          "query": "Pont de les Peixateries Velles Girona",
+          "category": "viewpoint",
+          "stay": 20,
+          "note": "The coloured houses over the river, seen from the Eiffel bridge.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10,
+            "note": "Up into the Barri Vell"
+          }
+        },
+        {
+          "key": "cathedral",
+          "name": "Girona Cathedral",
+          "query": "Girona Cathedral",
+          "category": "shrine_temple",
+          "stay": 60,
+          "note": "Begun in the 11th century, at the top of its great staircase.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "baths",
+          "name": "Arab Baths",
+          "query": "Banys Arabs Girona",
+          "category": "museum",
+          "stay": 30,
+          "note": "Medieval bathhouse in the old town.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "call",
+          "name": "Jewish quarter and Museum of Jewish History",
+          "query": "Museu d'Història dels Jueus Girona",
+          "category": "museum",
+          "stay": 45,
+          "note": "The narrow lanes of the Call.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10
+          }
+        },
+        {
+          "key": "walls",
+          "name": "City walls (Passeig de la Muralla)",
+          "query": "Passeig de la Muralla Girona",
+          "category": "viewpoint",
+          "stay": 45,
+          "note": "About 3 km of restored walls with views over the town."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Girona, Spain"
+    },
+    {
+      "id": "new-york-beacon-day",
+      "city": "New York",
+      "title": "Beacon: Dia Beacon and the Hudson Valley",
+      "summary": "Up the Hudson by train to Dia Beacon's vast galleries of art since the 1960s in a former box-printing factory, then the shops and cafés of Beacon's Main Street.",
+      "duration_text": "A full day",
+      "from_city": "About 90 min by Metro-North from Grand Central",
+      "getting_there": "Metro-North Hudson Line from Grand Central (or 125th Street) to Beacon, about 90 minutes, hourly. Dia Beacon is an 8-10 minute walk from the station; the free Beacon Loop bus (Mon-Sat) links the station, Dia and Main Street.",
+      "alert": "Dia Beacon is closed Tuesday to Thursday. Arrive before 3.30 pm for admission.",
+      "source_name": "Dia Art Foundation",
+      "source_url": "https://www.diaart.org/visit/visit-our-locations-sites/dia-beacon-beacon-united-states/page/1",
+      "start": "10:30",
+      "stops": [
+        {
+          "key": "dia",
+          "name": "Dia Beacon",
+          "query": "Dia Beacon",
+          "category": "museum",
+          "stay": 150,
+          "note": "Large-scale installations in a former Nabisco box-printing factory by the river.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 15,
+            "note": "Beacon Loop bus or a walk up the hill to Main Street"
+          }
+        },
+        {
+          "key": "main",
+          "name": "Beacon Main Street",
+          "query": "Main Street Beacon NY",
+          "category": "shopping",
+          "stay": 90,
+          "note": "About a mile of shops, galleries and places to eat."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Beacon, NY, United States"
+    },
+    {
+      "id": "sydney-kiama-day",
+      "city": "Sydney",
+      "title": "Kiama: the Blowhole and the coast walk",
+      "summary": "Down the coast by train through Royal National Park to Kiama: the Blowhole and lighthouse, a swim in the rock pool, and the coast walk to the Little Blowhole.",
+      "duration_text": "A full day",
+      "from_city": "About 2 h 15 min by train from Central",
+      "getting_there": "Direct trains from Central to Kiama take about two hours and 15 minutes. From the station it is a short walk to the Blowhole, the beaches and the town's cafés.",
+      "alert": "The Blowhole is best with a strong south-easterly swell and a high tide; on a calm day it may barely spout.",
+      "source_name": "Visit NSW",
+      "source_url": "https://www.visitnsw.com/articles/day-trip-to-kiama-from-sydney",
+      "start": "11:00",
+      "stops": [
+        {
+          "key": "blowhole",
+          "name": "Kiama Blowhole",
+          "query": "Kiama Blowhole",
+          "category": "viewpoint",
+          "stay": 40,
+          "note": "Beside the Kiama lighthouse; in the right swell it sends water up to 30 m high.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5
+          }
+        },
+        {
+          "key": "rockpool",
+          "name": "Blowhole Point Rock Pool",
+          "query": "Blowhole Point Rock Pool Kiama",
+          "category": "waterfront",
+          "stay": 30,
+          "note": "Ocean pool carved into the rock, with a shallow area for children.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10
+          }
+        },
+        {
+          "key": "terralong",
+          "name": "Terralong Street",
+          "query": "Terralong Street Kiama",
+          "category": "restaurant",
+          "stay": 75,
+          "note": "Kiama's main street: places to eat and small shops.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 35,
+            "note": "South on the Kiama Coast Walk past Surf and Kendall beaches"
+          }
+        },
+        {
+          "key": "little",
+          "name": "Little Blowhole",
+          "query": "Little Blowhole Kiama",
+          "category": "viewpoint",
+          "stay": 30,
+          "note": "Smaller, but it spouts more often and you can get closer."
+        }
+      ],
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "kind": "daytrip",
+      "where": "Kiama, NSW, Australia"
+    },
     {
       "id": "sydney-blue-mountains-day",
       "city": "Sydney",
@@ -50,7 +512,8 @@
           "stay": 90,
           "note": "Cafés and shops on the Mall: a good place for lunch. Leura station is close for the train back."
         }
-      ]
+      ],
+      "where": "Katoomba, NSW, Australia"
     },
     {
       "id": "tokyo-kamakura-day",
@@ -114,7 +577,8 @@
           "stay": 60,
           "note": "Hillside temple with views over Sagami Bay; Hase Station is a few minutes away."
         }
-      ]
+      ],
+      "where": "Kamakura, Kanagawa, Japan"
     },
     {
       "id": "kyoto-nara-day",
@@ -178,7 +642,8 @@
           "stay": 60,
           "note": "Old merchant streets with cafés, near the station for the train back."
         }
-      ]
+      ],
+      "where": "Nara, Japan"
     },
     {
       "id": "paris-versailles-day",
@@ -230,7 +695,8 @@
           "stay": 90,
           "note": "Opens at noon: the Trianon palaces and the Queen's Hamlet."
         }
-      ]
+      ],
+      "where": "Versailles, France"
     },
     {
       "id": "barcelona-montserrat-day",
@@ -282,7 +748,8 @@
           "stay": 60,
           "note": "Chapel built into the rock where the Black Madonna is said to have been found."
         }
-      ]
+      ],
+      "where": "Montserrat, Catalonia, Spain"
     },
     {
       "id": "new-york-liberty-ellis-day",
@@ -334,7 +801,8 @@
           "stay": 120,
           "note": "The National Museum of Immigration in the restored Great Hall; the ferry returns to The Battery."
         }
-      ]
+      ],
+      "where": "New York, NY, United States"
     },
     {
       "id": "sydney-bondi-coogee",
@@ -539,7 +1007,8 @@
           "stay": 20,
           "note": "The end of the walk, near Leura."
         }
-      ]
+      ],
+      "where": "Katoomba, NSW, Australia"
     },
     {
       "id": "sydney-bundeena-wattamolla",
@@ -589,7 +1058,8 @@
           "stay": 30,
           "note": "Lagoon, beach and picnic area: the end of the walk."
         }
-      ]
+      ],
+      "where": "Royal National Park, NSW, Australia"
     }
   ]
 }
