@@ -2297,15 +2297,15 @@ button.chip:hover:not(:disabled),
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 2px 10px;
   max-width: calc(100% - 24px);
   margin: 0;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.94);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: var(--float);
   list-style: none;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: var(--ink);
 }
 

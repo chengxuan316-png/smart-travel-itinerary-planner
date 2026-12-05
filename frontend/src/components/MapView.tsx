@@ -122,6 +122,22 @@ const CATEGORY_COLOR: ExpressionSpecification = [
   CATEGORIES[FALLBACK_CATEGORY].color,
 ] as unknown as ExpressionSpecification;
 
+/** The box holding the middle of the places, trimming the outliers on each side. */
+function denseBox(places: PlaceSummary[]) {
+  if (places.length === 0) return null;
+  const trim = places.length >= 20 ? 0.08 : 0;
+  const lats = places.map((p) => p.lat).sort((a, b) => a - b);
+  const lngs = places.map((p) => p.lng).sort((a, b) => a - b);
+  const at = (values: number[], q: number) =>
+    values[Math.min(values.length - 1, Math.max(0, Math.round(q * (values.length - 1))))];
+  return {
+    south: at(lats, trim),
+    north: at(lats, 1 - trim),
+    west: at(lngs, trim),
+    east: at(lngs, 1 - trim),
+  };
+}
+
 function featureId(features: unknown): string | null {
   const first = (features as { properties?: Record<string, unknown> | null }[] | undefined)?.[0];
   const id = first?.properties?.id;
@@ -419,7 +435,13 @@ export default function MapView({
         for (const stop of day.stops) bounds.extend([stop.lng, stop.lat]);
       }
     } else {
-      for (const place of places ?? []) bounds.extend([place.lng, place.lat]);
+      // Frame where the places are dense: a few suburbs at the edges would
+      // otherwise zoom the whole city out to a cluster. They stay on the map.
+      const box = denseBox(places ?? []);
+      if (box) {
+        bounds.extend([box.west, box.south]);
+        bounds.extend([box.east, box.north]);
+      }
     }
     if (!bounds.isEmpty()) {
       instance.fitBounds(bounds, { padding: 70, maxZoom: 15, duration: 800 });

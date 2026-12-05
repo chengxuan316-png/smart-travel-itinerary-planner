@@ -159,3 +159,24 @@ export function chainKey(name: string, city: string): string | null {
     .find((w) => w.length >= 3 && !skip.has(w));
   return word ?? null;
 }
+
+/**
+ * What the map shows. With no interests picked: every place in the city, so
+ * the map reads as the whole city; interests then narrow it to the matches.
+ * Order is label priority: saved and must-sees first, then the most
+ * reviewed. Places lower down give way to dots where pills would collide.
+ */
+export function mapPlaces(
+  places: PlaceSummary[],
+  own: PlaceSummary[],
+  hearted: Set<string>,
+  interests: string[],
+): PlaceSummary[] {
+  const first = shownPlaces(places, own, hearted, interests);
+  if (interests.length) return first;
+  const seen = new Set(first.map((p) => p.poi_id));
+  const rest = places
+    .filter((p) => !seen.has(p.poi_id))
+    .sort((a, b) => (b.rating_count ?? 0) - (a.rating_count ?? 0));
+  return [...first, ...rest];
+}

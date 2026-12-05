@@ -41,7 +41,8 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    full width, the other must-sees, then up to five rows of the best-rated places for an
    interest (*Where to eat*, *Hidden gems*, *Live shows*…), one branch of a chain per row,
    each with *See all*. Every card carries its category chip in the map's colour. Beside it,
-   a street map where each place is a name pill with a
+   a street map of every place in the city (framed on where they are dense; interests narrow
+   it to the matches), where each place is a name pill with a
    badge in its category's colour and icon (overlapping pills give way to dots in the
    same colour, like price pills on a rental map; a key names the colours). Cards, map
    and key share one table, `frontend/src/data/categories.ts`. With no

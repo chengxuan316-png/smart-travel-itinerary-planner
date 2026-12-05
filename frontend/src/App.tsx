@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
 import ExplorePanel from './components/ExplorePanel';
-import { interestCounts, shownPlaces } from './data/explore';
+import { interestCounts, mapPlaces, shownPlaces } from './data/explore';
 import FilterBar from './components/FilterBar';
 import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
@@ -231,6 +231,11 @@ export default function App() {
     [places, ownPlaces, hearted, choices.interests],
   );
 
+  const onMap = useMemo(
+    () => (places ? mapPlaces(places, ownPlaces, hearted, choices.interests) : null),
+    [places, ownPlaces, hearted, choices.interests],
+  );
+
   const counts = useMemo(
     () =>
       places
@@ -387,7 +392,7 @@ export default function App() {
           </div>
           <div className="results-map">
             <MapView
-              places={shown}
+              places={onMap}
               lookup={places ? [...ownPlaces, ...places] : null}
               itinerary={itinerary}
               hearted={hearted}
