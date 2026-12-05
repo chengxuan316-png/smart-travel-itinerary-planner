@@ -3,11 +3,13 @@ from fastapi import APIRouter, HTTPException
 from app.api.schemas import (
     ItineraryRequest,
     ItineraryResponse,
+    PhotoResponse,
     PlaceSummary,
     PlacesResponse,
 )
 from app.optimization.clustering import InsufficientCandidatesError
 from app.optimization.pipeline import InvalidOverridesError, build_itinerary
+from app.places import google_photos
 from app.places.provider import (
     PlacesUnavailableError,
     UnsupportedCityError,
@@ -78,7 +80,25 @@ def list_places(city: str) -> PlacesResponse:
                 hours_estimated=poi.hours_estimated,
                 price_tier=poi.price_tier,
                 tags=poi.tags,
+                google_place_id=poi.google_place_id,
             )
             for poi in sorted(places.pois, key=lambda p: p.name.lower())
         ],
     )
+
+
+@router.get("/photos/{place_id}", response_model=PhotoResponse)
+def place_photo(place_id: str, w: int = 480) -> PhotoResponse:
+    """A place's first photo, by Google place id, with its required credit.
+
+    Fetched fresh on every call (photo names may not be cached); 404 when
+    there is no photo, so the client keeps its fallback tile.
+    """
+    if not google_photos.valid_place_id(place_id):
+        raise HTTPException(status_code=422, detail="Not a Google place id.")
+    if not google_photos.is_available():
+        raise HTTPException(status_code=404, detail="Place photos are not enabled.")
+    photo = google_photos.fetch_photo(place_id, w)
+    if photo is None:
+        raise HTTPException(status_code=404, detail="No photo for this place.")
+    return PhotoResponse(**photo)

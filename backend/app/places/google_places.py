@@ -316,6 +316,7 @@ def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
         avg_stay_minutes=category.avg_stay_minutes,
         price_tier=_price(place, category, hours),
         hours_estimated=estimated,
+        google_place_id=place_id,
     )
 
 

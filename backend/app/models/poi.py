@@ -37,6 +37,11 @@ class POI(BaseModel):
     #: True when `opening_hours` is a stand-in rather than reported hours —
     #: a market street with no single schedule. The UI says so.
     hours_estimated: bool = False
+    #: Google's place id, when known: for live cities it comes with the
+    #: search; for the curated dataset scripts/resolve_place_ids.py adds it.
+    #: Place ids are the one piece of Places data that may be stored
+    #: indefinitely, which is why photos are fetched through them.
+    google_place_id: Optional[str] = None
 
     def model_post_init(self, __context) -> None:
         if self.price_tier not in VALID_PRICE_TIERS:

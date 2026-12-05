@@ -207,12 +207,24 @@ class PlaceSummary(BaseModel):
     hours_estimated: bool
     price_tier: str
     tags: List[str]
+    google_place_id: Optional[str] = None
 
 
 class PlacesResponse(BaseModel):
     city: str
     source: str
     places: List[PlaceSummary]
+
+
+class PhotoResponse(BaseModel):
+    """One photo of a place, ready to show with the credit Google requires."""
+
+    #: A short-lived image URL from Google; fetched fresh for every request.
+    photo_uri: str
+    author_name: Optional[str] = None
+    author_uri: Optional[str] = None
+    #: Where the traveller can see the photo on Google Maps.
+    maps_uri: Optional[str] = None
 
 
 class ItineraryResponse(BaseModel):

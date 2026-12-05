@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     #: Short on purpose: Google's terms limit how long Places content may be
     #: stored. Long enough that re-planning a city does not pay again.
     places_cache_ttl_hours: float = 24.0
+    #: Photos on place cards, fetched per place through its id. Each photo
+    #: costs a Place Details (photos field) and a Place Photo request.
+    google_places_photos: bool = True
 
 
 settings = Settings()
