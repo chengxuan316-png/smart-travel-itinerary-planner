@@ -36,8 +36,10 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
 1. **Where** — continent, then country or region, then city, from the search bar or one of
    six photo cards on the home screen (`GET /api/city-photo`; a city's Google place id is
    looked up once and kept in `data/city_place_ids.json`).
-2. **Explore** — a list beside a street map where each place is a name pill
-   (overlapping pills give way to dots, like price pills on a rental map). With no
+2. **Explore** — a list beside a street map where each place is a name pill with a
+   badge in its category's colour and icon (overlapping pills give way to dots in the
+   same colour, like price pills on a rental map; a key names the colours). Cards, map
+   and key share one table, `frontend/src/data/categories.ts`. With no
    interests picked it shows only the city's **must-see sights**, most reviewed first.
    A filter row sets the **pace** (Chill, Balanced, Busy), **budget**, **day hours** and
    **interests**; picking interests swaps the must-sees for every matching place,

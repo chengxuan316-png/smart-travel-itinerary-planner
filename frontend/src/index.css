@@ -1582,16 +1582,6 @@ button.chip:hover:not(:disabled),
   transform: translateY(-2px);
 }
 
-.tile-shrine_temple { --tile: #f6e7d8; --tile-ink: #9a5a2a; }
-.tile-museum { --tile: #e5e8f6; --tile-ink: #44509c; }
-.tile-park { --tile: #e1f0e2; --tile-ink: #2f7a3e; }
-.tile-viewpoint { --tile: #e0edf7; --tile-ink: #2a6c9a; }
-.tile-market { --tile: #f7ecd9; --tile-ink: #95661c; }
-.tile-cafe { --tile: #efe5dc; --tile-ink: #7a5236; }
-.tile-nightlife { --tile: #ebe4f5; --tile-ink: #6a4a9c; }
-.tile-shopping { --tile: #f6e4ec; --tile-ink: #9c3d66; }
-.tile-landmark,
-.tile-attraction { --tile: #ececec; --tile-ink: #4a4f53; }
 
 .category-icon {
   width: 44%;
@@ -1861,6 +1851,40 @@ button.chip:hover:not(:disabled),
 .google-attribution span {
   color: var(--ink);
   font-weight: 500;
+}
+
+/* ---- map key ----------------------------------------------------------- */
+
+.map-key {
+  position: absolute;
+  left: 12px;
+  bottom: 36px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: var(--float);
+  list-style: none;
+  font-size: 0.78rem;
+  color: var(--ink);
+}
+
+.map-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.map-key-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
 
 /* ---- own places, ratings ---------------------------------------------- */

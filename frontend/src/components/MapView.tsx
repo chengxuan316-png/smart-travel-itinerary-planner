@@ -4,6 +4,7 @@ import type { ExpressionSpecification, GeoJSONSource } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { ItineraryResponse, PlaceSummary } from '../types/itinerary';
 import { DAY_COLORS, dayColor } from '../types/itinerary';
+import { CATEGORIES, FALLBACK_CATEGORY, categoryStyle } from '../data/categories';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 /** A full street map, like a booking site's: parks, water, streets and their names. */
@@ -80,6 +81,42 @@ function addPill(map: mapboxgl.Map, name: string, fill: string, border: string |
   });
 }
 
+/**
+ * A round badge in the category's colour with its icon in white, set at the
+ * start of a place's pill so the kind of place reads at a glance.
+ */
+function addBadge(map: mapboxgl.Map, name: string, color: string, path: string) {
+  if (map.hasImage(name)) return;
+  const ratio = 2;
+  const size = 18 * ratio;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2 - 0.5, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  const inner = 12 * ratio;
+  ctx.translate((size - inner) / 2, (size - inner) / 2);
+  ctx.scale(inner / 48, inner / 48);
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke(new Path2D(path));
+  map.addImage(name, ctx.getImageData(0, 0, size, size), { pixelRatio: ratio });
+}
+
+/** Dot colour by category, for places whose pill gave way. */
+const CATEGORY_COLOR: ExpressionSpecification = [
+  'match',
+  ['get', 'category'],
+  ...Object.entries(CATEGORIES).flatMap(([key, style]) => [key, style.color]),
+  CATEGORIES[FALLBACK_CATEGORY].color,
+] as unknown as ExpressionSpecification;
+
 function featureId(features: unknown): string | null {
   const first = (features as { properties?: Record<string, unknown> | null }[] | undefined)?.[0];
   const id = first?.properties?.id;
@@ -143,6 +180,9 @@ export default function MapView({
       addPill(instance, 'pill', '#ffffff', '#dddddd');
       addPill(instance, 'pill-heart', ACCENT, null);
       addPill(instance, 'pill-dark', INK, null);
+      for (const [key, style] of Object.entries(CATEGORIES)) {
+        addBadge(instance, `badge-${key}`, style.color, style.path);
+      }
       DAY_COLORS.forEach((color, i) => addPill(instance, `pill-day-${i + 1}`, color, null));
 
       for (const id of ['routes', 'places', 'stops', 'hover']) {
@@ -161,9 +201,9 @@ export default function MapView({
         type: 'circle',
         source: 'places',
         paint: {
-          'circle-radius': ['case', ['==', ['get', 'kind'], 'heart'], 6, 4.5],
-          'circle-color': ['case', ['==', ['get', 'kind'], 'heart'], ACCENT, '#ffffff'],
-          'circle-stroke-color': ['case', ['==', ['get', 'kind'], 'heart'], '#ffffff', '#4a4f53'],
+          'circle-radius': ['case', ['==', ['get', 'kind'], 'heart'], 6.5, 5],
+          'circle-color': ['case', ['==', ['get', 'kind'], 'heart'], ACCENT, CATEGORY_COLOR],
+          'circle-stroke-color': '#ffffff',
           'circle-stroke-width': 1.5,
         },
       });
@@ -173,9 +213,18 @@ export default function MapView({
         source: 'places',
         layout: {
           ...PILL_LAYOUT,
-          'text-field': ['get', 'name'],
+          'text-field': [
+            'format',
+            ['image', ['concat', 'badge-', ['get', 'category']]],
+            {},
+            '  ',
+            {},
+            ['get', 'name'],
+            {},
+          ],
           'text-font': FONT,
           'icon-image': ['case', ['==', ['get', 'kind'], 'heart'], 'pill-heart', 'pill'],
+          'icon-text-fit-padding': [2, 6, 2, 0],
           'symbol-sort-key': ['get', 'rank'],
         },
         paint: {
@@ -269,7 +318,7 @@ export default function MapView({
       meta.className = 'map-card-meta';
       meta.textContent = stop
         ? `Day ${stopDay?.day_index}, ${stop.arrival_time} to ${stop.departure_time}`
-        : `${place?.district ?? ''}, open ${place?.opening_hours ?? ''}`;
+        : `${categoryStyle(place?.category ?? '').label}, ${place?.district ?? ''}, open ${place?.opening_hours ?? ''}`;
       root.append(title, meta);
 
       if (!stop && place) {
@@ -316,6 +365,7 @@ export default function MapView({
         properties: {
           id: p.poi_id,
           name: p.name,
+          category: p.category in CATEGORIES ? p.category : FALLBACK_CATEGORY,
           kind: hearted.has(p.poi_id) ? 'heart' : 'place',
           rank: hearted.has(p.poi_id) ? -1 : rank,
         },
@@ -416,5 +466,24 @@ export default function MapView({
     );
   }
 
-  return <div className="map-canvas" ref={container} />;
+  // A key to the colours, for the kinds of place on the map right now.
+  const kinds = [
+    ...new Set((places ?? []).map((p) => (p.category in CATEGORIES ? p.category : FALLBACK_CATEGORY))),
+  ].sort((a, b) => Object.keys(CATEGORIES).indexOf(a) - Object.keys(CATEGORIES).indexOf(b));
+
+  return (
+    <>
+      <div className="map-canvas" ref={container} />
+      {kinds.length > 1 && (
+        <ul className="map-key" aria-label="Map key">
+          {kinds.map((kind) => (
+            <li key={kind}>
+              <span className="map-key-dot" style={{ background: CATEGORIES[kind].color }} />
+              {CATEGORIES[kind].label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
