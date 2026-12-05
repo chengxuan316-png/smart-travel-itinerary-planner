@@ -87,6 +87,16 @@ export interface ItineraryMeta {
   /** Which parser read the request. "mock_fallback" means a key is set but
    *  the Claude call failed, so the keyword rules stood in. */
   nlu_source: 'claude' | 'mock' | 'mock_fallback';
+  /** Where the places came from: the curated dataset or Google Places. */
+  poi_source: 'local_dataset' | 'google_places' | 'provided';
+  /** The city those places cover. */
+  poi_city: string;
+}
+
+export function poiLabel(meta: ItineraryMeta): string {
+  return meta.poi_source === 'google_places'
+    ? `Places in ${meta.poi_city} from Google Places · only those with opening hours`
+    : `Places from the curated ${meta.poi_city} dataset`;
 }
 
 const NLU_LABELS: Record<ItineraryMeta['nlu_source'], string> = {

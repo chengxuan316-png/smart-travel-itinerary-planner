@@ -257,6 +257,15 @@ button {
   background: var(--danger);
 }
 
+.travel-source.poi-source {
+  margin-top: -0.5rem;
+  color: var(--ink-faint);
+}
+
+.travel-source.poi-source::before {
+  background: var(--ink-faint);
+}
+
 .travel-source.estimated {
   color: var(--ink-faint);
 }

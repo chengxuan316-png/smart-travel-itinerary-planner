@@ -1,5 +1,5 @@
 import type { ItineraryResponse } from '../types/itinerary';
-import { isRoutedTravel, nluLabel } from '../types/itinerary';
+import { isRoutedTravel, nluLabel, poiLabel } from '../types/itinerary';
 import DayCard from './DayCard';
 
 interface Props {
@@ -58,6 +58,8 @@ export default function ItineraryPanel({
       </p>
 
       <p className={`travel-source nlu-${meta.nlu_source}`}>{nluLabel(meta)}</p>
+
+      <p className="travel-source poi-source">{poiLabel(meta)}</p>
 
       {dayPlans.map((day) => (
         <DayCard
