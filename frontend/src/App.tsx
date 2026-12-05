@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
-import ExplorePanel, { matchCount } from './components/ExplorePanel';
+import ExplorePanel from './components/ExplorePanel';
+import { shownPlaces } from './data/explore';
 import FilterBar from './components/FilterBar';
 import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
@@ -56,6 +57,8 @@ export default function App() {
   const [places, setPlaces] = useState<PlaceSummary[] | null>(null);
   const [placesError, setPlacesError] = useState<string | null>(null);
   const [hearted, setHearted] = useState<Set<string>>(new Set());
+  // Places the traveller found by searching; the city's list lacks them.
+  const [ownPlaces, setOwnPlaces] = useState<PlaceSummary[]>([]);
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
@@ -148,6 +151,7 @@ export default function App() {
     setTrip((t) => ({ ...t, place }));
     setItinerary(null);
     setHearted(new Set());
+    setOwnPlaces([]);
     setFocusedDay(null);
     setError(null);
     setIsPlanning(false);
@@ -165,6 +169,7 @@ export default function App() {
       day_edits: [],
       removed: [],
       added: [...hearted],
+      extra_places: ownPlaces,
     });
   }
 
@@ -219,18 +224,24 @@ export default function App() {
   };
 
   // The list's order is also the map's: earlier places win label space.
-  const ranked = useMemo(
-    () =>
-      places
-        ? [...places].sort(
-            (a, b) =>
-              matchCount(b, choices.interests) - matchCount(a, choices.interests) ||
-              Number(b.tags.includes('iconic')) - Number(a.tags.includes('iconic')) ||
-              a.name.localeCompare(b.name),
-          )
-        : null,
-    [places, choices.interests],
+  // What explore lists and maps: own and saved places, then must-sees or
+  // interest matches by rating. The list order is also the map's label priority.
+  const shown = useMemo(
+    () => (places ? shownPlaces(places, ownPlaces, hearted, choices.interests) : null),
+    [places, ownPlaces, hearted, choices.interests],
   );
+
+  function addOwn(place: PlaceSummary) {
+    setOwnPlaces((own) => (own.some((p) => p.poi_id === place.poi_id) ? own : [place, ...own]));
+    setHearted((h) => new Set(h).add(place.poi_id));
+    if (itinerary) {
+      resolveWith((r) => ({
+        ...r,
+        extra_places: [...r.extra_places.filter((p) => p.poi_id !== place.poi_id), place],
+        added: [...new Set([...r.added, place.poi_id])],
+      }));
+    }
+  }
 
   const planned = new Set(
     itinerary?.day_plans.flatMap((day) => day.stops.map((stop) => stop.poi_id)) ?? [],
@@ -337,19 +348,23 @@ export default function App() {
             ) : (
               <ExplorePanel
                 city={trip.place?.city ?? ''}
-                places={ranked}
+                cityQuery={city ?? ''}
+                shown={shown}
+                totalCount={places?.length ?? 0}
                 error={placesError}
                 interests={choices.interests}
                 hearted={hearted}
+                ownIds={new Set(ownPlaces.map((p) => p.poi_id))}
                 hoveredId={hoveredId}
                 onHover={setHoveredId}
                 onToggleHeart={toggleHeart}
+                onAddOwn={addOwn}
               />
             )}
           </div>
           <div className="results-map">
             <MapView
-              places={ranked}
+              places={shown}
               itinerary={itinerary}
               hearted={hearted}
               hoveredId={hoveredId}

@@ -57,6 +57,10 @@ the original architecture: every layer is what it was meant to be.
 - **Drag and pin.** Pinned stops hold the rank the traveller gave them; unpinned stops are
   re-optimized freely on either side. Edits travel with each request as `day_edits`, so
   the server stores nothing.
+- **Explore ranking.** `frontend/src/data/explore.ts`: no interests → must-see sights by
+  review count; interests → matches by Bayesian-average rating. Places the traveller
+  finds with `GET /api/places/search` travel with every plan as `extra_places` (full
+  summaries, since the server keeps nothing) and their ids in `added`.
 - **The map.** Verified against a real token: basemap, a coloured route line and numbered
   markers per day, sidebar-to-marker hover. Token in `frontend/.env.local` (gitignored).
 
@@ -66,9 +70,12 @@ the original architecture: every layer is what it was meant to be.
   network, refusal, schema or validation failure). It must keep working with **zero API
   keys configured**, and both parsers must return the same `Preferences` shape so nothing
   downstream can tell which one ran.
-- **Transit is a heuristic, not routing.** Mapbox has no transit profile, so legs where
+- **Transit scheduling is a heuristic.** Mapbox has no transit profile, so legs where
   transit would beat walking are re-costed from distance at an assumed speed plus a
-  station overhead. No timetables, stations or transfers. Real transit data is Phase 4.
+  station overhead. The step-by-step directions a traveller can open
+  (`GET /api/transit`, Google Routes, `places/google_routes.py`) are display only:
+  fetched one hop at a time when opened, never fed back into the solver. Scheduling on
+  real transit times is Phase 4.
 - **Travel times fall back** to a calibrated straight-line estimate with no token, on any
   API failure, and above the API's coordinate limit. The response reports which was used,
   and a single estimated day downgrades the whole itinerary's reported precision.

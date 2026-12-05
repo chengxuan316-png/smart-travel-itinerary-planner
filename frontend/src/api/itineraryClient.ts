@@ -3,6 +3,7 @@ import type {
   PhotoResponse,
   PlanRequest,
   PlacesResponse,
+  TransitRoute,
 } from '../types/itinerary';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
@@ -76,4 +77,28 @@ export async function fetchCityPhoto(city: string, width: number): Promise<Photo
   } catch {
     return null;
   }
+}
+
+/** Places in the city matching the traveller's own search. */
+export function searchPlaces(city: string, query: string, signal?: AbortSignal): Promise<PlacesResponse> {
+  return call<PlacesResponse>(
+    `/api/places/search?city=${encodeURIComponent(city)}&q=${encodeURIComponent(query)}`,
+    { signal },
+  );
+}
+
+/** Step-by-step transit for one hop, leaving at a local "HH:MM". */
+export function fetchTransit(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+  at: string,
+): Promise<TransitRoute> {
+  const params = new URLSearchParams({
+    from_lat: String(from.lat),
+    from_lng: String(from.lng),
+    to_lat: String(to.lat),
+    to_lng: String(to.lng),
+    at,
+  });
+  return call<TransitRoute>(`/api/transit?${params}`);
 }

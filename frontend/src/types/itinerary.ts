@@ -64,6 +64,8 @@ export interface PlanRequest {
   day_edits: DayEdit[];
   removed: string[];
   added: string[];
+  /** Places found by searching, which the city's own list does not have. */
+  extra_places: PlaceSummary[];
 }
 
 export interface SkippedStop {
@@ -145,6 +147,34 @@ export interface PlaceSummary {
   tags: string[];
   /** Google's id for the place; photos are fetched through it. */
   google_place_id?: string | null;
+  /** Google's rating and how many reviews it rests on (live places only). */
+  rating?: number | null;
+  rating_count?: number | null;
+  avg_stay_minutes?: number;
+}
+
+/** One part of a hop: a walk, or a ride on one line. */
+export interface TransitStep {
+  kind: 'walk' | 'transit';
+  minutes: number;
+  meters: number;
+  line_name: string | null;
+  line_short: string | null;
+  line_color: string | null;
+  line_text_color: string | null;
+  vehicle_type: string | null;
+  vehicle_name: string | null;
+  from_stop: string | null;
+  to_stop: string | null;
+  stop_count: number | null;
+  headsign: string | null;
+  depart_text: string | null;
+  arrive_text: string | null;
+}
+
+export interface TransitRoute {
+  minutes: number;
+  steps: TransitStep[];
 }
 
 /** One photo of a place, with the credit Google requires shown beside it. */

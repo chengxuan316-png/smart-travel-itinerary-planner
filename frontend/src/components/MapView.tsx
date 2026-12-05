@@ -352,6 +352,9 @@ export default function MapView({
     (instance.getSource('stops') as GeoJSONSource).setData({ type: 'FeatureCollection', features: stops });
   }, [ready, itinerary]);
 
+  // Refit only when the set of places changes, not its order or hearts.
+  const placesKey = (places ?? []).map((p) => p.poi_id).sort().join('|');
+
   // Frame the city while exploring, the plan once there is one.
   useEffect(() => {
     const instance = map.current;
@@ -368,7 +371,7 @@ export default function MapView({
     if (!bounds.isEmpty()) {
       instance.fitBounds(bounds, { padding: 70, maxZoom: 15, duration: 800 });
     }
-  }, [ready, places, itinerary, focusedDay]);
+  }, [ready, placesKey, itinerary, focusedDay]);
 
   // Fade the other days when one is in focus.
   useEffect(() => {

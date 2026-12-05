@@ -36,17 +36,23 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
 1. **Where** — continent, then country or region, then city, from the search bar or one of
    six photo cards on the home screen (`GET /api/city-photo`; a city's Google place id is
    looked up once and kept in `data/city_place_ids.json`).
-2. **Explore** — every candidate place in the city, as a list beside a street map where
-   each place is a name pill (overlapping pills give way to dots, like price pills on a
-   rental map). A filter row sets the **pace** (Chill, Balanced, Busy), **budget**,
-   **day hours** and **interests** (toggle chips, plus *More interests*). Places matching
-   the interests rise to the top; the **heart** saves a must-see.
+2. **Explore** — a list beside a street map where each place is a name pill
+   (overlapping pills give way to dots, like price pills on a rental map). With no
+   interests picked it shows only the city's **must-see sights**, most reviewed first.
+   A filter row sets the **pace** (Chill, Balanced, Busy), **budget**, **day hours** and
+   **interests**; picking interests swaps the must-sees for every matching place,
+   **sorted by Google rating** (a Bayesian average, so a 5.0 from four reviews does not
+   outrank a 4.7 from thousands). The **heart** saves a must-see. **Add your own place**
+   searches Google for anything in the city (`GET /api/places/search`); added places are
+   hearted and sent with the plan as `extra_places`.
    Cards show a **Google photo** when the place has a Google place id (live cities always;
    Tokyo after `python scripts/resolve_place_ids.py`), with the photographer's credit and a
    link to the photo on Google Maps. Photos load only as cards scroll into view.
 3. **Plan** — sends the choices as `overrides` and the hearts as `added` (no free text).
    The plan shows day-coloured numbered pills on the map, a timeline per day, and each
-   hop's mode and time. Other places stay on the map as dots: click one to add it.
+   hop's mode and time. A transit hop opens into **step-by-step directions** from the
+   Google Routes API (`GET /api/transit`): walks, then each line with its colour, stops,
+   direction and times, for a typical weekday at the planned departure. Other places stay on the map as dots: click one to add it.
    Changing a filter re-plans; stops can be removed, dragged or pinned.
 
 ## Status
@@ -69,8 +75,8 @@ it is not.
   inside its opening hours, and anything that cannot be fitted is reported with the
   reason rather than quietly dropped.
 - Legs where transit would beat walking are re-costed with a speed-and-overhead
-  estimate. That is a mode-choice heuristic, not transit routing — no timetables or
-  stations.
+  estimate for scheduling. The detailed directions shown for a hop come from Google
+  Routes on demand and do not feed back into the schedule.
 - **Drag and pin.** Dragging a stop within a day pins it at that rank; the other stops
   are re-optimized around it (precedence constraints in OR-Tools). Pins are hard: if two
   pins cannot both hold, the later placement is released and reported with a reason,
@@ -81,7 +87,7 @@ it is not.
   same POI model. Places without opening hours are dropped, since the scheduler cannot
   place them honestly. Results are reused from memory for up to an hour, never stored. The response reports the source
   (`meta.poi_source`).
-- Not built yet, by design: real transit data, weekday-aware opening hours. See
+- Not built yet, by design: scheduling on real transit times, weekday-aware opening hours. See
   `CLAUDE.md` for the phase roadmap.
 
 ## Layout

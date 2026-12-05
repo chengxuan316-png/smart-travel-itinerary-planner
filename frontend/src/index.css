@@ -1863,6 +1863,220 @@ button.chip:hover:not(:disabled),
   font-weight: 500;
 }
 
+/* ---- own places, ratings ---------------------------------------------- */
+
+.own-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin-top: 18px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+}
+
+.own-search:focus-within {
+  border-color: var(--ink);
+}
+
+.own-search > svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--slate);
+}
+
+.own-search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.own-results {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 15;
+  max-height: 360px;
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--float-strong);
+}
+
+.own-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--r-small);
+}
+
+.own-result:hover {
+  background: var(--mist);
+}
+
+.own-result button {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.own-result button:disabled {
+  border-color: var(--line);
+  color: var(--slate);
+}
+
+.own-empty {
+  padding: 12px;
+  color: var(--slate);
+}
+
+.own-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: var(--float);
+}
+
+.place-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.place-card-rating {
+  flex-shrink: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-card-rating span {
+  color: var(--slate);
+  font-weight: 400;
+}
+
+/* ---- transit legs ------------------------------------------------------ */
+
+.leg {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.leg-toggle,
+.leg-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.leg-toggle {
+  cursor: pointer;
+}
+
+.leg-more {
+  margin-left: 4px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.transit {
+  margin: 8px 0 4px;
+}
+
+.transit-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-small);
+  background: var(--mist);
+  list-style: none;
+}
+
+.transit-walk,
+.transit-ride {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.transit-walk .mode-icon {
+  width: 18px;
+  height: 18px;
+  margin: 0 7px;
+}
+
+.line-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.transit-ride-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.transit-ride-line {
+  font-weight: 600;
+}
+
+.transit-sub {
+  color: var(--slate);
+  font-weight: 400;
+}
+
+.transit-mins {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.transit-note {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--slate);
+}
+
 /* ---- smaller screens ----------------------------------------------------- */
 
 @media (max-width: 1180px) {

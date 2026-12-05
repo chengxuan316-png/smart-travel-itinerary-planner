@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import type { DayPlan } from '../types/itinerary';
 import { LEG_LABELS, dayColor, duration } from '../types/itinerary';
 import DayTimeline from './DayTimeline';
+import TransitDetails from './TransitDetails';
 import { ModeIcon } from './SearchBar';
 
 interface Props {
@@ -53,6 +54,7 @@ export default function DayCard({
 }: Props) {
   const [draggingFrom, setDraggingFrom] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
+  const [openLegs, setOpenLegs] = useState<Set<number>>(new Set());
   const color = dayColor(day.day_index);
   const order = day.stops.map((stop) => stop.poi_id);
 
@@ -207,11 +209,38 @@ export default function DayCard({
                 </div>
               </li>
               {leg && (
-                <li className={`leg leg-${leg.mode}`} aria-label={`${LEG_LABELS[leg.mode]} ${duration(leg.minutes)}`}>
-                  <ModeIcon mode={leg.mode} />
-                  <span className="leg-mode">{LEG_LABELS[leg.mode]}</span>
-                  <span>{duration(leg.minutes)}</span>
-                  <span className="leg-km">{leg.km.toFixed(1)} km</span>
+                <li className={`leg leg-${leg.mode} ${openLegs.has(index) ? 'is-open' : ''}`}>
+                  {leg.mode === 'transit' ? (
+                    <button
+                      type="button"
+                      className="leg-toggle"
+                      aria-expanded={openLegs.has(index)}
+                      onClick={() =>
+                        setOpenLegs((open) => {
+                          const next = new Set(open);
+                          if (next.has(index)) next.delete(index);
+                          else next.add(index);
+                          return next;
+                        })
+                      }
+                    >
+                      <ModeIcon mode={leg.mode} />
+                      <span className="leg-mode">{LEG_LABELS[leg.mode]}</span>
+                      <span>about {duration(leg.minutes)}</span>
+                      <span className="leg-km">{leg.km.toFixed(1)} km</span>
+                      <span className="leg-more">{openLegs.has(index) ? 'Hide route' : 'Show route'}</span>
+                    </button>
+                  ) : (
+                    <span className="leg-summary">
+                      <ModeIcon mode={leg.mode} />
+                      <span className="leg-mode">{LEG_LABELS[leg.mode]}</span>
+                      <span>{duration(leg.minutes)}</span>
+                      <span className="leg-km">{leg.km.toFixed(1)} km</span>
+                    </span>
+                  )}
+                  {openLegs.has(index) && day.stops[index + 1] && (
+                    <TransitDetails from={stop} to={day.stops[index + 1]} />
+                  )}
                 </li>
               )}
             </Fragment>
