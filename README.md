@@ -50,9 +50,9 @@ Working end to end, single city (Tokyo), from a local POI dataset.
   estimate. That is a mode-choice heuristic, not transit routing — no timetables or
   stations.
 - **Drag and pin.** Dragging a stop within a day pins it at that rank; the other stops
-  are re-optimized around it (precedence constraints in OR-Tools). Pins are hard: if they
-  admit no feasible schedule, the whole day comes back as skipped rather than silently
-  ignoring a pin. Edits travel with the request as `day_edits`, so the server stays
+  are re-optimized around it (precedence constraints in OR-Tools). Pins are hard: if two
+  pins cannot both hold, the later placement is released and reported with a reason,
+  and the rest of the day is still planned. Edits travel with the request as `day_edits`, so the server stays
   stateless.
 - Not built yet, by design: live POI APIs, real transit data, multi-city. See
   `CLAUDE.md` for the phase roadmap.

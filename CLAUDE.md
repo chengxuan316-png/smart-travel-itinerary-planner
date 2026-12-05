@@ -202,10 +202,17 @@ not a cleanup.
 - **`day_edits` are stateless and re-sent with every request.** Pins naming a stop that is
   no longer in that day (the request changed and the days regrouped) are discarded rather
   than constraining a solve they no longer describe.
-- **An unsatisfiable pin empties the day.** If the pins admit no feasible schedule,
-  `schedule_day` returns no stops and every POI in `dropped`, so the API reports the whole
-  day as skipped. Known limitation: it does not yet isolate and drop just the offending
-  pin.
+- **Pins conflict only with each other.** Precedence binds only stops that stay in the
+  day, so a lone pin the earlier stops cannot make room for is held by dropping unpinned
+  stops ranked above it — that is not a release. Only pinned stops are undroppable, so
+  only a set of pins can be jointly infeasible.
+- **Conflicting pins release the later placement, not the day.** If the pins admit no
+  schedule, `schedule_day` re-admits them in the order they were placed and releases each
+  one that breaks feasibility (`DaySchedule.released_pins`, `DayPlan.released_pins` with a
+  reason). The released stop is then placed like any other, or skipped. `DayEdit.pinned`
+  is therefore ordered, oldest placement first, and `DayArrangement.pinned` keeps that
+  order. The frontend stops sending released pins. Cost: up to one extra solve per pin,
+  only on conflict.
 - **Must-visit POIs bypass budget and exclusion filters** and carry a large score bonus so
   they are never trimmed or displaced. An explicit request outranks an inferred constraint.
 
