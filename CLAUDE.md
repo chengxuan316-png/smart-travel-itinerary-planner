@@ -88,8 +88,10 @@ backend/app/
 backend/scripts/  run_clustering.py, run_tsp.py, run_schedule.py — standalone runners
 backend/tests/
 frontend/src/  App.tsx (plan state: one PlanRequest, every edit re-solves a copy)
-               components/ SearchBar (where/days/mode/text pill), PreferenceChips,
-                 DayCard + DayTimeline, AddPlaceDialog, ItineraryPanel, MapView
+               stages: home -> explore (city picked, places listed) -> plan
+               components/ SearchBar (where/days/mode), FilterBar (pace, budget, hours,
+                 interests), ExplorePanel (places + hearts), ItineraryPanel, DayCard +
+                 DayTimeline, AddPlaceDialog, MapView (name pills as symbol layers)
                data/locations.ts (continent -> country -> city menus)
                api/itineraryClient.ts, types/itinerary.ts (mirrors schemas.py)
 data/tokyo_pois.json  — 35 POIs across 8 districts
@@ -214,6 +216,12 @@ not a cleanup.
   `overrides` (from the chips), `added` and `removed` are applied in
   `_apply_overrides` after parsing; `travel_mode` replaces the old server-wide
   `TRAVEL_PROFILE` per request. The frontend sends cities as "City, Country".
+- **Map pills are a Mapbox symbol layer, not DOM markers.** `icon-text-fit` stretches a
+  canvas-drawn pill to each name and Mapbox's collision detection hides overlaps, leaving
+  the dot layer underneath. DOM markers would overlap freely and cost a node per place.
+  The candidate list's order is the label priority (`symbol-sort-key`).
+- **Blank text skips parsing** (`nlu_source` "none"). The UI sets trips through menus and
+  chips; Claude would otherwise be called on nothing and report a fallback.
 - **`leg_mode` reads the costing, it does not re-decide it.** A walking leg is "transit"
   exactly when the transit estimate is the minimum the matrix stored.
 - **Keyword tables match longest phrase first.** "nightlife and bars, early nights"

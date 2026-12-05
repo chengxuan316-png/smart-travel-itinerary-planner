@@ -31,19 +31,19 @@ visit them in are all decided by classical algorithms.
 
 ## The interface
 
-A floating search bar picks the trip: **Where** (continent, then country or region, then
-city), **How long**, **Getting around** (walk + transit, drive, or cycle) and free text for
-what you are into. The result is a list beside a sticky map:
+The flow follows a booking site: **pick a place first, explore it, then plan.**
 
-- **Editable chips** show what the planner understood (stops per day, budget, day hours,
-  interests). Changing one re-plans with that correction (`overrides`).
-- **A timeline per day**: time at stops, time moving and free time, from your start to
-  your end of day.
-- **Every hop between stops** says how it is travelled and how long it takes. In walk +
-  transit mode a hop is transit where the transit estimate beats walking.
-- **Add or remove places.** Remove sends `removed`; *Add a place* searches the city's
-  candidates (`GET /api/places`) and sends `added`, planned as must-visits.
-- **Drag or arrow a stop** to pin it; click a day to frame it on the map.
+1. **Where** — continent, then country or region, then city, from the search bar or the
+   destinations on the home screen.
+2. **Explore** — every candidate place in the city, as a list beside a street map where
+   each place is a name pill (overlapping pills give way to dots, like price pills on a
+   rental map). A filter row sets the **pace** (Chill, Balanced, Busy), **budget**,
+   **day hours** and **interests** (toggle chips, plus *More interests*). Places matching
+   the interests rise to the top; the **heart** saves a must-see.
+3. **Plan** — sends the choices as `overrides` and the hearts as `added` (no free text).
+   The plan shows day-coloured numbered pills on the map, a timeline per day, and each
+   hop's mode and time. Other places stay on the map as dots: click one to add it.
+   Changing a filter re-plans; stops can be removed, dragged or pinned.
 
 ## Status
 
