@@ -134,6 +134,7 @@ export default function DayCard({
           return (
             <Fragment key={stop.poi_id}>
               <li
+                data-poi={stop.poi_id}
                 draggable={!isBusy}
                 className={[
                   'stop',

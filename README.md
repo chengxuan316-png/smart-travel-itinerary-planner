@@ -63,6 +63,9 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    Google Routes API (`GET /api/transit`): walks, then each line with its colour, stops,
    direction and times, for a typical weekday at the planned departure. Google does not offer
    transit through its API in Japan, so there each hop links to Google Maps instead. Other places stay on the map as dots: click one to add it.
+   **Adding** (map card, *Add a place*, which also searches Google Maps, or *Add your own
+   place*) says what happened: the day and time the place got, anything it pushed out to
+   make room, or why it could not fit, with *Undo*.
    Changing a filter re-plans; stops can be removed, dragged or pinned.
 
 ## Status

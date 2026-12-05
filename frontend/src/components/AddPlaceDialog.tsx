@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ItineraryError, fetchPlaces } from '../api/itineraryClient';
+import { ItineraryError, fetchPlaces, searchPlaces } from '../api/itineraryClient';
 import type { PlaceSummary } from '../types/itinerary';
 
 interface Props {
@@ -42,6 +42,29 @@ export default function AddPlaceDialog({ city, planned, onAdd, onClose }: Props)
     return () => controller.abort();
   }, [city]);
 
+  // Anything else in the city, from Google, once the traveller has typed a
+  // little: a pause first, as each search is a paid request.
+  const [found, setFound] = useState<PlaceSummary[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const text = query.trim();
+    setFound(null);
+    if (text.length < 3) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setSearching(true);
+      searchPlaces(city, text, controller.signal)
+        .then((body) => setFound(body.places))
+        .catch(() => setFound([]))
+        .finally(() => setSearching(false));
+    }, 500);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      setSearching(false);
+    };
+  }, [city, query]);
+
   const matches = useMemo(() => {
     if (!places) return [];
     const needle = query.trim().toLowerCase();
@@ -74,12 +97,12 @@ export default function AddPlaceDialog({ city, planned, onAdd, onClose }: Props)
           className="dialog-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, area or kind of place"
+          placeholder="Search by name, area or kind of place, or anything on Google Maps"
         />
         <div className="dialog-body">
           {error && <p className="dialog-empty">{error}</p>}
           {!error && !places && <p className="dialog-empty">Loading places…</p>}
-          {places && matches.length === 0 && (
+          {places && matches.length === 0 && !found?.length && !searching && (
             <p className="dialog-empty">Nothing matches. Try a broader word, like “park”.</p>
           )}
           <ul className="place-list">
@@ -101,11 +124,62 @@ export default function AddPlaceDialog({ city, planned, onAdd, onClose }: Props)
               </li>
             ))}
           </ul>
+          {query.trim().length >= 3 && (
+            <GoogleResults
+              found={found}
+              searching={searching}
+              hide={new Set([...matches.map((p) => p.poi_id), ...planned])}
+              onAdd={onAdd}
+            />
+          )}
         </div>
         <p className="dialog-foot">
           Added places are kept in the trip; the planner picks the day that fits them best.
         </p>
       </div>
     </div>
+  );
+}
+
+function GoogleResults({
+  found,
+  searching,
+  hide,
+  onAdd,
+}: {
+  found: PlaceSummary[] | null;
+  searching: boolean;
+  hide: Set<string>;
+  onAdd: (place: PlaceSummary) => void;
+}) {
+  const fresh = (found ?? []).filter((p) => !hide.has(p.poi_id));
+  return (
+    <section className="dialog-google">
+      <p className="dialog-group">More from Google Maps</p>
+      {searching && <p className="dialog-empty">Searching…</p>}
+      {!searching && found && fresh.length === 0 && (
+        <p className="dialog-empty">Nothing else found.</p>
+      )}
+      <ul className="place-list">
+        {fresh.map((p) => (
+          <li key={p.poi_id}>
+            <div>
+              <p className="place-name">{p.name}</p>
+              <p className="place-meta">
+                <span>{p.district}</span>
+                {p.rating ? <span>★ {p.rating.toFixed(1)}</span> : null}
+                <span>
+                  Open {p.opening_hours}
+                  {p.hours_estimated && ' (estimated)'}
+                </span>
+              </p>
+            </div>
+            <button type="button" onClick={() => onAdd(p)}>
+              Add
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

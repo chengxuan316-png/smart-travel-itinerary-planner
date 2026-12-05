@@ -2273,6 +2273,113 @@ button.chip:hover:not(:disabled),
   display: none;
 }
 
+/* ---- what an add did -------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 32px;
+  bottom: 24px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(560px, calc(100vw - 64px));
+  padding: 14px 14px 14px 18px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: var(--float-strong);
+}
+
+.toast p {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.toast strong {
+  font-weight: 600;
+}
+
+.toast span {
+  color: rgb(255 255 255 / 0.75);
+  font-size: 0.9rem;
+}
+
+.toast.is-not-fitted {
+  background: var(--warn);
+}
+
+.toast-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.toast-actions button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--r-small);
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  font-weight: 600;
+}
+
+.toast-actions button[aria-label] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+}
+
+.toast-actions svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* The stop just added, marked for a moment. */
+.stop.is-new {
+  animation: stop-new 2.4s ease-out;
+}
+
+@keyframes stop-new {
+  0%,
+  40% {
+    background: var(--accent-wash);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stop.is-new {
+    animation: none;
+    background: var(--accent-wash);
+  }
+}
+
+.dialog-google {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog-group {
+  padding: 0 4px 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--slate);
+}
+
 /* ---- map key ----------------------------------------------------------- */
 
 .map-key {

@@ -61,6 +61,11 @@ export default function App() {
   const [ownPlaces, setOwnPlaces] = useState<PlaceSummary[]>([]);
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What the last "add" did, shown until dismissed or the next change.
+  const [notice, setNotice] = useState<AddNotice | null>(null);
+  const pendingAdd = useRef<{ place: PlaceSummary; before: PlanRequest; stops: Map<string, string> } | null>(
+    null,
+  );
   const [isPlanning, setIsPlanning] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedDay, setFocusedDay] = useState<number | null>(null);
@@ -125,6 +130,9 @@ export default function App() {
         request.current = { ...next, day_edits: withoutReleased(next.day_edits, response) };
       }
       setItinerary(response);
+      const added = pendingAdd.current;
+      pendingAdd.current = null;
+      setNotice(added ? describeAdd(added.place, added.before, added.stops, response) : null);
     } catch (caught) {
       if ((caught as Error).name === 'AbortError') return;
       setError(
@@ -152,6 +160,7 @@ export default function App() {
     setItinerary(null);
     setHearted(new Set());
     setOwnPlaces([]);
+    setNotice(null);
     setFocusedDay(null);
     setError(null);
     setIsPlanning(false);
@@ -179,15 +188,51 @@ export default function App() {
     if (itinerary) resolveWith((r) => ({ ...r, overrides: toOverrides(next) }));
   }
 
+  /**
+   * Put a place into the planned trip and say what happened: which day and
+   * time it got, or why it could not fit, and anything it pushed out.
+   */
+  function addToTrip(place: PlaceSummary) {
+    if (!request.current || !itinerary) return;
+    const known = (places ?? []).some((p) => p.poi_id === place.poi_id);
+    if (!known) {
+      setOwnPlaces((own) => (own.some((p) => p.poi_id === place.poi_id) ? own : [place, ...own]));
+    }
+    setHearted((h) => new Set(h).add(place.poi_id));
+    pendingAdd.current = {
+      place,
+      before: request.current,
+      stops: new Map(
+        itinerary.day_plans.flatMap((d) => d.stops.map((s) => [s.poi_id, s.name] as [string, string])),
+      ),
+    };
+    resolveWith((r) => ({
+      ...r,
+      added: [...new Set([...r.added, place.poi_id])],
+      removed: r.removed.filter((id) => id !== place.poi_id),
+      extra_places: known
+        ? r.extra_places
+        : [...r.extra_places.filter((p) => p.poi_id !== place.poi_id), place],
+    }));
+  }
+
+  function undoAdd() {
+    if (!notice) return;
+    const { place, before } = notice;
+    setNotice(null);
+    setHearted((h) => {
+      const next = new Set(h);
+      next.delete(place.poi_id);
+      return next;
+    });
+    void solve(before);
+  }
+
   function toggleHeart(poiId: string) {
     if (itinerary) {
       // On the plan, a place clicked on the map is added to the trip.
-      setHearted((h) => new Set(h).add(poiId));
-      resolveWith((r) => ({
-        ...r,
-        added: [...new Set([...r.added, poiId])],
-        removed: r.removed.filter((id) => id !== poiId),
-      }));
+      const place = [...ownPlaces, ...(places ?? [])].find((p) => p.poi_id === poiId);
+      if (place) addToTrip(place);
       return;
     }
     setHearted((h) => {
@@ -220,8 +265,19 @@ export default function App() {
 
   const onAdd = (place: PlaceSummary) => {
     setIsAdding(false);
-    toggleHeart(place.poi_id);
+    addToTrip(place);
   };
+
+  // Bring the place just added into view, and mark it for a moment.
+  useEffect(() => {
+    if (notice?.kind !== 'added') return;
+    const element = document.querySelector(`[data-poi="${CSS.escape(notice.place.poi_id)}"]`);
+    if (!element) return;
+    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    element.classList.add('is-new');
+    const timer = window.setTimeout(() => element.classList.remove('is-new'), 2400);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   // The list's order is also the map's: earlier places win label space.
   // What explore lists and maps: own and saved places, then must-sees or
@@ -248,15 +304,12 @@ export default function App() {
   );
 
   function addOwn(place: PlaceSummary) {
+    if (itinerary) {
+      addToTrip(place);
+      return;
+    }
     setOwnPlaces((own) => (own.some((p) => p.poi_id === place.poi_id) ? own : [place, ...own]));
     setHearted((h) => new Set(h).add(place.poi_id));
-    if (itinerary) {
-      resolveWith((r) => ({
-        ...r,
-        extra_places: [...r.extra_places.filter((p) => p.poi_id !== place.poi_id), place],
-        added: [...new Set([...r.added, place.poi_id])],
-      }));
-    }
   }
 
   const planned = new Set(
@@ -417,9 +470,76 @@ export default function App() {
         </div>
       )}
 
+      {notice && stage === 'plan' && (
+        <div className={`toast is-${notice.kind}`} role="status">
+          <p>
+            <strong>{notice.title}</strong>
+            {notice.detail && <span>{notice.detail}</span>}
+          </p>
+          <div className="toast-actions">
+            <button type="button" onClick={undoAdd}>
+              Undo
+            </button>
+            <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m4 4 8 8M12 4l-8 8" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
+
       {isAdding && city && (
         <AddPlaceDialog city={city} planned={planned} onAdd={onAdd} onClose={() => setIsAdding(false)} />
       )}
     </div>
   );
+}
+
+interface AddNotice {
+  kind: 'added' | 'not-fitted';
+  place: PlaceSummary;
+  /** The request before the add, for Undo. */
+  before: PlanRequest;
+  title: string;
+  detail: string | null;
+}
+
+/** What adding `place` did to the plan, in words the traveller can act on. */
+function describeAdd(
+  place: PlaceSummary,
+  before: PlanRequest,
+  stopsBefore: Map<string, string>,
+  response: ItineraryResponse,
+): AddNotice {
+  const stopsAfter = new Set(response.day_plans.flatMap((d) => d.stops.map((s) => s.poi_id)));
+  const pushedOut = [...stopsBefore]
+    .filter(([id]) => !stopsAfter.has(id))
+    .map(([, name]) => name);
+  const day = response.day_plans.find((d) => d.stops.some((s) => s.poi_id === place.poi_id));
+  if (!day) {
+    const skipped = response.day_plans.flatMap((d) => d.skipped).find((s) => s.poi_id === place.poi_id);
+    return {
+      kind: 'not-fitted',
+      place,
+      before,
+      title: `${place.name} could not fit`,
+      detail: skipped?.reason ?? 'No day had room for it inside its opening hours.',
+    };
+  }
+  const stop = day.stops.find((s) => s.poi_id === place.poi_id);
+  return {
+    kind: 'added',
+    place,
+    before,
+    title: `Added ${place.name} to day ${day.day_index}, ${stop?.arrival_time ?? ''}`,
+    detail: pushedOut.length
+      ? `To make room, ${listOf(pushedOut)} came off the plan.`
+      : null,
+  };
+}
+
+function listOf(names: string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
