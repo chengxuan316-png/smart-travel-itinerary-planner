@@ -182,8 +182,9 @@ class ItineraryMeta(BaseModel):
     #: precision the numbers may not have.
     travel_source: str
     travel_profile: str
-    #: Which parser read the request: "claude", "mock" (no key configured)
-    #: or "mock_fallback" (a key is set but the Claude call failed). Reported
+    #: Which parser read the request: "claude", "mock" (no key configured),
+    #: "mock_fallback" (a key is set but the Claude call failed) or "none"
+    #: (no text: the trip was set entirely through explicit choices). Reported
     #: because a fallback is otherwise indistinguishable from a working parse.
     nlu_source: str = "mock"
     #: Where the POIs came from: "local_dataset", "google_places", or
@@ -198,6 +199,8 @@ class PlaceSummary(BaseModel):
 
     poi_id: str
     name: str
+    lat: float
+    lng: float
     category: str
     district: str
     opening_hours: str

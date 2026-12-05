@@ -28,7 +28,15 @@ def parse_with_source(
     text: str, days: Optional[int] = None
 ) -> Tuple[Preferences, str]:
     """Preferences plus the parser that produced them: "claude", "mock"
-    (no key configured) or "mock_fallback" (the Claude call failed)."""
+    (no key configured), "mock_fallback" (the Claude call failed) or "none"
+    (no text, so nothing to parse).
+
+    Blank text skips the parsers entirely: the trip is being set through
+    menus and chips, and a Claude call on nothing would fail and be
+    reported as a fallback.
+    """
+    if not text.strip():
+        return mock_parser.parse_preferences("", days=days), claude_parser.SOURCE_NONE
     if claude_parser.is_available():
         return claude_parser.parse_with_source(text, days=days)
     return mock_parser.parse_preferences(text, days=days), claude_parser.SOURCE_MOCK

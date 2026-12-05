@@ -524,8 +524,17 @@ def test_the_places_endpoint_lists_a_citys_candidates(client, tokyo_pois):
     assert len(body["places"]) == len(tokyo_pois)
     names = [p["name"] for p in body["places"]]
     assert names == sorted(names, key=str.lower)
+    assert all(-90 <= p["lat"] <= 90 and -180 <= p["lng"] <= 180 for p in body["places"])
 
 
 def test_the_places_endpoint_refuses_an_unsupported_city(client):
     response = client.get("/api/places", params={"city": "Lima"})
     assert response.status_code == 422
+
+
+def test_a_trip_set_only_through_choices_reports_no_parse(client):
+    body = _post(client, text="", city="Tokyo", overrides={
+        "daily_intensity_cap": 3, "tag_weights": {"shrine_temple": 2.0, "cafe": 2.0},
+    })
+    assert body["meta"]["nlu_source"] == "none"
+    assert body["preferences"]["tag_weights"] == {"shrine_temple": 2.0, "cafe": 2.0}

@@ -39,6 +39,8 @@ SOURCE_CLAUDE = "claude"
 SOURCE_MOCK = "mock"
 #: A key is configured but the Claude call failed, so the mock stood in.
 SOURCE_FALLBACK = "mock_fallback"
+#: No text to read: defaults only, set by the caller's explicit choices.
+SOURCE_NONE = "none"
 
 #: The interest vocabulary the candidate filter actually scores against —
 #: the categories and tags present in the POI dataset.

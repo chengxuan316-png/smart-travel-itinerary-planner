@@ -70,6 +70,8 @@ def list_places(city: str) -> PlacesResponse:
             PlaceSummary(
                 poi_id=poi.id,
                 name=poi.name,
+                lat=poi.lat,
+                lng=poi.lng,
                 category=poi.category,
                 district=poi.district,
                 opening_hours=poi.opening_hours,

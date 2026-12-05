@@ -495,3 +495,14 @@ def test_source_marks_a_fallback_when_the_call_fails(with_key, monkeypatch):
     )
     _, source = parser.parse_with_source(REFERENCE, days=5)
     assert source == claude_parser.SOURCE_FALLBACK
+
+
+def test_blank_text_is_not_sent_to_claude(with_key, monkeypatch):
+    """A trip set through menus has no text; parsing it would only fail."""
+    def fail(*args, **kwargs):
+        raise AssertionError("Claude must not be called for blank text")
+
+    monkeypatch.setattr("anthropic.resources.messages.Messages.parse", fail)
+    prefs, source = parser.parse_with_source("   ", days=4)
+    assert source == claude_parser.SOURCE_NONE
+    assert prefs.days == 4
