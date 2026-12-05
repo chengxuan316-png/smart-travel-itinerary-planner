@@ -412,3 +412,55 @@ def test_the_itinerary_pipeline_is_unchanged_by_the_parser(monkeypatch, with_key
     for plan in with_claude.day_plans:
         for stop in plan.stops:
             assert stop.arrival_time and stop.departure_time
+
+
+# --- models that reject temperature ----------------------------------------
+
+
+def _bad_request(message: str) -> anthropic.BadRequestError:
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    return anthropic.BadRequestError(
+        message, response=httpx.Response(400, request=request), body=None
+    )
+
+
+def test_a_model_that_rejects_temperature_is_retried_without_it(monkeypatch):
+    """Newer models answer 400 to temperature; that must not mean the mock."""
+    monkeypatch.setattr(claude_parser, "_NO_TEMPERATURE", set())
+    calls = []
+
+    class _Response:
+        stop_reason = "end_turn"
+        parsed_output = wire()
+
+    def fake(self, **kwargs):
+        calls.append(kwargs)
+        if "temperature" in kwargs:
+            raise _bad_request("`temperature` is deprecated for this model.")
+        return _Response()
+
+    monkeypatch.setattr("anthropic.resources.messages.Messages.parse", fake)
+    client = anthropic.Anthropic(api_key="sk-ant-test")
+
+    claude_parser.request_parse(client, "Tokyo, 3 days", "claude-new")
+    claude_parser.request_parse(client, "Tokyo, 3 days", "claude-new")
+
+    assert ["temperature" in c for c in calls] == [True, False, False]
+    assert "claude-new" in claude_parser._NO_TEMPERATURE
+
+
+def test_other_bad_requests_are_not_retried(monkeypatch):
+    monkeypatch.setattr(claude_parser, "_NO_TEMPERATURE", set())
+    calls = []
+
+    def fake(self, **kwargs):
+        calls.append(kwargs)
+        raise _bad_request("output schema not supported")
+
+    monkeypatch.setattr("anthropic.resources.messages.Messages.parse", fake)
+    client = anthropic.Anthropic(api_key="sk-ant-test")
+
+    with pytest.raises(anthropic.BadRequestError):
+        claude_parser.request_parse(client, "Tokyo", "claude-haiku-4-5")
+    assert len(calls) == 1
+    assert claude_parser._NO_TEMPERATURE == set()

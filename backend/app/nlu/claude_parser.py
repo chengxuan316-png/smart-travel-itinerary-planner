@@ -17,7 +17,7 @@ Two rules make that separation hold:
 """
 
 import logging
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 import anthropic
 from pydantic import BaseModel, Field, ValidationError
@@ -241,21 +241,44 @@ def _to_preferences(parsed: _ParsedRequest, days: Optional[int]) -> Preferences:
     )
 
 
+#: Models that rejected `temperature`. Newer models deprecate it and answer
+#: 400, which would otherwise send every parse to the mock without a visible
+#: error. Learned on first refusal rather than hard-coded by name, so a new
+#: model works either way.
+_NO_TEMPERATURE: Set[str] = set()
+
+
+def _rejects_temperature(error: anthropic.BadRequestError) -> bool:
+    return "temperature" in str(error).lower()
+
+
 def request_parse(client: anthropic.Anthropic, text: str, model: str):
     """One structured-output call, exactly as the planner makes it.
 
     Kept separate from the fallback logic so `scripts/eval_parser.py` can
     measure a model on the production prompt, schema and settings without
     a failure being quietly papered over by the mock.
+
+    `temperature=0` is sent where the model accepts it. A model that rejects
+    the parameter is retried once without it and remembered.
     """
-    return client.messages.parse(
+    request = dict(
         model=model,
         max_tokens=_MAX_TOKENS,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": text}],
         output_format=_ParsedRequest,
-        temperature=_TEMPERATURE,
     )
+    if model in _NO_TEMPERATURE:
+        return client.messages.parse(**request)
+    try:
+        return client.messages.parse(**request, temperature=_TEMPERATURE)
+    except anthropic.BadRequestError as error:
+        if not _rejects_temperature(error):
+            raise
+        logger.info("%s does not accept temperature; sending without it", model)
+        _NO_TEMPERATURE.add(model)
+        return client.messages.parse(**request)
 
 
 def _client() -> anthropic.Anthropic:

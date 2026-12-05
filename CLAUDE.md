@@ -34,7 +34,10 @@ the original architecture: every layer is what it was meant to be.
   to the mock whenever its call fails. Claude reads one line of text
   and fills preference fields — it chooses no places, orders nothing, schedules nothing.
   `claude-haiku-4-5` at `temperature=0`: this is extraction, so sampling variety is pure
-  downside. Structured outputs constrain the response to a schema, so prose and markdown
+  downside. Newer models reject `temperature` with a 400; `request_parse` retries once
+  without it and remembers the model, so switching `ANTHROPIC_MODEL` cannot silently
+  turn every parse into a mock parse. `scripts/eval_parser.py` scores any model on
+  `evals/parser_cases.json`; Haiku 4.5 scored 22/22 at ~2 s median. Structured outputs constrain the response to a schema, so prose and markdown
   fences are unrepresentable rather than merely discouraged — there is no JSON scraping
   anywhere.
   It infers a day window from genuine timing cues, direct or indirect: "not morning
