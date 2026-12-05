@@ -121,7 +121,7 @@ export interface ItineraryMeta {
   /** "mapbox_matrix" when times are really routed, "haversine_estimate" otherwise. */
   travel_source: string;
   travel_profile: TravelMode;
-  nlu_source: 'claude' | 'mock' | 'mock_fallback';
+  nlu_source: 'claude' | 'mock' | 'mock_fallback' | 'none';
   poi_source: 'local_dataset' | 'google_places' | 'provided';
   poi_city: string;
 }
@@ -135,6 +135,8 @@ export interface ItineraryResponse {
 export interface PlaceSummary {
   poi_id: string;
   name: string;
+  lat: number;
+  lng: number;
   category: string;
   district: string;
   opening_hours: string;
@@ -183,6 +185,42 @@ export const LEG_LABELS: Record<LegMode, string> = {
   drive: 'Drive',
   cycle: 'Cycle',
 };
+
+/** How full a day is, as the traveller thinks of it. `cap` is stops per day. */
+export const PACES: { value: Pace; label: string; cap: number }[] = [
+  { value: 'chill', label: 'Chill', cap: 3 },
+  { value: 'balanced', label: 'Balanced', cap: 4 },
+  { value: 'busy', label: 'Busy', cap: 6 },
+];
+
+export type Pace = 'chill' | 'balanced' | 'busy';
+
+/** Everything the traveller sets through the filter row. */
+export interface Choices {
+  cap: number;
+  budget: Budget;
+  interests: string[];
+  dayStart: number;
+  dayEnd: number;
+}
+
+export const DEFAULT_CHOICES: Choices = {
+  cap: 4,
+  budget: 'medium',
+  interests: [],
+  dayStart: 9 * 60,
+  dayEnd: 19 * 60,
+};
+
+export function toOverrides(choices: Choices): PreferenceOverrides {
+  return {
+    daily_intensity_cap: choices.cap,
+    budget_tier: choices.budget,
+    day_start_minute: choices.dayStart,
+    day_end_minute: choices.dayEnd,
+    tag_weights: Object.fromEntries(choices.interests.map((tag) => [tag, 2])),
+  };
+}
 
 export const BUDGETS: { value: Budget; label: string }[] = [
   { value: 'free', label: 'Free only' },

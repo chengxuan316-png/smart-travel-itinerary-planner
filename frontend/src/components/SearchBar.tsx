@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { CONTINENTS } from '../data/locations';
+import { CONTINENTS, DEFAULT_PLACE } from '../data/locations';
 import type { Place } from '../data/locations';
 import type { TravelMode } from '../types/itinerary';
 import { TRAVEL_MODES } from '../types/itinerary';
 
 export interface Trip {
-  place: Place;
+  place: Place | null;
   days: number;
   mode: TravelMode;
-  text: string;
 }
 
 interface Props {
   trip: Trip;
+  onPickPlace: (place: Place) => void;
   onChange: (trip: Trip) => void;
+  /** Plans the trip; only offered once a place is picked. */
   onSubmit: () => void;
   isPlanning: boolean;
 }
@@ -23,11 +24,14 @@ type Segment = 'where' | 'days' | 'mode' | null;
 
 const MAX_DAYS = 14;
 
-export default function SearchBar({ trip, onChange, onSubmit, isPlanning }: Props) {
+/**
+ * Where, how long and how to get around. Picking a place opens it for
+ * exploring straight away; planning comes after, from the same bar.
+ */
+export default function SearchBar({ trip, onPickPlace, onChange, onSubmit, isPlanning }: Props) {
   const [open, setOpen] = useState<Segment>(null);
   const root = useRef<HTMLFormElement>(null);
 
-  // Close the open panel on an outside click or Escape.
   useEffect(() => {
     if (!open) return;
     function onPointer(event: MouseEvent) {
@@ -50,6 +54,10 @@ export default function SearchBar({ trip, onChange, onSubmit, isPlanning }: Prop
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!trip.place) {
+      setOpen('where');
+      return;
+    }
     setOpen(null);
     onSubmit();
   }
@@ -70,10 +78,14 @@ export default function SearchBar({ trip, onChange, onSubmit, isPlanning }: Prop
         onClick={() => toggle('where')}
       >
         <span className="seg-label">Where</span>
-        <span className="seg-value">
-          {trip.place.city}
-          <span className="seg-sub">{trip.place.country}</span>
-        </span>
+        {trip.place ? (
+          <span className="seg-value">
+            {trip.place.city}
+            <span className="seg-sub">{trip.place.country}</span>
+          </span>
+        ) : (
+          <span className="seg-value seg-placeholder">Search destinations</span>
+        )}
       </button>
 
       <button
@@ -98,30 +110,26 @@ export default function SearchBar({ trip, onChange, onSubmit, isPlanning }: Prop
         <span className="seg-value">{mode.label}</span>
       </button>
 
-      <label className="search-seg seg-text">
-        <span className="seg-label">Into</span>
-        <input
-          value={trip.text}
-          onChange={(event) => onChange({ ...trip, text: event.target.value })}
-          onFocus={() => setOpen(null)}
-          placeholder="Temples, slow mornings, street food"
-        />
-      </label>
-
       <button type="submit" className="search-go" disabled={isPlanning}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6.5" />
-          <path d="m15.5 15.5 5 5" />
+          {trip.place ? (
+            <path d="M5 12h11M12 6l6 6-6 6" />
+          ) : (
+            <>
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m15.5 15.5 5 5" />
+            </>
+          )}
         </svg>
-        <span>{isPlanning ? 'Planning' : 'Plan'}</span>
+        <span>{isPlanning ? 'Planning' : trip.place ? 'Plan trip' : 'Search'}</span>
       </button>
 
       {open === 'where' && (
         <LocationPanel
-          value={trip.place}
+          value={trip.place ?? DEFAULT_PLACE}
           onPick={(place) => {
-            onChange({ ...trip, place });
-            setOpen('days');
+            setOpen(null);
+            onPickPlace(place);
           }}
         />
       )}
@@ -229,9 +237,7 @@ function LocationPanel({ value, onPick }: { value: Place; onPick: (place: Place)
             <li key={city}>
               <button
                 type="button"
-                className={
-                  city === value.city && country === value.country ? 'is-selected' : ''
-                }
+                className={city === value.city && country === value.country ? 'is-selected' : ''}
                 onClick={() => onPick({ continent, country, city })}
               >
                 {city}

@@ -1,148 +1,417 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
+import type { ExpressionSpecification, GeoJSONSource } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import type { ItineraryResponse } from '../types/itinerary';
-import { dayColor } from '../types/itinerary';
+import type { ItineraryResponse, PlaceSummary } from '../types/itinerary';
+import { DAY_COLORS, dayColor } from '../types/itinerary';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
-const MAP_STYLE = 'mapbox://styles/mapbox/light-v11';
+/** A full street map, like a booking site's: parks, water, streets and their names. */
+const MAP_STYLE = 'mapbox://styles/mapbox/streets-v12';
 const START_CENTER: [number, number] = [139.7671, 35.6812];
+const ACCENT = '#e2365b';
+const INK = '#1f2326';
+const FONT = ['DIN Pro Medium', 'Arial Unicode MS Regular'];
+const FONT_BOLD = ['DIN Pro Bold', 'Arial Unicode MS Bold'];
 
 interface Props {
+  /** Every candidate in the city, in priority order: earlier ones win label space. */
+  places: PlaceSummary[] | null;
   itinerary: ItineraryResponse | null;
-  hoveredStopId: string | null;
+  hearted: Set<string>;
+  hoveredId: string | null;
   focusedDay: number | null;
+  onHover: (poiId: string | null) => void;
+  /** Explore: save or unsave as a must-see. Plan: add an unplanned place. */
+  onToggleHeart: (poiId: string) => void;
 }
 
-function markerElement(label: number, color: string): HTMLElement {
-  const element = document.createElement('div');
-  element.className = 'map-marker';
-  element.style.setProperty('--day', color);
-  element.textContent = String(label);
-  return element;
+// The GeoJSON shapes this map draws; mapbox-gl reads them as plain data.
+type Geometry =
+  | { type: 'Point'; coordinates: [number, number] }
+  | { type: 'LineString'; coordinates: [number, number][] };
+interface Feature<G extends Geometry = Geometry> {
+  type: 'Feature';
+  geometry: G;
+  properties: Record<string, string | number>;
+}
+interface FeatureCollection {
+  type: 'FeatureCollection';
+  features: Feature[];
+}
+type Point = Feature<Extract<Geometry, { type: 'Point' }>>;
+
+const empty = (): FeatureCollection => ({ type: 'FeatureCollection', features: [] });
+
+/**
+ * A pill the label sits on, stretched to fit its text. Drawn once per
+ * colour; Mapbox stretches the middle and keeps the round ends.
+ */
+function addPill(map: mapboxgl.Map, name: string, fill: string, border: string | null) {
+  if (map.hasImage(name)) return;
+  const ratio = 2;
+  const margin = 6 * ratio;
+  const height = 28 * ratio;
+  const width = 44 * ratio;
+  const radius = height / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = width + margin * 2;
+  canvas.height = height + margin * 2;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+  ctx.shadowBlur = 5 * ratio;
+  ctx.shadowOffsetY = 1 * ratio;
+  ctx.beginPath();
+  ctx.roundRect(margin, margin, width, height, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  if (border) {
+    ctx.lineWidth = ratio;
+    ctx.strokeStyle = border;
+    ctx.stroke();
+  }
+  map.addImage(name, ctx.getImageData(0, 0, canvas.width, canvas.height), {
+    pixelRatio: ratio,
+    stretchX: [[margin + radius, margin + width - radius]],
+    stretchY: [[margin + radius - 2, margin + radius + 2]],
+    content: [margin + radius * 0.55, margin + 5 * ratio, margin + width - radius * 0.55, margin + height - 5 * ratio],
+  });
 }
 
-export default function MapView({ itinerary, hoveredStopId, focusedDay }: Props) {
+function featureId(features: unknown): string | null {
+  const first = (features as { properties?: Record<string, unknown> | null }[] | undefined)?.[0];
+  const id = first?.properties?.id;
+  return typeof id === 'string' ? id : null;
+}
+
+const PILL_LAYOUT = {
+  'icon-text-fit': 'both' as const,
+  'icon-text-fit-padding': [2, 4, 2, 4] as [number, number, number, number],
+  'text-size': 13.5,
+  'text-max-width': 14,
+  'text-padding': 3,
+};
+
+export default function MapView({
+  places,
+  itinerary,
+  hearted,
+  hoveredId,
+  focusedDay,
+  onHover,
+  onToggleHeart,
+}: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
-  const markers = useRef<Map<string, { marker: mapboxgl.Marker; day: number }>>(new Map());
-  const layerIds = useRef<{ id: string; day: number }[]>([]);
+  const popup = useRef<mapboxgl.Popup | null>(null);
+  const [ready, setReady] = useState(false);
 
-  // Create the map once; re-creating it would throw away pan and zoom.
+  // Latest props for map event handlers, which are bound once.
+  const latest = useRef({ places, itinerary, hearted, onHover, onToggleHeart });
+  latest.current = { places, itinerary, hearted, onHover, onToggleHeart };
+
+  // Create the map once.
   useEffect(() => {
     if (!MAPBOX_TOKEN || !container.current || map.current) return;
     mapboxgl.accessToken = MAPBOX_TOKEN;
-    map.current = new mapboxgl.Map({
+    const instance = new mapboxgl.Map({
       container: container.current,
       style: MAP_STYLE,
       center: START_CENTER,
       zoom: 11,
       attributionControl: false,
     });
-    map.current.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
-    map.current.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right');
+    map.current = instance;
+    instance.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+    instance.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right');
+
+    instance.on('load', () => {
+      // Quieten the base map so our places read first: no road number
+      // shields, and its own points of interest pushed back.
+      for (const id of ['road-number-shield', 'road-exit-shield']) {
+        if (instance.getLayer(id)) instance.setLayoutProperty(id, 'visibility', 'none');
+      }
+      for (const id of ['poi-label', 'transit-label']) {
+        if (instance.getLayer(id)) {
+          instance.setPaintProperty(id, 'text-opacity', 0.5);
+          instance.setPaintProperty(id, 'icon-opacity', 0.5);
+        }
+      }
+
+      addPill(instance, 'pill', '#ffffff', '#dddddd');
+      addPill(instance, 'pill-heart', ACCENT, null);
+      addPill(instance, 'pill-dark', INK, null);
+      DAY_COLORS.forEach((color, i) => addPill(instance, `pill-day-${i + 1}`, color, null));
+
+      for (const id of ['routes', 'places', 'stops', 'hover']) {
+        instance.addSource(id, { type: 'geojson', data: empty() });
+      }
+
+      instance.addLayer({
+        id: 'routes',
+        type: 'line',
+        source: 'routes',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.85 },
+      });
+      instance.addLayer({
+        id: 'place-dots',
+        type: 'circle',
+        source: 'places',
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'kind'], 'heart'], 6, 4.5],
+          'circle-color': ['case', ['==', ['get', 'kind'], 'heart'], ACCENT, '#ffffff'],
+          'circle-stroke-color': ['case', ['==', ['get', 'kind'], 'heart'], '#ffffff', '#4a4f53'],
+          'circle-stroke-width': 1.5,
+        },
+      });
+      instance.addLayer({
+        id: 'place-pills',
+        type: 'symbol',
+        source: 'places',
+        layout: {
+          ...PILL_LAYOUT,
+          'text-field': ['get', 'name'],
+          'text-font': FONT,
+          'icon-image': ['case', ['==', ['get', 'kind'], 'heart'], 'pill-heart', 'pill'],
+          'symbol-sort-key': ['get', 'rank'],
+        },
+        paint: {
+          'text-color': ['case', ['==', ['get', 'kind'], 'heart'], '#ffffff', INK],
+        },
+      });
+      instance.addLayer({
+        id: 'stop-dots',
+        type: 'circle',
+        source: 'stops',
+        paint: {
+          'circle-radius': 6,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
+        },
+      });
+      instance.addLayer({
+        id: 'stop-pills',
+        type: 'symbol',
+        source: 'stops',
+        layout: {
+          ...PILL_LAYOUT,
+          'text-field': [
+            'format',
+            ['concat', ['to-string', ['get', 'n']], '   '],
+            { 'text-font': ['literal', FONT_BOLD] },
+            ['get', 'name'],
+            {},
+          ],
+          'text-font': FONT,
+          'icon-image': ['concat', 'pill-day-', ['to-string', ['get', 'colorIndex']]],
+          'symbol-sort-key': ['get', 'n'],
+        },
+        paint: { 'text-color': '#ffffff' },
+      });
+      instance.addLayer({
+        id: 'hover-pill',
+        type: 'symbol',
+        source: 'hover',
+        layout: {
+          ...PILL_LAYOUT,
+          'text-field': ['get', 'label'],
+          'text-font': FONT,
+          'icon-image': 'pill-dark',
+          'icon-allow-overlap': true,
+          'text-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'text-ignore-placement': true,
+        },
+        paint: { 'text-color': '#ffffff' },
+      });
+
+      const interactive = ['place-dots', 'place-pills', 'stop-dots', 'stop-pills'];
+      for (const layer of interactive) {
+        instance.on('mousemove', layer, (event) => {
+          instance.getCanvas().style.cursor = 'pointer';
+          const id = featureId(event.features);
+          if (id) latest.current.onHover(id);
+        });
+        instance.on('mouseleave', layer, () => {
+          instance.getCanvas().style.cursor = '';
+          latest.current.onHover(null);
+        });
+        instance.on('click', layer, (event) => {
+          const id = featureId(event.features);
+          if (id) openPopup(instance, id);
+        });
+      }
+      setReady(true);
+    });
+
+    function openPopup(instance: mapboxgl.Map, id: string) {
+      const { places: all, itinerary: plan, hearted: saved } = latest.current;
+      const stopDay = plan?.day_plans.find((d) => d.stops.some((s) => s.poi_id === id));
+      const stop = stopDay?.stops.find((s) => s.poi_id === id);
+      const place = all?.find((p) => p.poi_id === id);
+      const lngLat: [number, number] | null = stop
+        ? [stop.lng, stop.lat]
+        : place
+          ? [place.lng, place.lat]
+          : null;
+      if (!lngLat) return;
+
+      const root = document.createElement('div');
+      root.className = 'map-card';
+      const title = document.createElement('p');
+      title.className = 'map-card-name';
+      title.textContent = stop?.name ?? place?.name ?? '';
+      const meta = document.createElement('p');
+      meta.className = 'map-card-meta';
+      meta.textContent = stop
+        ? `Day ${stopDay?.day_index}, ${stop.arrival_time} to ${stop.departure_time}`
+        : `${place?.district ?? ''}, open ${place?.opening_hours ?? ''}`;
+      root.append(title, meta);
+
+      if (!stop && place) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'map-card-action';
+        button.textContent = plan
+          ? 'Add to trip'
+          : saved.has(id)
+            ? 'Saved as must-see'
+            : 'Save as must-see';
+        button.addEventListener('click', () => {
+          latest.current.onToggleHeart(id);
+          popup.current?.remove();
+        });
+        root.append(button);
+      }
+
+      popup.current?.remove();
+      popup.current = new mapboxgl.Popup({ offset: 18, closeButton: false, maxWidth: '260px' })
+        .setLngLat(lngLat)
+        .setDOMContent(root)
+        .addTo(instance);
+    }
+
     return () => {
-      map.current?.remove();
+      instance.remove();
       map.current = null;
     };
   }, []);
 
-  // Redraw routes and markers whenever a new itinerary arrives.
+  // Candidates: pills while exploring, quiet dots once there is a plan.
   useEffect(() => {
     const instance = map.current;
-    if (!instance) return;
+    if (!ready || !instance) return;
+    const planned = new Set(
+      itinerary?.day_plans.flatMap((d) => d.stops.map((s) => s.poi_id)) ?? [],
+    );
+    const features: Point[] = (places ?? [])
+      .filter((p) => !planned.has(p.poi_id))
+      .map((p, rank) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
+        properties: {
+          id: p.poi_id,
+          name: p.name,
+          kind: hearted.has(p.poi_id) ? 'heart' : 'place',
+          rank: hearted.has(p.poi_id) ? -1 : rank,
+        },
+      }));
+    (instance.getSource('places') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+    instance.setLayoutProperty('place-pills', 'visibility', itinerary ? 'none' : 'visible');
+  }, [ready, places, hearted, itinerary]);
 
-    function draw() {
-      if (!instance) return;
-      for (const { id } of layerIds.current) {
-        if (instance.getLayer(id)) instance.removeLayer(id);
-        if (instance.getSource(id)) instance.removeSource(id);
-      }
-      layerIds.current = [];
-      markers.current.forEach(({ marker }) => marker.remove());
-      markers.current.clear();
-      if (!itinerary) return;
-
-      for (const day of itinerary.day_plans) {
-        const color = dayColor(day.day_index);
-        if (day.route_geojson) {
-          const id = `day-${day.day_index}`;
-          instance.addSource(id, {
-            type: 'geojson',
-            data: { type: 'Feature', properties: {}, geometry: day.route_geojson },
-          });
-          instance.addLayer({
-            id,
-            type: 'line',
-            source: id,
-            layout: { 'line-cap': 'round', 'line-join': 'round' },
-            paint: { 'line-color': color, 'line-width': 4, 'line-opacity': 0.9 },
-          });
-          layerIds.current.push({ id, day: day.day_index });
-        }
-        day.stops.forEach((stop, index) => {
-          const marker = new mapboxgl.Marker({ element: markerElement(index + 1, color) })
-            .setLngLat([stop.lng, stop.lat])
-            .setPopup(
-              new mapboxgl.Popup({ offset: 18, closeButton: false }).setText(
-                `Day ${day.day_index}, ${stop.arrival_time}: ${stop.name}`,
-              ),
-            )
-            .addTo(instance);
-          markers.current.set(stop.poi_id, { marker, day: day.day_index });
+  // The plan: day-coloured routes and numbered pills.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const routes: Feature[] = [];
+    const stops: Point[] = [];
+    for (const day of itinerary?.day_plans ?? []) {
+      const color = dayColor(day.day_index);
+      const colorIndex = ((day.day_index - 1) % DAY_COLORS.length) + 1;
+      if (day.route_geojson) {
+        routes.push({
+          type: 'Feature',
+          geometry: day.route_geojson,
+          properties: { day: day.day_index, color },
         });
       }
-      frame(instance, itinerary, null);
+      day.stops.forEach((stop, i) => {
+        stops.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [stop.lng, stop.lat] },
+          properties: { id: stop.poi_id, name: stop.name, n: i + 1, day: day.day_index, color, colorIndex },
+        });
+      });
     }
+    (instance.getSource('routes') as GeoJSONSource).setData({ type: 'FeatureCollection', features: routes });
+    (instance.getSource('stops') as GeoJSONSource).setData({ type: 'FeatureCollection', features: stops });
+  }, [ready, itinerary]);
 
-    if (instance.isStyleLoaded()) draw();
-    else instance.once('load', draw);
-  }, [itinerary]);
-
-  // Bring one day forward: fade the rest and frame it.
+  // Frame the city while exploring, the plan once there is one.
   useEffect(() => {
     const instance = map.current;
-    if (!instance || !itinerary || !instance.isStyleLoaded()) return;
-    for (const { id, day } of layerIds.current) {
-      if (instance.getLayer(id)) {
-        const dim = focusedDay !== null && day !== focusedDay;
-        instance.setPaintProperty(id, 'line-opacity', dim ? 0.15 : 0.9);
+    if (!ready || !instance) return;
+    const bounds = new mapboxgl.LngLatBounds();
+    if (itinerary) {
+      for (const day of itinerary.day_plans) {
+        if (focusedDay !== null && day.day_index !== focusedDay) continue;
+        for (const stop of day.stops) bounds.extend([stop.lng, stop.lat]);
       }
+    } else {
+      for (const place of places ?? []) bounds.extend([place.lng, place.lat]);
     }
-    markers.current.forEach(({ marker, day }) => {
-      marker.getElement().classList.toggle('is-dim', focusedDay !== null && day !== focusedDay);
-    });
-    frame(instance, itinerary, focusedDay);
-  }, [focusedDay, itinerary]);
+    if (!bounds.isEmpty()) {
+      instance.fitBounds(bounds, { padding: 70, maxZoom: 15, duration: 800 });
+    }
+  }, [ready, places, itinerary, focusedDay]);
 
-  // Lift the marker the list is pointing at.
+  // Fade the other days when one is in focus.
   useEffect(() => {
-    markers.current.forEach(({ marker }, poiId) => {
-      marker.getElement().classList.toggle('is-hovered', poiId === hoveredStopId);
-    });
-  }, [hoveredStopId]);
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const dim = (on: number, off: number): number | ExpressionSpecification =>
+      focusedDay === null ? on : ['case', ['==', ['get', 'day'], focusedDay], on, off];
+    instance.setPaintProperty('routes', 'line-opacity', dim(0.85, 0.12));
+    instance.setPaintProperty('stop-dots', 'circle-opacity', dim(1, 0.2));
+    instance.setPaintProperty('stop-dots', 'circle-stroke-opacity', dim(1, 0.2));
+    instance.setPaintProperty('stop-pills', 'icon-opacity', dim(1, 0.2));
+    instance.setPaintProperty('stop-pills', 'text-opacity', dim(1, 0.2));
+  }, [ready, focusedDay]);
+
+  // The hovered place, wherever it is, as a dark pill on top of everything.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const stop = itinerary?.day_plans.flatMap((d) => d.stops).find((s) => s.poi_id === hoveredId);
+    const place = places?.find((p) => p.poi_id === hoveredId);
+    const target = stop ?? place;
+    const features: Point[] = target
+      ? [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [target.lng, target.lat] },
+            properties: { id: target.poi_id, label: target.name },
+          },
+        ]
+      : [];
+    (instance.getSource('hover') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+  }, [ready, hoveredId, places, itinerary]);
 
   if (!MAPBOX_TOKEN) {
     return (
       <div className="map-placeholder">
         <p>
           Add a Mapbox token to <code>frontend/.env.local</code> as <code>VITE_MAPBOX_TOKEN</code>{' '}
-          and restart the dev server to see routes. The plan itself works without it.
+          and restart the dev server to see the map. Planning works without it.
         </p>
       </div>
     );
   }
 
   return <div className="map-canvas" ref={container} />;
-}
-
-function frame(instance: mapboxgl.Map, itinerary: ItineraryResponse, day: number | null) {
-  const bounds = new mapboxgl.LngLatBounds();
-  for (const plan of itinerary.day_plans) {
-    if (day !== null && plan.day_index !== day) continue;
-    for (const stop of plan.stops) bounds.extend([stop.lng, stop.lat]);
-  }
-  if (!bounds.isEmpty()) {
-    instance.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 700 });
-  }
 }

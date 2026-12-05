@@ -1,19 +1,22 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
+import ExplorePanel, { matchCount } from './components/ExplorePanel';
+import FilterBar from './components/FilterBar';
 import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
 import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
-import { ItineraryError, fetchItinerary } from './api/itineraryClient';
-import { DEFAULT_PLACE, FEATURED, placeQuery } from './data/locations';
+import { ItineraryError, fetchItinerary, fetchPlaces } from './api/itineraryClient';
+import { FEATURED, placeQuery } from './data/locations';
 import type { Place } from './data/locations';
 import type {
+  Choices,
   DayEdit,
   ItineraryResponse,
   PlaceSummary,
   PlanRequest,
-  PreferenceOverrides,
 } from './types/itinerary';
+import { DEFAULT_CHOICES, toOverrides } from './types/itinerary';
 
 /** Merge a rearranged day into the edits, keeping earlier pins on that day. */
 function withEdit(edits: DayEdit[], dayIndex: number, order: string[], placed: string): DayEdit[] {
@@ -35,8 +38,7 @@ function withoutPin(edits: DayEdit[], dayIndex: number | null, poiId: string): D
     .filter((edit) => edit.pinned.length > 0);
 }
 
-/** Stop sending pins the planner had to release, so the next solve does not
- *  run into the same conflict. */
+/** Stop sending pins the planner had to release. */
 function withoutReleased(edits: DayEdit[], response: ItineraryResponse): DayEdit[] {
   return response.day_plans.reduce(
     (pruned, day) =>
@@ -45,25 +47,66 @@ function withoutReleased(edits: DayEdit[], response: ItineraryResponse): DayEdit
   );
 }
 
-const INITIAL_TRIP: Trip = {
-  place: DEFAULT_PLACE,
-  days: 3,
-  mode: 'walking',
-  text: 'Relaxed, temples and gardens, lots of cafes',
-};
+const placesCache = new Map<string, PlaceSummary[]>();
 
 export default function App() {
-  const [trip, setTrip] = useState<Trip>(INITIAL_TRIP);
+  const [trip, setTrip] = useState<Trip>({ place: null, days: 3, mode: 'walking' });
+  const [choices, setChoices] = useState<Choices>(DEFAULT_CHOICES);
+  const [places, setPlaces] = useState<PlaceSummary[] | null>(null);
+  const [placesError, setPlacesError] = useState<string | null>(null);
+  const [hearted, setHearted] = useState<Set<string>>(new Set());
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
-  const [hoveredStopId, setHoveredStopId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedDay, setFocusedDay] = useState<number | null>(null);
   const [isAdding, setIsAdding] = useState(false);
 
-  // The request the current plan came from; every edit re-solves a copy.
   const request = useRef<PlanRequest | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const appRef = useRef<HTMLDivElement>(null);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+
+  const city = trip.place ? placeQuery(trip.place) : null;
+
+  // The sticky map sits under the filter row, which wraps on narrower
+  // screens; track its real height rather than assume one line.
+  useLayoutEffect(() => {
+    const bar = filterRef.current;
+    const app = appRef.current;
+    if (!bar || !app) return;
+    const observer = new ResizeObserver(() => {
+      const sticky = getComputedStyle(bar).position === 'sticky';
+      app.style.setProperty('--filterbar', sticky ? `${bar.offsetHeight}px` : '0px');
+    });
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [city]);
+
+  // Load the city's places as soon as it is picked: exploring comes first.
+  useEffect(() => {
+    if (!city) return;
+    if (placesCache.has(city)) {
+      setPlaces(placesCache.get(city) ?? null);
+      return;
+    }
+    const abort = new AbortController();
+    setPlaces(null);
+    setPlacesError(null);
+    fetchPlaces(city, abort.signal)
+      .then((body) => {
+        placesCache.set(city, body.places);
+        setPlaces(body.places);
+      })
+      .catch((caught) => {
+        if ((caught as Error).name === 'AbortError') return;
+        setPlacesError(
+          caught instanceof ItineraryError ? caught.message : `Could not load places in ${city}.`,
+        );
+      });
+    return () => abort.abort();
+  }, [city]);
 
   const solve = useCallback(async (next: PlanRequest) => {
     request.current = next;
@@ -90,7 +133,6 @@ export default function App() {
     }
   }, []);
 
-  /** Re-solve the current plan with one thing changed. */
   const resolveWith = useCallback(
     (change: (current: PlanRequest) => PlanRequest) => {
       if (request.current) void solve(change(request.current));
@@ -98,32 +140,57 @@ export default function App() {
     [solve],
   );
 
-  const plan = useCallback(
-    (next: Trip) => {
-      setFocusedDay(null);
-      // A new trip starts clean: corrections and edits described the old one.
-      void solve({
-        text: next.text,
-        days: next.days,
-        city: placeQuery(next.place),
-        travel_mode: next.mode,
-        overrides: {},
-        day_edits: [],
-        removed: [],
-        added: [],
-      });
-    },
-    [solve],
-  );
-
-  function pickFeatured(place: Place) {
-    const next = { ...trip, place };
-    setTrip(next);
-    plan(next);
+  function pickPlace(place: Place) {
+    // A new city starts over: its places, saves and plan are its own.
+    controller.current?.abort();
+    request.current = null;
+    setTrip((t) => ({ ...t, place }));
+    setItinerary(null);
+    setHearted(new Set());
+    setFocusedDay(null);
+    setError(null);
+    setIsPlanning(false);
   }
 
-  const onOverride = (overrides: PreferenceOverrides) =>
-    resolveWith((r) => ({ ...r, overrides: { ...r.overrides, ...overrides } }));
+  function plan() {
+    if (!city) return;
+    setFocusedDay(null);
+    void solve({
+      text: '',
+      days: trip.days,
+      city,
+      travel_mode: trip.mode,
+      overrides: toOverrides(choices),
+      day_edits: [],
+      removed: [],
+      added: [...hearted],
+    });
+  }
+
+  function changeChoices(next: Choices) {
+    setChoices(next);
+    // Once there is a plan, a changed choice re-plans it.
+    if (itinerary) resolveWith((r) => ({ ...r, overrides: toOverrides(next) }));
+  }
+
+  function toggleHeart(poiId: string) {
+    if (itinerary) {
+      // On the plan, a place clicked on the map is added to the trip.
+      setHearted((h) => new Set(h).add(poiId));
+      resolveWith((r) => ({
+        ...r,
+        added: [...new Set([...r.added, poiId])],
+        removed: r.removed.filter((id) => id !== poiId),
+      }));
+      return;
+    }
+    setHearted((h) => {
+      const next = new Set(h);
+      if (next.has(poiId)) next.delete(poiId);
+      else next.add(poiId);
+      return next;
+    });
+  }
 
   const onRearrange = (dayIndex: number, order: string[], placed: string) =>
     resolveWith((r) => ({ ...r, day_edits: withEdit(r.day_edits, dayIndex, order, placed) }));
@@ -131,29 +198,46 @@ export default function App() {
   const onRelease = (dayIndex: number, poiId: string) =>
     resolveWith((r) => ({ ...r, day_edits: withoutPin(r.day_edits, dayIndex, poiId) }));
 
-  const onRemove = (poiId: string) =>
+  const onRemove = (poiId: string) => {
+    setHearted((h) => {
+      const next = new Set(h);
+      next.delete(poiId);
+      return next;
+    });
     resolveWith((r) => ({
       ...r,
       removed: [...new Set([...r.removed, poiId])],
       added: r.added.filter((id) => id !== poiId),
       day_edits: withoutPin(r.day_edits, null, poiId),
     }));
+  };
 
   const onAdd = (place: PlaceSummary) => {
     setIsAdding(false);
-    resolveWith((r) => ({
-      ...r,
-      added: [...new Set([...r.added, place.poi_id])],
-      removed: r.removed.filter((id) => id !== place.poi_id),
-    }));
+    toggleHeart(place.poi_id);
   };
+
+  // The list's order is also the map's: earlier places win label space.
+  const ranked = useMemo(
+    () =>
+      places
+        ? [...places].sort(
+            (a, b) =>
+              matchCount(b, choices.interests) - matchCount(a, choices.interests) ||
+              Number(b.tags.includes('iconic')) - Number(a.tags.includes('iconic')) ||
+              a.name.localeCompare(b.name),
+          )
+        : null,
+    [places, choices.interests],
+  );
 
   const planned = new Set(
     itinerary?.day_plans.flatMap((day) => day.stops.map((stop) => stop.poi_id)) ?? [],
   );
+  const stage = !trip.place ? 'home' : itinerary ? 'plan' : 'explore';
 
   return (
-    <div className={`app ${itinerary ? 'has-plan' : 'is-home'}`}>
+    <div className={`app stage-${stage}`} ref={appRef}>
       <header className="topbar">
         <a className="brand" href="/" aria-label="Itinerary Planner, start over">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -163,8 +247,20 @@ export default function App() {
           </svg>
           <span>Itinerary Planner</span>
         </a>
-        <SearchBar trip={trip} onChange={setTrip} onSubmit={() => plan(trip)} isPlanning={isPlanning} />
+        <SearchBar
+          trip={trip}
+          onPickPlace={pickPlace}
+          onChange={setTrip}
+          onSubmit={plan}
+          isPlanning={isPlanning}
+        />
       </header>
+
+      {stage !== 'home' && (
+        <div className="filterbar" ref={filterRef}>
+          <FilterBar choices={choices} onChange={changeChoices} disabled={isPlanning} />
+        </div>
+      )}
 
       {isPlanning && <div className="progress" role="progressbar" aria-label="Planning" />}
 
@@ -177,34 +273,13 @@ export default function App() {
         </div>
       )}
 
-      {itinerary ? (
-        <main className="results">
-          <div className="results-list">
-            <ItineraryPanel
-              itinerary={itinerary}
-              isPlanning={isPlanning}
-              focusedDay={focusedDay}
-              removedCount={request.current?.removed.length ?? 0}
-              onFocusDay={setFocusedDay}
-              onHoverStop={setHoveredStopId}
-              onRearrange={onRearrange}
-              onRelease={onRelease}
-              onRemove={onRemove}
-              onRestoreRemoved={() => resolveWith((r) => ({ ...r, removed: [] }))}
-              onOverride={onOverride}
-              onAddPlace={() => setIsAdding(true)}
-            />
-          </div>
-          <div className="results-map">
-            <MapView itinerary={itinerary} hoveredStopId={hoveredStopId} focusedDay={focusedDay} />
-          </div>
-        </main>
-      ) : (
+      {stage === 'home' ? (
         <main className="home">
           <h1 className="home-title">Where to next?</h1>
           <p className="home-lede">
-            Pick a city, say what you are into, and get days grouped by neighbourhood and timed
-            around opening hours, with the way between every stop.
+            Pick a city to see what is there. Choose the pace and what you are into, save the
+            places you must see, then plan days grouped by neighbourhood and timed around
+            opening hours.
           </p>
           <div className="destinations">
             {FEATURED.map((place) => (
@@ -212,8 +287,7 @@ export default function App() {
                 key={`${place.city}-${place.country}`}
                 type="button"
                 className="destination"
-                onClick={() => pickFeatured(place)}
-                disabled={isPlanning}
+                onClick={() => pickPlace(place)}
               >
                 <span className="destination-city">{place.city}</span>
                 <span className="destination-country">{place.country}</span>
@@ -221,15 +295,68 @@ export default function App() {
             ))}
           </div>
         </main>
+      ) : (
+        <main className="results">
+          <div className="results-list">
+            {stage === 'plan' && itinerary ? (
+              <ItineraryPanel
+                itinerary={itinerary}
+                isPlanning={isPlanning}
+                focusedDay={focusedDay}
+                removedCount={request.current?.removed.length ?? 0}
+                onFocusDay={setFocusedDay}
+                onHoverStop={setHoveredId}
+                onRearrange={onRearrange}
+                onRelease={onRelease}
+                onRemove={onRemove}
+                onRestoreRemoved={() => resolveWith((r) => ({ ...r, removed: [] }))}
+                onAddPlace={() => setIsAdding(true)}
+                onBack={() => {
+                  setItinerary(null);
+                  setFocusedDay(null);
+                }}
+              />
+            ) : (
+              <ExplorePanel
+                city={trip.place?.city ?? ''}
+                places={ranked}
+                error={placesError}
+                interests={choices.interests}
+                hearted={hearted}
+                hoveredId={hoveredId}
+                onHover={setHoveredId}
+                onToggleHeart={toggleHeart}
+              />
+            )}
+          </div>
+          <div className="results-map">
+            <MapView
+              places={ranked}
+              itinerary={itinerary}
+              hearted={hearted}
+              hoveredId={hoveredId}
+              focusedDay={focusedDay}
+              onHover={setHoveredId}
+              onToggleHeart={toggleHeart}
+            />
+          </div>
+        </main>
       )}
 
-      {isAdding && itinerary && (
-        <AddPlaceDialog
-          city={request.current?.city ?? itinerary.meta.poi_city}
-          planned={planned}
-          onAdd={onAdd}
-          onClose={() => setIsAdding(false)}
-        />
+      {stage === 'explore' && places && (
+        <div className="plan-cta">
+          <button type="button" onClick={plan} disabled={isPlanning}>
+            {isPlanning
+              ? 'Planning…'
+              : hearted.size > 0
+                ? `Plan ${trip.days} days with ${hearted.size} must-see${hearted.size === 1 ? '' : 's'}`
+                : `Plan ${trip.days} days`}
+          </button>
+        </div>
+      )}
+
+      {isAdding && city && (
+        <AddPlaceDialog city={city} planned={planned} onAdd={onAdd} onClose={() => setIsAdding(false)} />
       )}
     </div>
   );
