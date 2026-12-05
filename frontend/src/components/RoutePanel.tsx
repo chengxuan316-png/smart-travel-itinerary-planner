@@ -54,10 +54,18 @@ export default function RoutePanel({
       <p className="route-summary">{route.summary}</p>
 
       <dl className="route-facts">
-        <div>
-          <dt>Distance</dt>
-          <dd>{route.distance_km} km</dd>
-        </div>
+        {route.from_city && (
+          <div>
+            <dt>Getting there</dt>
+            <dd>{route.from_city}</dd>
+          </div>
+        )}
+        {route.distance_km > 0 && (
+          <div>
+            <dt>Distance</dt>
+            <dd>{route.distance_km} km</dd>
+          </div>
+        )}
         <div>
           <dt>Time</dt>
           <dd>{route.duration_text}</dd>
@@ -72,7 +80,7 @@ export default function RoutePanel({
 
       {route.getting_there && (
         <section className="route-note">
-          <h2>Getting there</h2>
+          <h2>How to get there</h2>
           <p>{route.getting_there}</p>
         </section>
       )}
@@ -141,7 +149,9 @@ export default function RoutePanel({
                 </p>
                 {leg && (
                   <p className="route-stop-leg">
-                    Then about {duration(leg.minutes)} on foot, {leg.km} km
+                    {leg.note
+                      ? `Then: ${leg.note}, about ${duration(leg.minutes)}`
+                      : `Then about ${duration(leg.minutes)} on foot, ${leg.km} km`}
                   </p>
                 )}
               </div>
@@ -165,7 +175,7 @@ export default function RoutePanel({
 
       {route.source_url && (
         <p className="route-source">
-          Distances, times and conditions from{' '}
+          Facts, times and conditions from{' '}
           <a href={route.source_url} target="_blank" rel="noopener noreferrer">
             {route.source_name ?? 'the source'}
           </a>

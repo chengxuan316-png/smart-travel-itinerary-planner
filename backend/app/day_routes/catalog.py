@@ -37,6 +37,8 @@ def routes_for_city(city: str, travel_mode: str = "walking") -> List[DayRoute]:
 
     places = places_for_city(city)
     routes = [r for r in (curated.build(route, city) for route in curated.routes_for(city)) if r]
+    # Generated walks come last: next to a day trip or a classic walk they
+    # are the plainer choice, kept for travellers staying in town.
     routes += neighbourhood_routes(places.pois, city, travel_mode)
 
     with _lock:

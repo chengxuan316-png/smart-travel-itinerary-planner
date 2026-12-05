@@ -170,6 +170,7 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
     clock = _minutes(route.get("start", "09:00"))
     planned: List[Stop] = []
     legs: List[Leg] = []
+    walked_km = 0.0
     for index, stop in enumerate(stops):
         lat, lng = points[index]
         poi_id = f"{route['id']}-{stop['key']}"
@@ -195,14 +196,26 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
         )
         clock = departure
         if index < len(hops):
-            minutes = round(walk_minutes * hops[index] / total)
+            to_next = stop.get("to_next")
+            if to_next:
+                # A day trip says how each hop is made: a train, a ferry, a walk.
+                mode, minutes, note = to_next["mode"], to_next["minutes"], to_next.get("note")
+                km = round(hops[index] * 1.3, 2) if mode == "walk" else round(hops[index], 2)
+                if mode == "walk":
+                    walked_km += km
+            else:
+                # A walk's source gives its total: split it by distance.
+                mode, note = "walk", None
+                minutes = round(walk_minutes * hops[index] / total)
+                km = round(route["distance_km"] * hops[index] / total, 2)
             legs.append(
                 Leg(
                     from_poi_id=poi_id,
                     to_poi_id=f"{route['id']}-{stops[index + 1]['key']}",
-                    mode="walk",
+                    mode=mode,
                     minutes=minutes,
-                    km=round(route["distance_km"] * hops[index] / total, 2),
+                    km=km,
+                    note=note,
                 )
             )
             clock += minutes
@@ -212,9 +225,18 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
         district_label=route["title"],
         stops=planned,
         legs=legs,
-        route_geojson=RouteGeometry(type="LineString", coordinates=walking_path(path)),
-        total_distance_km=route["distance_km"],
-        total_travel_minutes=walk_minutes,
+        # A walk is drawn along its footpaths; a day trip with trains or
+        # ferries in it joins its stops directly, as no walking path would be true.
+        route_geojson=RouteGeometry(
+            type="LineString",
+            coordinates=(
+                walking_path(path)
+                if all(leg.mode == "walk" for leg in legs)
+                else [[lng, lat] for lat, lng in path]
+            ),
+        ),
+        total_distance_km=route["distance_km"] or round(walked_km, 1),
+        total_travel_minutes=sum(leg.minutes for leg in legs),
         total_stay_minutes=sum(s["stay"] for s in stops),
         starts_at=planned[0].arrival_time,
         ends_at=planned[-1].departure_time,
@@ -229,6 +251,7 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
         summary=route["summary"],
         distance_km=route["distance_km"],
         duration_text=route["duration_text"],
+        from_city=route.get("from_city"),
         difficulty=route.get("difficulty"),
         getting_there=route.get("getting_there"),
         alert=route.get("alert"),

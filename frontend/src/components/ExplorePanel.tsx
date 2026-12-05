@@ -160,8 +160,10 @@ export default function ExplorePanel(props: Props) {
       all.findIndex((q) => q.poi_id === p.poi_id) === i,
   );
   const rows = exploreRows(places, [...top, ...saved], city);
-  const walks = (props.routes ?? []).filter((r) => r.kind !== 'hike');
-  const hikes = (props.routes ?? []).filter((r) => r.kind === 'hike');
+  const all = props.routes ?? [];
+  const trips = all.filter((r) => r.kind === 'daytrip');
+  const walks = all.filter((r) => r.kind === 'signature' || r.kind === 'hike');
+  const local = all.filter((r) => r.kind === 'neighbourhood');
   const routeRow = (title: string, lede: string, list: DayRoute[]) =>
     list.length > 0 && (
       <section className="explore-section explore-row">
@@ -186,14 +188,14 @@ export default function ExplorePanel(props: Props) {
       {tools}
 
       {routeRow(
-        'One-day routes',
-        'A whole day laid out for you. Use it as a day of your trip, or save the stops you like.',
-        walks,
+        `Popular day trips from ${city}`,
+        'A whole day laid out, with how to get there. Use it as a day of your trip, or save the stops you like.',
+        trips,
       )}
       {routeRow(
-        `Hikes near ${city}`,
-        'Day hikes in the national parks, with how to get there and what to bring.',
-        hikes,
+        'Classic walks and hikes',
+        'Named walks and day hikes, with distances, difficulty and what to bring from the official guides.',
+        walks,
       )}
 
       {saved.length > 0 && (
@@ -210,6 +212,12 @@ export default function ExplorePanel(props: Props) {
           <p className="section-lede">The sights most people visit, by Google reviews.</p>
           <ul className="place-grid">{top.map((p) => card(p))}</ul>
         </section>
+      )}
+
+      {routeRow(
+        'Neighbourhood walks',
+        'Staying in town: a few of the best-rated places close together, timed to their hours.',
+        local,
       )}
 
       {rows.map((row) => (

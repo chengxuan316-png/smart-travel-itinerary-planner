@@ -282,6 +282,7 @@ export default function DayCard({
                       <span className="leg-km">{leg.km.toFixed(1)} km</span>
                     </span>
                   )}
+                  {leg.note && <span className="leg-note">{leg.note}</span>}
                   {openLegs.has(index) && day.stops[index + 1] && (
                     <TransitDetails from={stop} to={day.stops[index + 1]} />
                   )}

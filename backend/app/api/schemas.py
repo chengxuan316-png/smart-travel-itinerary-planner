@@ -157,6 +157,8 @@ class Leg(BaseModel):
     mode: str
     minutes: int
     km: float
+    #: How to make this hop, when a route says ("Enoden from Kamakura to Hase").
+    note: Optional[str] = None
 
 
 class DayPlan(BaseModel):
@@ -182,7 +184,7 @@ class DayPlan(BaseModel):
 
 
 
-RouteKind = Literal["neighbourhood", "signature", "hike"]
+RouteKind = Literal["neighbourhood", "signature", "hike", "daytrip"]
 
 
 class DayRoute(BaseModel):
@@ -200,6 +202,8 @@ class DayRoute(BaseModel):
     distance_km: float
     #: As the source gives it ("2-3 h"), or the planner's own estimate.
     duration_text: str
+    #: How far the place is from the city, for day trips ("About 1 h by train").
+    from_city: Optional[str] = None
     difficulty: Optional[str] = None
     getting_there: Optional[str] = None
     #: Closures or conditions worth knowing before setting out.

@@ -130,7 +130,8 @@ def test_the_real_curated_routes_carry_their_source_and_facts():
     data = json.loads(curated.ROUTES_PATH.read_text())
     for route in data["routes"]:
         assert route["source_url"].startswith("https://")
-        assert route["distance_km"] > 0 and route["walking_minutes"] > 0
+        if route["kind"] != "daytrip":  # a day trip's time is in its hops instead
+            assert route["distance_km"] > 0 and route["walking_minutes"] > 0
         assert len(route["stops"]) >= 2
         assert len({s["key"] for s in route["stops"]}) == len(route["stops"])
 
@@ -212,3 +213,36 @@ def test_a_must_visit_takes_the_place_of_a_stop_nobody_asked_for(tokyo_pois):
     skipped = {s.poi_id for d in plan.day_plans for s in d.skipped}
     for poi in asakusa:
         assert poi.id in planned or poi.id in skipped, poi.name
+
+
+def test_a_day_trip_keeps_each_hops_own_transport(curated_files, fake_search):
+    trip = {
+        **ROUTE,
+        "id": "testville-trip",
+        "kind": "daytrip",
+        "distance_km": 0,
+        "walking_minutes": 0,
+        "from_city": "1 h by train",
+        "stops": [
+            {"key": "a", "name": "North beach", "query": "North beach", "stay": 30,
+             "to_next": {"mode": "transit", "minutes": 20, "note": "Local train"}},
+            {"key": "c", "name": "South beach", "query": "South beach", "stay": 30},
+        ],
+    }
+    curated_files.parent.joinpath("curated_routes.json").write_text(json.dumps({"routes": [trip]}))
+    route = curated.build(curated.routes_for("Testville")[0], "Testville")
+    (leg,) = route.day.legs
+    assert (leg.mode, leg.minutes, leg.note) == ("transit", 20, "Local train")
+    assert route.from_city == "1 h by train"
+    assert route.day.ends_at == "10:20"  # 09:00 + 30 + 20 + 30
+    assert len(route.day.route_geojson.coordinates) == 2  # no walking path across a train ride
+
+
+def test_every_real_day_trip_says_how_each_hop_is_made():
+    data = json.loads(curated.ROUTES_PATH.read_text())
+    for route in data["routes"]:
+        if route["kind"] != "daytrip":
+            continue
+        assert route.get("from_city")
+        for stop in route["stops"][:-1]:
+            assert stop["to_next"]["mode"] in ("walk", "transit")

@@ -94,6 +94,8 @@ export interface Leg {
   mode: LegMode;
   minutes: number;
   km: number;
+  /** How to make this hop, when a route says ("Enoden from Kamakura to Hase"). */
+  note?: string | null;
 }
 
 /** GeoJSON LineString. Coordinates are [lng, lat] — the reverse of Stop. */
@@ -352,7 +354,7 @@ export function nluLabel(meta: ItineraryMeta): string | null {
   return null;
 }
 
-export type RouteKind = 'neighbourhood' | 'signature' | 'hike';
+export type RouteKind = 'neighbourhood' | 'signature' | 'hike' | 'daytrip';
 
 /** A ready-made day: a neighbourhood walk, a named walk or a hike. */
 export interface DayRoute {
@@ -362,6 +364,8 @@ export interface DayRoute {
   summary: string;
   distance_km: number;
   duration_text: string;
+  /** How far a day trip's place is from the city. */
+  from_city: string | null;
   difficulty: string | null;
   getting_there: string | null;
   alert: string | null;
@@ -380,6 +384,7 @@ export const ROUTE_KIND_LABELS: Record<RouteKind, string> = {
   neighbourhood: 'Neighbourhood walk',
   signature: 'Classic walk',
   hike: 'Hike',
+  daytrip: 'Day trip',
 };
 
 /** A place a guide names, with what it says about it and the Google place it is. */

@@ -1,6 +1,341 @@
 {
-  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json. A stop's optional `via` lists lookouts the line passes on the way to the next stop: they shape the path on the map (Mapbox walking directions prefer streets) and are not stops.",
+  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json. A stop's optional `via` lists lookouts the line passes on the way to the next stop: they shape the path on the map (Mapbox walking directions prefer streets) and are not stops. Day trips (`daytrip`) give each stop's way to the next in `to_next` (mode, minutes, note), and `from_city` says how far the place is.",
   "routes": [
+    {
+      "id": "sydney-blue-mountains-day",
+      "city": "Sydney",
+      "kind": "daytrip",
+      "title": "Blue Mountains: Scenic World, the Three Sisters and Leura",
+      "summary": "The classic day out from Sydney: cliffs and valley views at Katoomba, the Three Sisters from Echo Point, and lunch in the village of Leura.",
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "duration_text": "A full day",
+      "from_city": "About 2 h by train from Central to Katoomba",
+      "getting_there": "Trains on the Blue Mountains Line leave Central regularly; Katoomba is just over two hours away. The Blue Mountains Explorer Bus links Katoomba's main sights, but does not go to Wentworth Falls.",
+      "source_name": "Visit NSW",
+      "source_url": "https://www.visitnsw.com/articles/blue-mountains-scenic-day-trip",
+      "start": "10:15",
+      "stops": [
+        {
+          "key": "scenic-world",
+          "name": "Scenic World",
+          "query": "Scenic World Katoomba",
+          "category": "attraction",
+          "stay": 120,
+          "note": "Railway, cableway and skyway over the Jamison Valley.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 40,
+            "note": "Along the Prince Henry Cliff Walk past Katoomba Falls"
+          }
+        },
+        {
+          "key": "echo-point",
+          "name": "Echo Point and the Three Sisters",
+          "query": "Echo Point Lookout Katoomba",
+          "category": "viewpoint",
+          "stay": 45,
+          "note": "The Blue Mountains' best-known view.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 15,
+            "note": "Blue Mountains Explorer Bus or a short taxi to Leura"
+          }
+        },
+        {
+          "key": "leura",
+          "name": "Leura village",
+          "query": "Leura Mall Leura",
+          "category": "landmark",
+          "stay": 90,
+          "note": "Cafés and shops on the Mall: a good place for lunch. Leura station is close for the train back."
+        }
+      ]
+    },
+    {
+      "id": "tokyo-kamakura-day",
+      "city": "Tokyo",
+      "kind": "daytrip",
+      "title": "Kamakura: the Great Buddha and seaside temples",
+      "summary": "The old samurai capital by the sea: Tsurugaoka Hachimangu, lunch on Komachi Street, then the Enoden to the Great Buddha and Hasedera.",
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "duration_text": "A full day",
+      "from_city": "About 1 h by train from Tokyo Station",
+      "getting_there": "JR Yokosuka Line from Tokyo Station to Kamakura, about an hour. Between Kamakura and Hase, take the Enoshima Electric Railway (Enoden).",
+      "source_name": "Kanagawa Prefecture travel guide",
+      "source_url": "https://trip.pref.kanagawa.jp/itinerary/kamakura-cultural-explorations-discover-ancient-japan-in-a-tokyo-day-trip/12",
+      "start": "10:00",
+      "stops": [
+        {
+          "key": "hachimangu",
+          "name": "Tsurugaoka Hachimangu",
+          "query": "Tsurugaoka Hachimangu",
+          "category": "shrine_temple",
+          "stay": 60,
+          "note": "Kamakura's most important Shinto shrine, up a long flight of steps.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5,
+            "note": "Down to Komachi Street"
+          }
+        },
+        {
+          "key": "komachi",
+          "name": "Komachi Street",
+          "query": "Komachi-dori Kamakura",
+          "category": "market",
+          "stay": 75,
+          "note": "Shops and snacks between the shrine and Kamakura Station: lunch here.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 20,
+            "note": "Enoden from Kamakura to Hase, then about 7 min on foot"
+          }
+        },
+        {
+          "key": "daibutsu",
+          "name": "Kotoku-in (the Great Buddha)",
+          "query": "Kotoku-in Great Buddha Kamakura",
+          "category": "shrine_temple",
+          "stay": 40,
+          "note": "The open-air bronze Great Buddha of Kamakura.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 10,
+            "note": "Back toward Hase Station"
+          }
+        },
+        {
+          "key": "hasedera",
+          "name": "Hasedera",
+          "query": "Hasedera Temple Kamakura",
+          "category": "shrine_temple",
+          "stay": 60,
+          "note": "Hillside temple with views over Sagami Bay; Hase Station is a few minutes away."
+        }
+      ]
+    },
+    {
+      "id": "kyoto-nara-day",
+      "city": "Kyoto",
+      "kind": "daytrip",
+      "title": "Nara: deer, Todai-ji and Kasuga Taisha",
+      "summary": "Japan's first permanent capital: the deer of Nara Park, the Great Buddha hall of Todai-ji, the lantern paths of Kasuga Taisha and the old streets of Naramachi.",
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "duration_text": "A full day",
+      "from_city": "About 35 min by Kintetsu Limited Express from Kyoto Station",
+      "getting_there": "Kintetsu Limited Express from Kyoto Station to Kintetsu Nara, about 35 minutes (direct express trains take about 45). Kintetsu Nara is closer to the sights than JR Nara.",
+      "source_name": "japan-guide.com",
+      "source_url": "https://www.japan-guide.com/e/e4107.html",
+      "start": "09:30",
+      "stops": [
+        {
+          "key": "nara-park",
+          "name": "Nara Park",
+          "query": "Nara Park",
+          "category": "park",
+          "stay": 45,
+          "note": "The park's deer roam freely: a few minutes on foot from Kintetsu Nara.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 15,
+            "note": "Through the park to Todai-ji"
+          }
+        },
+        {
+          "key": "todaiji",
+          "name": "Todai-ji",
+          "query": "Todai-ji Temple Nara",
+          "category": "shrine_temple",
+          "stay": 75,
+          "note": "The Great Buddha hall, part of the Historic Monuments of Ancient Nara.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 25,
+            "note": "East through the park to the shrine"
+          }
+        },
+        {
+          "key": "kasuga",
+          "name": "Kasuga Taisha",
+          "query": "Kasuga Taisha Nara",
+          "category": "shrine_temple",
+          "stay": 60,
+          "note": "Vermilion shrine known for its many stone and bronze lanterns.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 20,
+            "note": "South-west to Naramachi"
+          }
+        },
+        {
+          "key": "naramachi",
+          "name": "Naramachi",
+          "query": "Naramachi Nara",
+          "category": "landmark",
+          "stay": 60,
+          "note": "Old merchant streets with cafés, near the station for the train back."
+        }
+      ]
+    },
+    {
+      "id": "paris-versailles-day",
+      "city": "Paris",
+      "kind": "daytrip",
+      "title": "Versailles: the palace, gardens and Trianon",
+      "summary": "The palace in the morning, Le Nôtre's gardens at midday and the Estate of Trianon in the afternoon.",
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "duration_text": "A full day",
+      "from_city": "About 40 min by RER C",
+      "getting_there": "RER C to Versailles Château Rive Gauche, then about 10 minutes on foot to the palace.",
+      "alert": "The palace and Trianon are closed on Mondays. RER C sometimes closes for works in summer: check transilien.com before you go.",
+      "source_name": "Château de Versailles",
+      "source_url": "https://en.chateauversailles.fr/plan-your-visit/practical-information",
+      "start": "09:30",
+      "stops": [
+        {
+          "key": "palace",
+          "name": "Palace of Versailles",
+          "query": "Palace of Versailles",
+          "category": "landmark",
+          "stay": 150,
+          "note": "Entry by time slot; the Hall of Mirrors is inside.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 5,
+            "note": "Out to the terraces"
+          }
+        },
+        {
+          "key": "gardens",
+          "name": "Gardens of Versailles",
+          "query": "Gardens of Versailles",
+          "category": "park",
+          "stay": 90,
+          "note": "Formal French gardens laid out by Le Nôtre.",
+          "to_next": {
+            "mode": "walk",
+            "minutes": 25,
+            "note": "Across the park to the Trianon"
+          }
+        },
+        {
+          "key": "trianon",
+          "name": "Estate of Trianon",
+          "query": "Estate of Trianon Versailles",
+          "category": "landmark",
+          "stay": 90,
+          "note": "Opens at noon: the Trianon palaces and the Queen's Hamlet."
+        }
+      ]
+    },
+    {
+      "id": "barcelona-montserrat-day",
+      "city": "Barcelona",
+      "kind": "daytrip",
+      "title": "Montserrat: the monastery in the mountains",
+      "summary": "A rack railway up to the Benedictine monastery among Montserrat's jagged peaks, then funiculars to the viewpoints and the Holy Cave.",
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "duration_text": "A full day",
+      "from_city": "About 90 min by train and rack railway",
+      "getting_there": "R5 train (towards Manresa) from Plaça Espanya, then the rack railway up to the monastery: about 90 minutes in all, once an hour. Combined tickets cover metro, train, rack railway and funiculars.",
+      "alert": "The Santa Cova funicular does not always run: check before you go.",
+      "source_name": "Cremallera de Montserrat",
+      "source_url": "https://cremallerademontserrat.cat/",
+      "start": "10:30",
+      "stops": [
+        {
+          "key": "basilica",
+          "name": "Basilica of Montserrat",
+          "query": "Basilica of Montserrat Monastery",
+          "category": "shrine_temple",
+          "stay": 75,
+          "note": "Home of the Black Madonna.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 10,
+            "note": "Sant Joan funicular up the mountain"
+          }
+        },
+        {
+          "key": "sant-joan",
+          "name": "Sant Joan funicular viewpoints",
+          "query": "Funicular de Sant Joan Montserrat",
+          "category": "viewpoint",
+          "stay": 75,
+          "note": "Walks to the Chapel of Sant Joan and lookouts over the peaks.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 20,
+            "note": "Back down, then the Santa Cova funicular when it runs"
+          }
+        },
+        {
+          "key": "santa-cova",
+          "name": "Holy Cave (Santa Cova)",
+          "query": "Santa Cova Montserrat",
+          "category": "shrine_temple",
+          "stay": 60,
+          "note": "Chapel built into the rock where the Black Madonna is said to have been found."
+        }
+      ]
+    },
+    {
+      "id": "new-york-liberty-ellis-day",
+      "city": "New York",
+      "kind": "daytrip",
+      "title": "Statue of Liberty and Ellis Island",
+      "summary": "Ferry across the harbour to Liberty Island and its museum, then Ellis Island's National Museum of Immigration.",
+      "distance_km": 0,
+      "walking_minutes": 0,
+      "duration_text": "Most of a day",
+      "from_city": "Ferry from The Battery, Lower Manhattan",
+      "getting_there": "Ferries from The Battery go first to Liberty Island, then Ellis Island, then back. Statue City Cruises is the only authorised seller; one ticket covers both islands.",
+      "alert": "To see both islands, the National Park Service recommends an early ferry. Pedestal and crown access must be booked in advance.",
+      "source_name": "National Park Service",
+      "source_url": "https://www.nps.gov/stli/planyourvisit/index.htm",
+      "start": "09:00",
+      "stops": [
+        {
+          "key": "battery",
+          "name": "Castle Clinton, The Battery",
+          "query": "Castle Clinton National Monument",
+          "category": "landmark",
+          "stay": 30,
+          "note": "Ticket windows and security screening for the ferry.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 15,
+            "note": "Ferry to Liberty Island"
+          }
+        },
+        {
+          "key": "liberty",
+          "name": "Liberty Island",
+          "query": "Statue of Liberty",
+          "category": "landmark",
+          "stay": 120,
+          "note": "The statue, its grounds and the Statue of Liberty Museum.",
+          "to_next": {
+            "mode": "transit",
+            "minutes": 15,
+            "note": "Ferry on to Ellis Island"
+          }
+        },
+        {
+          "key": "ellis",
+          "name": "Ellis Island",
+          "query": "Ellis Island National Museum of Immigration",
+          "category": "museum",
+          "stay": 120,
+          "note": "The National Museum of Immigration in the restored Great Hall; the ferry returns to The Battery."
+        }
+      ]
+    },
     {
       "id": "sydney-bondi-coogee",
       "city": "Sydney",

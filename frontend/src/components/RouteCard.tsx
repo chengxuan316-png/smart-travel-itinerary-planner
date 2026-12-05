@@ -28,8 +28,14 @@ export default function RouteCard({ route, chosen, onOpen }: Props) {
         </span>
         <span className="route-card-title">{route.title}</span>
         <span className="route-card-facts">
-          <span>{route.distance_km.toFixed(route.distance_km < 10 ? 1 : 0)} km</span>
-          <span>{route.duration_text}</span>
+          {route.from_city ? (
+            <span>{route.from_city}</span>
+          ) : (
+            <>
+              <span>{route.distance_km.toFixed(route.distance_km < 10 ? 1 : 0)} km</span>
+              <span>{route.duration_text}</span>
+            </>
+          )}
           <span>{route.day.stops.length} stops</span>
         </span>
       </button>
