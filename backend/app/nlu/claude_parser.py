@@ -241,6 +241,23 @@ def _to_preferences(parsed: _ParsedRequest, days: Optional[int]) -> Preferences:
     )
 
 
+def request_parse(client: anthropic.Anthropic, text: str, model: str):
+    """One structured-output call, exactly as the planner makes it.
+
+    Kept separate from the fallback logic so `scripts/eval_parser.py` can
+    measure a model on the production prompt, schema and settings without
+    a failure being quietly papered over by the mock.
+    """
+    return client.messages.parse(
+        model=model,
+        max_tokens=_MAX_TOKENS,
+        system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": text}],
+        output_format=_ParsedRequest,
+        temperature=_TEMPERATURE,
+    )
+
+
 def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic(
         api_key=settings.anthropic_api_key,
@@ -259,14 +276,7 @@ def parse_preferences(text: str, days: Optional[int] = None) -> Preferences:
         return mock_parser.parse_preferences(text, days=days)
 
     try:
-        response = _client().messages.parse(
-            model=settings.anthropic_model,
-            max_tokens=_MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": text}],
-            output_format=_ParsedRequest,
-            temperature=_TEMPERATURE,
-        )
+        response = request_parse(_client(), text, settings.anthropic_model)
     except anthropic.AuthenticationError:
         logger.warning("Anthropic key rejected; parsing with the mock instead")
         return mock_parser.parse_preferences(text, days=days)
