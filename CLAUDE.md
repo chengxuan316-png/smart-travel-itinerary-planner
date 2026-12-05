@@ -176,6 +176,13 @@ not a cleanup.
   meaningful relative to each other. `DROP_PENALTY_BASE` reads as: a stop is worth
   about this much dead time before dropping it is the better trade. Raising one
   without the other silently changes whether late-opening venues survive.
+- **Plural phrases match through their singular only at a word start.** `_matches_any`
+  is substring-based, so "museums" never matched "museum". The singular fallback is
+  anchored to a word start because a bare substring would let "bars" exclude every POI in
+  Akihabara.
+- **`meta.nlu_source` reports which parser ran** — "claude", "mock" (no key) or
+  "mock_fallback" (key set, call failed). Keep every fallback path returning
+  `SOURCE_FALLBACK`; a fallback that reports "claude" or "mock" is invisible again.
 - **Keyword tables match longest phrase first.** "nightlife and bars, early nights"
   contains both an interest word and an explicit day-end statement; list order would
   otherwise decide which wins.
