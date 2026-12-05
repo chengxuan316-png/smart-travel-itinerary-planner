@@ -400,3 +400,16 @@ def test_the_api_flags_estimated_hours(live):
     stops = {s["name"]: s for d in body["day_plans"] for s in d["stops"]}
     assert stops["Nishiki Market"]["hours_estimated"] is True
     assert stops["Another Market"]["hours_estimated"] is False
+
+
+def test_block_numbers_are_not_districts_but_accented_names_are():
+    from app.places.google_places import _district
+
+    def comp(text, kind):
+        return {"longText": text, "types": [kind]}
+
+    assert _district([comp("2", "sublocality_level_1"), comp("Minato City", "locality")]) == "Minato City"
+    assert _district([comp("4 Chome", "sublocality_level_1"), comp("Shibakoen", "neighborhood")]) == "Shibakoen"
+    assert _district([comp("1-chōme", "sublocality_level_1"), comp("Taito City", "locality")]) == "Taito City"
+    assert _district([comp("Île de la Cité", "neighborhood")]) == "Île de la Cité"
+    assert _district([comp("右京区", "sublocality_level_1")]) is None

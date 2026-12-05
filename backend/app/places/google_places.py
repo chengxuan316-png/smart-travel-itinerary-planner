@@ -32,6 +32,7 @@ import logging
 import re
 import statistics
 import time
+import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -259,9 +260,25 @@ def _district(components: Sequence[dict]) -> Optional[str]:
     for wanted in _DISTRICT_TYPES:
         for component in components:
             name = component.get("longText") or component.get("shortText")
-            if wanted in component.get("types", []) and name and name.isascii():
+            if wanted in component.get("types", []) and name and _readable_district(name):
                 return name
     return None
+
+
+def _readable_district(name: str) -> bool:
+    """A name a traveller can read and that names a place.
+
+    Latin script only, accents allowed ("Montmartre", "Île de la Cité"); no
+    bare block numbers or Japanese chome ("2", "4 Chome"), which Google
+    files under the same component types in Japan.
+    """
+    letters = [c for c in name if c.isalpha()]
+    if not letters:
+        return False
+    if not all(unicodedata.name(c, "").startswith("LATIN") for c in letters):
+        return False
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return not (plain[:1].isdigit() or re.search(r"\bchome\b", plain, re.IGNORECASE))
 
 
 def _is_street(place: dict) -> bool:

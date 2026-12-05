@@ -56,7 +56,8 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    The plan shows day-coloured numbered pills on the map, a timeline per day, and each
    hop's mode and time. A transit hop opens into **step-by-step directions** from the
    Google Routes API (`GET /api/transit`): walks, then each line with its colour, stops,
-   direction and times, for a typical weekday at the planned departure. Other places stay on the map as dots: click one to add it.
+   direction and times, for a typical weekday at the planned departure. Google does not offer
+   transit through its API in Japan, so there each hop links to Google Maps instead. Other places stay on the map as dots: click one to add it.
    Changing a filter re-plans; stops can be removed, dragged or pinned.
 
 ## Status

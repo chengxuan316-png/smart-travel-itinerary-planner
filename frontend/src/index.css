@@ -2196,6 +2196,14 @@ button.chip:hover:not(:disabled),
   font-variant-numeric: tabular-nums;
 }
 
+.transit-maps {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
 .transit-note {
   margin-top: 6px;
   font-size: 0.8rem;

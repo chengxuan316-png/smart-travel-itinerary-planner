@@ -30,6 +30,33 @@ const VEHICLES: Record<string, string> = {
   FUNICULAR: 'Funicular',
 };
 
+/**
+ * Japan, roughly. Google's apps have Japanese timetables but its API does
+ * not license them, so every Japanese hop comes back empty.
+ */
+function inJapan(stop: Stop): boolean {
+  return stop.lat > 24 && stop.lat < 46 && stop.lng > 122.5 && stop.lng < 146.5;
+}
+
+/** The same hop in Google Maps, which does have transit everywhere it can. */
+function mapsLink(from: Stop, to: Stop): string {
+  const params = new URLSearchParams({
+    api: '1',
+    origin: `${from.lat},${from.lng}`,
+    destination: `${to.lat},${to.lng}`,
+    travelmode: 'transit',
+  });
+  return `https://www.google.com/maps/dir/?${params}`;
+}
+
+function MapsLink({ from, to }: Props) {
+  return (
+    <a className="transit-maps" href={mapsLink(from, to)} target="_blank" rel="noopener noreferrer">
+      Open in Google Maps
+    </a>
+  );
+}
+
 function metres(m: number): string {
   return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`;
 }
@@ -66,7 +93,16 @@ export default function TransitDetails({ from, to }: Props) {
     };
   }, [from, to]);
 
-  if (error) return <p className="transit-note">{error}</p>;
+  if (error) {
+    return (
+      <p className="transit-note">
+        {inJapan(from)
+          ? 'Google does not share transit directions for Japan with apps like this one.'
+          : error}{' '}
+        <MapsLink from={from} to={to} />
+      </p>
+    );
+  }
   if (!route) return <p className="transit-note">Finding the route…</p>;
 
   return (
@@ -110,7 +146,7 @@ export default function TransitDetails({ from, to }: Props) {
       </ol>
       <p className="transit-note">
         {duration(route.minutes)} door to door by Google transit directions, for a typical
-        weekday. Times are indicative.
+        weekday. Times are indicative. <MapsLink from={from} to={to} />
       </p>
     </div>
   );

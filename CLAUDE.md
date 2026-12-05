@@ -74,7 +74,10 @@ the original architecture: every layer is what it was meant to be.
   transit would beat walking are re-costed from distance at an assumed speed plus a
   station overhead. The step-by-step directions a traveller can open
   (`GET /api/transit`, Google Routes, `places/google_routes.py`) are display only:
-  fetched one hop at a time when opened, never fed back into the solver. Scheduling on
+  fetched one hop at a time when opened, never fed back into the solver.
+  Google's API has no transit for Japan (its apps do; the data is not licensed
+  to API users): Japanese hops always come back empty, so the panel says so
+  and links the hop to Google Maps instead. Every hop carries that link. Scheduling on
   real transit times is Phase 4.
 - **Travel times fall back** to a calibrated straight-line estimate with no token, on any
   API failure, and above the API's coordinate limit. The response reports which was used,
