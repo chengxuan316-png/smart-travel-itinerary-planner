@@ -3,7 +3,7 @@ import type React from 'react';
 import { fetchPhoto } from '../api/itineraryClient';
 import { categoryStyle } from '../data/categories';
 import type { DayPlan, PlaceSummary } from '../types/itinerary';
-import { LEG_LABELS, dayColor, duration } from '../types/itinerary';
+import { LEG_LABELS, ROUTE_KIND_LABELS, dayColor, duration } from '../types/itinerary';
 import DayTimeline from './DayTimeline';
 import PlacePhoto from './PlacePhoto';
 import { CategoryIcon } from './PlaceCard';
@@ -24,6 +24,8 @@ interface Props {
   onRearrange: (dayIndex: number, order: string[], placed: string) => void;
   onRelease: (dayIndex: number, poiId: string) => void;
   onRemove: (poiId: string) => void;
+  /** Take a chosen one-day route back out of the trip. */
+  onRemoveRoute: (routeId: string) => void;
 }
 
 /** The order with `from` lifted out and dropped at `to`. */
@@ -46,7 +48,10 @@ export default function DayCard({
   onRearrange,
   onRelease,
   onRemove,
+  onRemoveRoute,
 }: Props) {
+  // A route day keeps the route's own order: no dragging, pinning or removing stops.
+  const routeId = day.route_id ?? null;
   const [draggingFrom, setDraggingFrom] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [openLegs, setOpenLegs] = useState<Set<number>>(new Set());
@@ -82,7 +87,8 @@ export default function DayCard({
           <span>
             <span id={`day-${day.day_index}-title`} className="day-name">
               Day {day.day_index}
-              <span className="day-area">{day.district_label}</span>
+              <span className="day-area">{day.route_title ?? day.district_label}</span>
+              {day.route_kind && <span className="day-route-kind">{ROUTE_KIND_LABELS[day.route_kind]}</span>}
             </span>
             <span className="day-facts">
               {day.starts_at && day.ends_at && (
@@ -97,12 +103,22 @@ export default function DayCard({
             </span>
           </span>
         </button>
+        {routeId && (
+          <button
+            type="button"
+            className="link day-route-remove"
+            onClick={() => onRemoveRoute(routeId)}
+            disabled={isBusy}
+          >
+            Remove route
+          </button>
+        )}
       </header>
 
       {day.stops.length > 0 && (
         <ul className="day-strip" aria-hidden="true">
           {day.stops.slice(0, 5).map((stop) => {
-            const placeId = lookup.get(stop.poi_id)?.google_place_id;
+            const placeId = stop.google_place_id ?? lookup.get(stop.poi_id)?.google_place_id;
             const style = categoryStyle(stop.category);
             return (
               <li
@@ -135,7 +151,7 @@ export default function DayCard({
             <Fragment key={stop.poi_id}>
               <li
                 data-poi={stop.poi_id}
-                draggable={!isBusy}
+                draggable={!isBusy && !routeId}
                 className={[
                   'stop',
                   stop.pinned ? 'is-pinned' : '',
@@ -184,14 +200,17 @@ export default function DayCard({
                   </p>
                   <p className="stop-meta">
                     <span>{categoryStyle(stop.category).one}</span>
-                    <span>{stop.district}</span>
-                    <span>
-                      Open {stop.opening_hours}
-                      {stop.hours_estimated && <em> (estimated)</em>}
-                    </span>
+                    {!routeId && <span>{stop.district}</span>}
+                    {!routeId && (
+                      <span>
+                        Open {stop.opening_hours}
+                        {stop.hours_estimated && <em> (estimated)</em>}
+                      </span>
+                    )}
                     <span>Stay {duration(stop.avg_stay_minutes)}</span>
                   </p>
                 </div>
+                {!routeId && (
                 <div className="stop-actions">
                   <button
                     type="button"
@@ -228,6 +247,7 @@ export default function DayCard({
                     </svg>
                   </button>
                 </div>
+                )}
               </li>
               {leg && (
                 <li className={`leg leg-${leg.mode} ${openLegs.has(index) ? 'is-open' : ''}`}>

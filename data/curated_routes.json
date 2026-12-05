@@ -1,5 +1,5 @@
 {
-  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json.",
+  "_about": "Hand-written one-day routes. Facts (distance, time, grade, transport, alerts) are taken from source_url; check it again before changing them. Stops are found on Google by `query` the first time; their place id and coordinates are kept in curated_route_places.json. A stop's optional `via` lists lookouts the line passes on the way to the next stop: they shape the path on the map (Mapbox walking directions prefer streets) and are not stops.",
   "routes": [
     {
       "id": "sydney-bondi-coogee",
@@ -178,7 +178,12 @@
           "query": "Echo Point Lookout Katoomba",
           "category": "viewpoint",
           "stay": 30,
-          "note": "The classic view of the Three Sisters."
+          "note": "The classic view of the Three Sisters.",
+          "via": [
+            "Tallawalla Lookout Katoomba",
+            "Kiah Lookout Leura",
+            "Bridal Veil Lookout Leura"
+          ]
         },
         {
           "key": "leura-cascades",
@@ -186,7 +191,10 @@
           "query": "Leura Cascades picnic area",
           "category": "park",
           "stay": 20,
-          "note": "Waterfall and picnic area halfway along."
+          "note": "Waterfall and picnic area halfway along.",
+          "via": [
+            "Tarpeian Rock Lookout Leura"
+          ]
         },
         {
           "key": "gordon-falls",

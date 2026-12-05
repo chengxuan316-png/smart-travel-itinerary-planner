@@ -3,6 +3,7 @@ import type {
   PhotoResponse,
   PlanRequest,
   PlacesResponse,
+  RoutesResponse,
   TransitRoute,
 } from '../types/itinerary';
 
@@ -101,4 +102,12 @@ export function fetchTransit(
     at,
   });
   return call<TransitRoute>(`/api/transit?${params}`);
+}
+
+/** The city's one-day routes: classic walks and hikes, then neighbourhood walks. */
+export function fetchRoutes(city: string, mode: string, signal?: AbortSignal): Promise<RoutesResponse> {
+  return call<RoutesResponse>(
+    `/api/routes?city=${encodeURIComponent(city)}&mode=${encodeURIComponent(mode)}`,
+    { signal },
+  );
 }

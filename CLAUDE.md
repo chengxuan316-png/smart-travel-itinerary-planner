@@ -61,6 +61,13 @@ the original architecture: every layer is what it was meant to be.
   review count; interests → matches by Bayesian-average rating. Places the traveller
   finds with `GET /api/places/search` travel with every plan as `extra_places` (full
   summaries, since the server keeps nothing) and their ids in `added`.
+- **One-day routes** (`backend/app/day_routes/`). Neighbourhood walks are generated from
+  the city's places and timed by the normal planner. Classic walks and hikes live in
+  `data/curated_routes.json`: every fact there (distance, time, grade, transport, alerts)
+  must come from the route's `source_url`; do not add one from memory. Stops are found on
+  Google once by `query`; `curated_route_places.json` keeps only place ids and coordinates
+  and refreshes coordinates after 30 days (Google's limit), so it is gitignored. A chosen
+  route takes a whole day after the planned days and its stops are not planned again.
 - **The map.** Verified against a real token: basemap, a coloured route line and numbered
   markers per day, sidebar-to-marker hover. Token in `frontend/.env.local` (gitignored).
 

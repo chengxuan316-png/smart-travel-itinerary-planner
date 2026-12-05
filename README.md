@@ -57,6 +57,13 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    link to the photo on Google Maps. Of Google's first few photos the server picks a large
    landscape one, since a portrait snapshot crops badly to a card. Clicking a place on the
    map opens a card with its photo, rating and hours. Photos load only as cards scroll into view.
+   **One-day routes** sit under the cover: neighbourhood walks the planner builds from the
+   city's best-rated places (every city), and hand-written classic walks and hikes with
+   their facts, transport and alerts from the source each one links to (Sydney so far:
+   Bondi to Coogee, Spit to Manly, the Prince Henry Cliff Walk, the Coast Track from
+   Bundeena to Wattamolla). A route opens with its line on the map, drawn along the
+   footpaths by Mapbox walking directions. *Use as a day of my trip* gives it one whole day
+   in its own order (`route_days`); single stops can be saved instead.
 3. **Plan** — sends the choices as `overrides` and the hearts as `added` (no free text).
    The plan shows day-coloured numbered pills on the map, a timeline per day, and each
    hop's mode and time. A transit hop opens into **step-by-step directions** from the

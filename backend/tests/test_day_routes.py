@@ -25,12 +25,17 @@ ROUTE = {
     "start": "09:00",
     "stops": [
         {"key": "a", "name": "North beach", "query": "North beach", "stay": 20, "note": "Start."},
-        {"key": "b", "name": "Headland", "query": "Headland", "stay": 10},
+        {"key": "b", "name": "Headland", "query": "Headland", "stay": 10, "via": ["Lookout"]},
         {"key": "c", "name": "South beach", "query": "South beach", "stay": 30},
     ],
 }
 
-COORDS = {"North beach": (-33.890, 151.270), "Headland": (-33.900, 151.268), "South beach": (-33.920, 151.258)}
+COORDS = {
+    "North beach": (-33.890, 151.270),
+    "Headland": (-33.900, 151.268),
+    "Lookout": (-33.910, 151.266),
+    "South beach": (-33.920, 151.258),
+}
 
 
 @pytest.fixture
@@ -99,7 +104,7 @@ def test_curated_stops_are_looked_up_once_and_only_ids_and_coordinates_kept(cura
     (raw,) = curated.routes_for("Testville")
     curated.build(raw, "Testville")
     curated.build(raw, "Testville")
-    assert len(fake_search) == 3  # once per stop, not per build
+    assert len(fake_search) == 4  # once per stop and via point, not per build
 
     stored = json.loads(curated_files.read_text())
     assert set(stored["testville-coast/a"]) == {"place_id", "lat", "lng", "resolved_at"}
@@ -113,7 +118,7 @@ def test_stale_coordinates_are_looked_up_again(curated_files, fake_search):
         entry["resolved_at"] -= curated.COORDINATES_MAX_AGE_SECONDS + 1
     curated_files.write_text(json.dumps(stored))
     curated.build(raw, "Testville")
-    assert len(fake_search) == 6
+    assert len(fake_search) == 8
 
 
 def test_without_a_key_or_stored_places_a_curated_route_is_left_out(curated_files):
@@ -165,3 +170,30 @@ def test_the_api_lists_routes_and_plans_with_them():
 
     unknown = client.post("/api/itinerary", json={**body, "route_days": ["nope"]})
     assert unknown.status_code == 422
+
+
+def test_without_a_mapbox_token_the_path_joins_the_stops_in_order():
+    points = [(-33.0, 151.0), (-33.1, 151.1)]
+    assert curated.walking_path(points) == [[151.0, -33.0], [151.1, -33.1]]
+
+
+def test_a_walking_path_follows_mapbox_when_it_answers(monkeypatch):
+    monkeypatch.setattr(settings, "mapbox_token", "pk.test")
+    line = [[151.0, -33.0], [151.05, -33.02], [151.1, -33.1]]
+
+    class Answer:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"routes": [{"geometry": {"coordinates": line}}]}
+
+    monkeypatch.setattr(curated.httpx, "get", lambda *a, **k: Answer())
+    assert curated.walking_path([(-33.0, 151.0), (-33.1, 151.1)]) == line
+
+
+def test_via_points_shape_the_line_but_are_not_stops(curated_files, fake_search):
+    (raw,) = curated.routes_for("Testville")
+    route = curated.build(raw, "Testville")
+    assert len(route.day.stops) == 3
+    assert [151.266, -33.910] in route.day.route_geojson.coordinates

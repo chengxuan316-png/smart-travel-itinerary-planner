@@ -36,6 +36,8 @@ export interface Stop {
   pinned: boolean;
   /** True when opening_hours is an estimate (a market street with no single schedule). */
   hours_estimated: boolean;
+  /** Google's id for the place, when known: its photo is fetched through it. */
+  google_place_id?: string | null;
 }
 
 /** One day as the traveller rearranged it, sent back with the next request. */
@@ -66,6 +68,8 @@ export interface PlanRequest {
   added: string[];
   /** Places found by searching, which the city's own list does not have. */
   extra_places: PlaceSummary[];
+  /** One-day routes chosen as whole days of the trip, by id. */
+  route_days: string[];
 }
 
 export interface SkippedStop {
@@ -111,6 +115,10 @@ export interface DayPlan {
   total_stay_minutes: number;
   starts_at: string | null;
   ends_at: string | null;
+  /** Set when the day is a one-day route the traveller chose. */
+  route_id?: string | null;
+  route_kind?: RouteKind | null;
+  route_title?: string | null;
 }
 
 export interface ItineraryMeta {
@@ -343,3 +351,33 @@ export function nluLabel(meta: ItineraryMeta): string | null {
   if (meta.nlu_source === 'mock') return 'Keyword rules read your request (no API key set)';
   return null;
 }
+
+export type RouteKind = 'neighbourhood' | 'signature' | 'hike';
+
+/** A ready-made day: a neighbourhood walk, a named walk or a hike. */
+export interface DayRoute {
+  id: string;
+  kind: RouteKind;
+  title: string;
+  summary: string;
+  distance_km: number;
+  duration_text: string;
+  difficulty: string | null;
+  getting_there: string | null;
+  alert: string | null;
+  source_name: string | null;
+  source_url: string | null;
+  stop_notes: Record<string, string>;
+  day: DayPlan;
+}
+
+export interface RoutesResponse {
+  city: string;
+  routes: DayRoute[];
+}
+
+export const ROUTE_KIND_LABELS: Record<RouteKind, string> = {
+  neighbourhood: 'Neighbourhood walk',
+  signature: 'Classic walk',
+  hike: 'Hike',
+};

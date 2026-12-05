@@ -14,10 +14,12 @@ import logging
 import time
 from pathlib import Path
 from threading import Lock
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import httpx
 
 from ..api.schemas import DayPlan, DayRoute, Leg, RouteGeometry, Stop
-from ..config import REPO_ROOT
+from ..config import REPO_ROOT, settings
 from ..models.hours import format_minutes
 from ..optimization.distance import haversine_km
 from ..places import google_places
@@ -50,27 +52,37 @@ def routes_for(city: str) -> List[dict]:
     return [r for r in data.get("routes", []) if _city_key(r["city"]) == _city_key(city)]
 
 
+def _lookups(route: dict) -> List[Tuple[str, str]]:
+    """(storage key, query) for every stop and every `via` point of a route."""
+    found = []
+    for stop in route["stops"]:
+        found.append((stop["key"], stop["query"]))
+        for index, query in enumerate(stop.get("via", [])):
+            found.append((f"{stop['key']}/via{index}", query))
+    return found
+
+
 def _resolve(route: dict, city: str) -> Optional[Dict[str, dict]]:
-    """Each stop's place id and coordinates, by stop key, or None if any is missing."""
+    """Place id and coordinates for each stop and via point, or None if any is missing."""
     with _lock:
         stored = _load(PLACES_PATH)
         now = time.time()
         found: Dict[str, dict] = {}
         changed = False
-        for stop in route["stops"]:
-            key = f"{route['id']}/{stop['key']}"
+        for name, query in _lookups(route):
+            key = f"{route['id']}/{name}"
             entry = stored.get(key)
             fresh = entry and now - entry.get("resolved_at", 0) < COORDINATES_MAX_AGE_SECONDS
             if not fresh:
                 if not google_places.is_available():
                     return None
                 try:
-                    results = google_places.search_places(stop["query"], city, limit=1)
+                    results = google_places.search_places(query, city, limit=1)
                 except google_places.PlacesApiError as error:
-                    logger.warning("Could not find %s on Google (%s)", stop["query"], error)
+                    logger.warning("Could not find %s on Google (%s)", query, error)
                     return None
                 if not results:
-                    logger.warning("Google found nothing for curated stop %r", stop["query"])
+                    logger.warning("Google found nothing for curated stop %r", query)
                     return None
                 poi = results[0]
                 entry = {
@@ -81,10 +93,42 @@ def _resolve(route: dict, city: str) -> Optional[Dict[str, dict]]:
                 }
                 stored[key] = entry
                 changed = True
-            found[stop["key"]] = entry
+            found[name] = entry
         if changed:
             PLACES_PATH.write_text(json.dumps(stored, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return found
+
+
+_DIRECTIONS_URL = "https://api.mapbox.com/directions/v5/mapbox/walking"
+
+
+def walking_path(points: Sequence[Tuple[float, float]]) -> List[List[float]]:
+    """The line a walker follows through the stops, [lng, lat] pairs.
+
+    Mapbox walking directions follow footpaths and tracks, so a cliff walk
+    is drawn along the cliff rather than across the town behind it. Without
+    a token, or if the request fails, the stops are joined with straight
+    lines: right in order, rough in shape.
+    """
+    straight = [[lng, lat] for lat, lng in points]
+    if not settings.mapbox_token or len(points) < 2 or len(points) > 25:
+        return straight
+    coordinates = ";".join(f"{lng},{lat}" for lat, lng in points)
+    try:
+        response = httpx.get(
+            f"{_DIRECTIONS_URL}/{coordinates}",
+            params={"geometries": "geojson", "overview": "full", "access_token": settings.mapbox_token},
+            timeout=8.0,
+        )
+        if response.status_code != 200:
+            logger.warning("Mapbox walking directions answered %s", response.status_code)
+            return straight
+        routes = response.json().get("routes") or []
+        line = routes[0]["geometry"]["coordinates"] if routes else None
+    except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
+        logger.warning("Could not fetch a walking path (%s)", error)
+        return straight
+    return line or straight
 
 
 def _minutes(clock: str) -> int:
@@ -105,7 +149,21 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
 
     stops = route["stops"]
     points = [(places[s["key"]]["lat"], places[s["key"]]["lng"]) for s in stops]
-    hops = [haversine_km(*a, *b) for a, b in zip(points, points[1:])]
+
+    def via(stop: dict) -> List[Tuple[float, float]]:
+        keys = [f"{stop['key']}/via{i}" for i in range(len(stop.get("via", [])))]
+        return [(places[k]["lat"], places[k]["lng"]) for k in keys]
+
+    # The line through every stop and the lookouts between them, and each
+    # hop's length along it.
+    path: List[Tuple[float, float]] = []
+    hops: List[float] = []
+    for index, stop in enumerate(stops):
+        path.append(points[index])
+        if index + 1 < len(stops):
+            leg = [points[index], *via(stop), points[index + 1]]
+            path.extend(leg[1:-1])
+            hops.append(sum(haversine_km(*a, *b) for a, b in zip(leg, leg[1:])))
     total = sum(hops) or 1.0
     walk_minutes = route["walking_minutes"]
 
@@ -154,7 +212,7 @@ def build(route: dict, city: str) -> Optional[DayRoute]:
         district_label=route["title"],
         stops=planned,
         legs=legs,
-        route_geojson=RouteGeometry(type="LineString", coordinates=[[lng, lat] for lat, lng in points]),
+        route_geojson=RouteGeometry(type="LineString", coordinates=walking_path(path)),
         total_distance_km=route["distance_km"],
         total_travel_minutes=walk_minutes,
         total_stay_minutes=sum(s["stay"] for s in stops),

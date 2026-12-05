@@ -15,6 +15,7 @@ interface Props {
   onRearrange: (dayIndex: number, order: string[], placed: string) => void;
   onRelease: (dayIndex: number, poiId: string) => void;
   onRemove: (poiId: string) => void;
+  onRemoveRoute: (routeId: string) => void;
   onRestoreRemoved: () => void;
   onAddPlace: () => void;
   onBack: () => void;
@@ -31,6 +32,7 @@ export default function ItineraryPanel({
   onRearrange,
   onRelease,
   onRemove,
+  onRemoveRoute,
   onRestoreRemoved,
   onAddPlace,
   onBack,
@@ -100,6 +102,7 @@ export default function ItineraryPanel({
             onRearrange={onRearrange}
             onRelease={onRelease}
             onRemove={onRemove}
+            onRemoveRoute={onRemoveRoute}
           />
         ))}
       </div>

@@ -1,9 +1,10 @@
 import { fetchCityPhoto } from '../api/itineraryClient';
 import { exploreRows, mustSees } from '../data/explore';
-import type { PlaceSummary } from '../types/itinerary';
+import type { DayRoute, PlaceSummary } from '../types/itinerary';
 import { interestLabel } from '../types/itinerary';
 import OwnPlaceSearch from './OwnPlaceSearch';
 import PlaceCard from './PlaceCard';
+import RouteCard from './RouteCard';
 import PlacePhoto from './PlacePhoto';
 
 interface Props {
@@ -25,6 +26,10 @@ interface Props {
   onToggleHeart: (poiId: string) => void;
   onAddOwn: (place: PlaceSummary) => void;
   onPickInterest: (tag: string) => void;
+  /** The city's one-day routes, or null while loading or unavailable. */
+  routes: DayRoute[] | null;
+  routeDays: string[];
+  onOpenRoute: (route: DayRoute) => void;
 }
 
 /**
@@ -147,11 +152,41 @@ export default function ExplorePanel(props: Props) {
       all.findIndex((q) => q.poi_id === p.poi_id) === i,
   );
   const rows = exploreRows(places, [...top, ...saved], city);
+  const walks = (props.routes ?? []).filter((r) => r.kind !== 'hike');
+  const hikes = (props.routes ?? []).filter((r) => r.kind === 'hike');
+  const routeRow = (title: string, lede: string, list: DayRoute[]) =>
+    list.length > 0 && (
+      <section className="explore-section explore-row">
+        <h2 className="section-title">{title}</h2>
+        <p className="section-lede">{lede}</p>
+        <ul className="row-track route-track">
+          {list.map((route) => (
+            <RouteCard
+              key={route.id}
+              route={route}
+              chosen={props.routeDays.includes(route.id)}
+              onOpen={props.onOpenRoute}
+            />
+          ))}
+        </ul>
+      </section>
+    );
 
   return (
     <div className="explore">
       {hero}
       {tools}
+
+      {routeRow(
+        'One-day routes',
+        'A whole day laid out for you. Use it as a day of your trip, or save the stops you like.',
+        walks,
+      )}
+      {routeRow(
+        `Hikes near ${city}`,
+        'Day hikes in the national parks, with how to get there and what to bring.',
+        hikes,
+      )}
 
       {saved.length > 0 && (
         <section className="explore-section">

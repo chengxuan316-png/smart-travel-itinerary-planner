@@ -5,7 +5,7 @@ import MapCard from './MapCard';
 import mapboxgl from 'mapbox-gl';
 import type { ExpressionSpecification, GeoJSONSource } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import type { ItineraryResponse, PlaceSummary } from '../types/itinerary';
+import type { DayPlan, PlaceSummary } from '../types/itinerary';
 import { DAY_COLORS, dayColor } from '../types/itinerary';
 import { CATEGORIES, FALLBACK_CATEGORY } from '../data/categories';
 
@@ -21,7 +21,8 @@ const FONT_BOLD = ['DIN Pro Bold', 'Arial Unicode MS Bold'];
 interface Props {
   /** Every candidate in the city, in priority order: earlier ones win label space. */
   places: PlaceSummary[] | null;
-  itinerary: ItineraryResponse | null;
+  /** A plan, or a single route being previewed: anything with days to draw. */
+  itinerary: { day_plans: DayPlan[] } | null;
   /** Every place the page can show, for hover and cards on places not pinned on the map. */
   lookup?: PlaceSummary[] | null;
   hearted: Set<string>;

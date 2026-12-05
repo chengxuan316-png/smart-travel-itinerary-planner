@@ -7,13 +7,16 @@ import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
 import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
-import { ItineraryError, fetchCityPhoto, fetchItinerary, fetchPlaces } from './api/itineraryClient';
+import { ItineraryError, fetchCityPhoto, fetchItinerary, fetchPlaces, fetchRoutes } from './api/itineraryClient';
+import RoutePanel from './components/RoutePanel';
 import PlacePhoto from './components/PlacePhoto';
 import { FEATURED, placeQuery } from './data/locations';
 import type { Place } from './data/locations';
 import type {
   Choices,
   DayEdit,
+  DayRoute,
+  Stop,
   ItineraryResponse,
   PlaceSummary,
   PlanRequest,
@@ -50,11 +53,16 @@ function withoutReleased(edits: DayEdit[], response: ItineraryResponse): DayEdit
 }
 
 const placesCache = new Map<string, PlaceSummary[]>();
+const routesCache = new Map<string, DayRoute[]>();
 
 export default function App() {
   const [trip, setTrip] = useState<Trip>({ place: null, days: 3, mode: 'walking' });
   const [choices, setChoices] = useState<Choices>(DEFAULT_CHOICES);
   const [places, setPlaces] = useState<PlaceSummary[] | null>(null);
+  // One-day routes for the city, the ones chosen as days, and the one open.
+  const [routes, setRoutes] = useState<DayRoute[] | null>(null);
+  const [routeDays, setRouteDays] = useState<string[]>([]);
+  const [preview, setPreview] = useState<DayRoute | null>(null);
   const [placesError, setPlacesError] = useState<string | null>(null);
   const [hearted, setHearted] = useState<Set<string>>(new Set());
   // Places the traveller found by searching; the city's list lacks them.
@@ -92,6 +100,26 @@ export default function App() {
     observer.observe(bar);
     return () => observer.disconnect();
   }, [city]);
+
+  // Routes are built from the places, so they come a moment later; a city
+  // without them simply shows none.
+  useEffect(() => {
+    if (!city) return;
+    const key = `${city}|${trip.mode}`;
+    if (routesCache.has(key)) {
+      setRoutes(routesCache.get(key) ?? null);
+      return;
+    }
+    setRoutes(null);
+    const abort = new AbortController();
+    fetchRoutes(city, trip.mode, abort.signal)
+      .then((body) => {
+        routesCache.set(key, body.routes);
+        setRoutes(body.routes);
+      })
+      .catch(() => setRoutes([]));
+    return () => abort.abort();
+  }, [city, trip.mode]);
 
   // Load the city's places as soon as it is picked: exploring comes first.
   useEffect(() => {
@@ -160,6 +188,8 @@ export default function App() {
     setItinerary(null);
     setHearted(new Set());
     setOwnPlaces([]);
+    setRouteDays([]);
+    setPreview(null);
     setNotice(null);
     setFocusedDay(null);
     setError(null);
@@ -179,6 +209,7 @@ export default function App() {
       removed: [],
       added: [...hearted],
       extra_places: ownPlaces,
+      route_days: routeDays.slice(0, trip.days),
     });
   }
 
@@ -214,6 +245,45 @@ export default function App() {
         ? r.extra_places
         : [...r.extra_places.filter((p) => p.poi_id !== place.poi_id), place],
     }));
+  }
+
+  /** Take a route as a day of the trip, or give the day back. */
+  function toggleRoute(route: DayRoute) {
+    const chosen = routeDays.includes(route.id);
+    if (!chosen && routeDays.length >= trip.days) return;
+    const next = chosen ? routeDays.filter((id) => id !== route.id) : [...routeDays, route.id];
+    setRouteDays(next);
+    if (itinerary) resolveWith((r) => ({ ...r, route_days: next }));
+  }
+
+  /** Save one stop of a route to be planned like any other place. */
+  function toggleRouteStop(stop: Stop) {
+    const place: PlaceSummary = {
+      poi_id: stop.poi_id,
+      name: stop.name,
+      lat: stop.lat,
+      lng: stop.lng,
+      category: stop.category,
+      district: stop.district,
+      opening_hours: stop.opening_hours,
+      hours_estimated: stop.hours_estimated,
+      price_tier: stop.price_tier,
+      tags: stop.tags,
+      google_place_id: stop.google_place_id ?? null,
+      rating: null,
+      rating_count: null,
+      avg_stay_minutes: stop.avg_stay_minutes,
+    };
+    if (hearted.has(place.poi_id)) {
+      setHearted((h) => {
+        const next = new Set(h);
+        next.delete(place.poi_id);
+        return next;
+      });
+      setOwnPlaces((own) => own.filter((p) => p.poi_id !== place.poi_id));
+      return;
+    }
+    addOwn(place);
   }
 
   function undoAdd() {
@@ -413,6 +483,15 @@ export default function App() {
                 onRearrange={onRearrange}
                 onRelease={onRelease}
                 onRemove={onRemove}
+                onRemoveRoute={(id) => {
+                  const route = routes?.find((r) => r.id === id);
+                  if (route) toggleRoute(route);
+                  else {
+                    const next = routeDays.filter((r) => r !== id);
+                    setRouteDays(next);
+                    resolveWith((r) => ({ ...r, route_days: next }));
+                  }
+                }}
                 onRestoreRemoved={() => resolveWith((r) => ({ ...r, removed: [] }))}
                 onAddPlace={() => setIsAdding(true)}
                 onBack={() => {
@@ -421,7 +500,27 @@ export default function App() {
                 }}
               />
             ) : (
+              preview ? (
+                <RoutePanel
+                  route={preview}
+                  chosen={routeDays.includes(preview.id)}
+                  tripDays={trip.days}
+                  routeDaysUsed={routeDays.length}
+                  saved={hearted}
+                  hoveredId={hoveredId}
+                  onBack={() => setPreview(null)}
+                  onToggleRoute={toggleRoute}
+                  onToggleStop={toggleRouteStop}
+                  onHover={setHoveredId}
+                />
+              ) : (
               <ExplorePanel
+                routes={routes}
+                routeDays={routeDays}
+                onOpenRoute={(route) => {
+                  setPreview(route);
+                  window.scrollTo({ top: 0 });
+                }}
                 city={trip.place?.city ?? ''}
                 country={trip.place?.country ?? ''}
                 cityQuery={city ?? ''}
@@ -441,13 +540,18 @@ export default function App() {
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               />
+              )
             )}
           </div>
           <div className="results-map">
             <MapView
-              places={onMap}
+              places={preview && stage === 'explore' ? [] : onMap}
               lookup={places ? [...ownPlaces, ...places] : null}
-              itinerary={itinerary}
+              itinerary={
+                preview && stage === 'explore'
+                  ? { day_plans: [{ ...preview.day, day_index: 1 }] }
+                  : itinerary
+              }
               hearted={hearted}
               hoveredId={hoveredId}
               focusedDay={focusedDay}
@@ -463,9 +567,7 @@ export default function App() {
           <button type="button" onClick={plan} disabled={isPlanning}>
             {isPlanning
               ? 'Planning…'
-              : hearted.size > 0
-                ? `Plan ${trip.days} days with ${hearted.size} must-see${hearted.size === 1 ? '' : 's'}`
-                : `Plan ${trip.days} days`}
+              : planLabel(trip.days, hearted.size, routeDays.length)}
           </button>
         </div>
       )}
@@ -542,4 +644,12 @@ function describeAdd(
 function listOf(names: string[]): string {
   if (names.length <= 1) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+function planLabel(days: number, saved: number, routes: number): string {
+  const extras = [
+    saved > 0 ? `${saved} must-see${saved === 1 ? '' : 's'}` : '',
+    routes > 0 ? `${routes} route${routes === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  return `Plan ${days} days${extras.length ? ` with ${extras.join(' and ')}` : ''}`;
 }
