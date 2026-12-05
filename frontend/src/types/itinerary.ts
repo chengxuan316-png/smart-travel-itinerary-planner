@@ -9,8 +9,13 @@ export interface Preferences {
   tag_weights: Record<string, number>;
   must_visit: string[];
   exclude: string[];
-  budget_tier: string;
+  budget_tier: Budget;
+  day_start_minute: number;
+  day_end_minute: number;
 }
+
+export type Budget = 'free' | 'low' | 'medium' | 'high';
+export type TravelMode = 'walking' | 'driving' | 'cycling';
 
 export interface Stop {
   poi_id: string;
@@ -40,7 +45,27 @@ export interface DayEdit {
   pinned: string[];
 }
 
-/** A candidate that could not be fitted into the day, and why. */
+/** Corrections to what the parser understood; unset fields keep the parse. */
+export interface PreferenceOverrides {
+  daily_intensity_cap?: number;
+  budget_tier?: Budget;
+  day_start_minute?: number;
+  day_end_minute?: number;
+  tag_weights?: Record<string, number>;
+}
+
+/** Everything one solve is asked for. */
+export interface PlanRequest {
+  text: string;
+  days: number;
+  city: string;
+  travel_mode: TravelMode;
+  overrides: PreferenceOverrides;
+  day_edits: DayEdit[];
+  removed: string[];
+  added: string[];
+}
+
 export interface SkippedStop {
   poi_id: string;
   name: string;
@@ -48,12 +73,21 @@ export interface SkippedStop {
   reason: string;
 }
 
-/** A pin the planner had to let go because it conflicted with the others.
- *  The stop is then placed like any other: in `stops` unpinned, or `skipped`. */
+/** A pin the planner had to let go because it conflicted with the others. */
 export interface ReleasedPin {
   poi_id: string;
   name: string;
   reason: string;
+}
+
+export type LegMode = 'walk' | 'transit' | 'drive' | 'cycle';
+
+export interface Leg {
+  from_poi_id: string;
+  to_poi_id: string;
+  mode: LegMode;
+  minutes: number;
+  km: number;
 }
 
 /** GeoJSON LineString. Coordinates are [lng, lat] — the reverse of Stop. */
@@ -68,6 +102,7 @@ export interface DayPlan {
   stops: Stop[];
   skipped: SkippedStop[];
   released_pins: ReleasedPin[];
+  legs: Leg[];
   route_geojson: RouteGeometry | null;
   total_distance_km: number;
   total_travel_minutes: number;
@@ -85,34 +120,10 @@ export interface ItineraryMeta {
   tsp_method_per_day: Record<string, string>;
   /** "mapbox_matrix" when times are really routed, "haversine_estimate" otherwise. */
   travel_source: string;
-  travel_profile: string;
-  /** Which parser read the request. "mock_fallback" means a key is set but
-   *  the Claude call failed, so the keyword rules stood in. */
+  travel_profile: TravelMode;
   nlu_source: 'claude' | 'mock' | 'mock_fallback';
-  /** Where the places came from: the curated dataset or Google Places. */
   poi_source: 'local_dataset' | 'google_places' | 'provided';
-  /** The city those places cover. */
   poi_city: string;
-}
-
-export function poiLabel(meta: ItineraryMeta): string {
-  return meta.poi_source === 'google_places'
-    ? `Places in ${meta.poi_city} from Google Places · only those with opening hours`
-    : `Places from the curated ${meta.poi_city} dataset`;
-}
-
-const NLU_LABELS: Record<ItineraryMeta['nlu_source'], string> = {
-  claude: 'Request read by Claude',
-  mock: 'Request read by keyword rules (no API key set)',
-  mock_fallback: "Claude couldn't be reached, so keyword rules read the request",
-};
-
-export function nluLabel(meta: ItineraryMeta): string {
-  return NLU_LABELS[meta.nlu_source] ?? NLU_LABELS.mock;
-}
-
-export function isRoutedTravel(meta: ItineraryMeta): boolean {
-  return meta.travel_source === 'mapbox_matrix';
 }
 
 export interface ItineraryResponse {
@@ -121,18 +132,117 @@ export interface ItineraryResponse {
   meta: ItineraryMeta;
 }
 
-/** One colour per day, reused by the map and the itinerary cards so a
- *  route line and its card are unmistakably the same day. */
+export interface PlaceSummary {
+  poi_id: string;
+  name: string;
+  category: string;
+  district: string;
+  opening_hours: string;
+  hours_estimated: boolean;
+  price_tier: string;
+  tags: string[];
+}
+
+export interface PlacesResponse {
+  city: string;
+  source: string;
+  places: PlaceSummary[];
+}
+
+/* ---- presentation helpers ---------------------------------------------- */
+
+/** One colour per day, shared by the map and the day sections. Kept apart
+ *  from the accent so a route never reads as a button. */
 export const DAY_COLORS = [
-  '#e05252',
-  '#2f8f6b',
-  '#3b6fd4',
-  '#c9822b',
-  '#8a5bc4',
-  '#0f8ea8',
-  '#b5406f',
+  '#128C7E',
+  '#4C5BD4',
+  '#D98C12',
+  '#9B4DCA',
+  '#1A8FD6',
+  '#6E8B22',
+  '#C2457A',
 ] as const;
 
 export function dayColor(dayIndex: number): string {
   return DAY_COLORS[(dayIndex - 1) % DAY_COLORS.length];
+}
+
+export function isRoutedTravel(meta: ItineraryMeta): boolean {
+  return meta.travel_source === 'mapbox_matrix';
+}
+
+export const TRAVEL_MODES: { value: TravelMode; label: string; detail: string }[] = [
+  { value: 'walking', label: 'Walk + transit', detail: 'Walks short hops, takes transit when faster' },
+  { value: 'driving', label: 'Drive', detail: 'Self-drive between every stop' },
+  { value: 'cycling', label: 'Cycle', detail: 'Bike between every stop' },
+];
+
+export const LEG_LABELS: Record<LegMode, string> = {
+  walk: 'Walk',
+  transit: 'Transit',
+  drive: 'Drive',
+  cycle: 'Cycle',
+};
+
+export const BUDGETS: { value: Budget; label: string }[] = [
+  { value: 'free', label: 'Free only' },
+  { value: 'low', label: 'Budget' },
+  { value: 'medium', label: 'Mid-range' },
+  { value: 'high', label: 'Splurge' },
+];
+
+/** The interests the planner scores against (backend KNOWN_TAGS), with names people use. */
+export const INTERESTS: { tag: string; label: string }[] = [
+  { tag: 'shrine_temple', label: 'Temples & shrines' },
+  { tag: 'historic', label: 'History' },
+  { tag: 'museum', label: 'Museums' },
+  { tag: 'art', label: 'Art' },
+  { tag: 'park', label: 'Parks' },
+  { tag: 'nature', label: 'Nature' },
+  { tag: 'view', label: 'Views' },
+  { tag: 'cafe', label: 'Cafés' },
+  { tag: 'dessert', label: 'Desserts' },
+  { tag: 'food', label: 'Food' },
+  { tag: 'market', label: 'Markets' },
+  { tag: 'shopping', label: 'Shopping' },
+  { tag: 'nightlife', label: 'Nightlife' },
+  { tag: 'family-friendly', label: 'Family-friendly' },
+  { tag: 'quiet', label: 'Quiet spots' },
+  { tag: 'iconic', label: 'Icons' },
+  { tag: 'photo-spot', label: 'Photo spots' },
+  { tag: 'traditional', label: 'Traditional' },
+  { tag: 'contemporary', label: 'Contemporary' },
+  { tag: 'otaku-culture', label: 'Anime & otaku' },
+  { tag: 'local-favorite', label: 'Local favourites' },
+  { tag: 'upscale', label: 'Upscale' },
+];
+
+export function interestLabel(tag: string): string {
+  return INTERESTS.find((i) => i.tag === tag)?.label ?? tag.replace(/[-_]/g, ' ');
+}
+
+export function clock(minute: number): string {
+  const m = ((minute % 1440) + 1440) % 1440;
+  const h = minute === 1440 ? 24 : Math.floor(m / 60);
+  return `${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function toMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function duration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+export function nluLabel(meta: ItineraryMeta): string | null {
+  if (meta.nlu_source === 'mock_fallback') {
+    return "Claude couldn't be reached, so keyword rules read your request";
+  }
+  if (meta.nlu_source === 'mock') return 'Keyword rules read your request (no API key set)';
+  return null;
 }
