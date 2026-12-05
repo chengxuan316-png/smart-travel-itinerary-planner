@@ -194,7 +194,7 @@ def test_no_route_is_a_404_and_google_errors_a_502(monkeypatch):
     assert client.get("/api/transit", params=params).status_code == 404
     monkeypatch.setattr(google_routes.httpx, "post", FakeRoutes(body={"error": {"message": "Routes API not enabled"}}, status=403))
     response = client.get("/api/transit", params=params)
-    assert response.status_code == 502 and "not enabled" in response.json()["detail"]
+    assert response.status_code == 502 and "enable it" in response.json()["detail"]
 
 
 def test_transit_needs_a_key():

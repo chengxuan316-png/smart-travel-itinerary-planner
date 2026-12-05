@@ -156,6 +156,12 @@ def transit_route(
         )
     except httpx.HTTPError as error:
         raise RoutesApiError(f"could not reach Google Routes ({error})") from error
+    if response.status_code == 403:
+        # The usual cause: the key's project has Places but not Routes.
+        raise RoutesApiError(
+            "Transit directions need the Routes API: enable it for this Google key's "
+            "project (and allow it if the key is restricted to certain APIs)."
+        )
     if response.status_code != 200:
         try:
             message = response.json()["error"]["message"]
