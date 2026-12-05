@@ -13,7 +13,7 @@ itinerary itself.
 - LLM: Anthropic Claude API (NLU only)
 
 ## Current state
-**Phases 1 and 2 are complete.** The pipeline runs end to end: free text → preferences →
+**Phases 1, 2 and 3 are complete.** The pipeline runs end to end: free text → preferences →
 candidate filtering → day clustering → time-window scheduling → map and timed itinerary
 cards. Single city (Tokyo), from a local POI dataset.
 
@@ -21,7 +21,26 @@ Phase 2 delivered three things: a real travel-time matrix (`optimization/travel.
 walk-or-transit mode choice (`optimization/distance.py`), and time-window scheduling
 (`optimization/schedule.py`).
 
+Phase 3 delivered drag-and-pin re-solving: the traveller drags a stop within a day, which
+pins it, and the day is re-solved around the pins (`schedule.py` `DayArrangement`,
+`pipeline.py`, `frontend/src/components/DayCard.tsx`).
+
+**The NLU layer is now real too** (`nlu/claude_parser.py`), which closes the last gap in
+the original architecture: every layer is what it was meant to be.
+
 ### What is real
+- **The NLU parse.** `nlu/parser.py` is the entry point; it selects the Claude parser
+  when `ANTHROPIC_API_KEY` is set and the mock otherwise, and the Claude parser falls back
+  to the mock whenever its call fails. Claude reads one line of text
+  and fills preference fields — it chooses no places, orders nothing, schedules nothing.
+  `claude-haiku-4-5` at `temperature=0`: this is extraction, so sampling variety is pure
+  downside. Structured outputs constrain the response to a schema, so prose and markdown
+  fences are unrepresentable rather than merely discouraged — there is no JSON scraping
+  anywhere.
+  It infers a day window from genuine timing cues, direct or indirect: "not morning
+  people" and "slow mornings" push the start to 11:00, "out till late" the end to 23:00.
+  It infers nothing from company, budget, mood or interests — "with a toddler" says how
+  busy a day should be, not when it starts, and leaves the window unset.
 - **Travel times.** Mapbox Matrix API, walking profile, when `MAPBOX_TOKEN` is set. Day
   matrices are fetched concurrently and cached.
 - **Scheduling.** Days are solved as a TSP with time windows. Opening hours and the
@@ -31,14 +50,18 @@ walk-or-transit mode choice (`optimization/distance.py`), and time-window schedu
 - **Idle time is costed.** A soft penalty on how much of the day gets consumed, so the
   solver will not buy a stop with hours of dead waiting unless the request actually asked
   for it. Soft by design — it changes which feasible schedule wins, never feasibility.
+- **Drag and pin.** Pinned stops hold the rank the traveller gave them; unpinned stops are
+  re-optimized freely on either side. Edits travel with each request as `day_edits`, so
+  the server stores nothing.
 - **The map.** Verified against a real token: basemap, a coloured route line and numbered
   markers per day, sidebar-to-marker hover. Token in `frontend/.env.local` (gitignored).
 
 ### What is still approximated or mocked
-- **The NLU layer is a rule-based mock** (`nlu/mock_parser.py`) — the one piece of the
-  original architecture not yet real. It must keep running with **zero API keys
-  configured**. Swapping in a Claude call means returning the same `Preferences` shape;
-  nothing downstream should need to change.
+- **The rule-based mock parser is the NLU fallback** (`nlu/mock_parser.py`). It runs when
+  no `ANTHROPIC_API_KEY` is set, and whenever the Claude call fails (auth, rate limit,
+  network, refusal, schema or validation failure). It must keep working with **zero API
+  keys configured**, and both parsers must return the same `Preferences` shape so nothing
+  downstream can tell which one ran.
 - **Transit is a heuristic, not routing.** Mapbox has no transit profile, so legs where
   transit would beat walking are re-costed from distance at an assumed speed plus a
   station overhead. No timetables, stations or transfers. Real transit data is Phase 4.
@@ -53,7 +76,7 @@ walk-or-transit mode choice (`optimization/distance.py`), and time-window schedu
 backend/app/
   api/          routes.py (thin HTTP adapter), schemas.py (wire contract)
   models/       poi.py, preferences.py, hours.py
-  nlu/          mock_parser.py
+  nlu/          parser.py (entry point, picks one), claude_parser.py, mock_parser.py
   candidates/   filter.py — hard constraints + match scoring
   optimization/ distance.py, travel.py, clustering.py, tsp.py, schedule.py, pipeline.py
 backend/scripts/  run_clustering.py, run_tsp.py, run_schedule.py — standalone runners
@@ -113,8 +136,9 @@ change can be reverted.
 - Iterate in small steps: implement one module at a time, get it running and verified
   before continuing.
 - Explain the purpose before adding any new dependency.
-- Scope is single-city + local dataset, now through Phase 2 (real travel times and
-  time-window scheduling). Do not implement later-phase features early.
+- Scope is single-city + local dataset, now through Phase 3 (real travel times,
+  time-window scheduling, drag-and-pin re-solving, Claude NLU). Do not implement Phase 4
+  features early.
 
 ## Decisions that are easy to break by accident
 These look like bugs or oversights and are not. Changing any of them is a real decision,
@@ -164,9 +188,24 @@ not a cleanup.
 - **GeoJSON coordinates are `[lng, lat]`** — the reverse of `POI.lat/lng` used everywhere
   else. Mapbox requires it. Do not "fix" it.
 - **`days` is an explicit API field**, not only parsed from the text. It sets the cluster
-  count, and the rule-based parser is too fragile to be its only source.
+  count, and free-text parsing — Claude or the mock — is not reliable enough to be its
+  only source.
 - **`cluster_by_day` takes an unused `preferences` argument.** It is a deliberate seam for
   later must-visit and day-balancing logic.
+- **Pins are hard constraints, not preferences.** A pinned stop gets no disjunction, so the
+  solver cannot drop it, and its rank is enforced as precedence on arrival cumuls against
+  every other ranked stop in the day. Each precedence is relaxed by the horizon only when
+  the *other* stop is dropped — otherwise a dropped stop's leftover cumul makes the day
+  look infeasible.
+- **Order without pins carries no weight.** A `DayArrangement` with no pins is empty, so
+  re-solving an untouched day ignores whatever order the client sent back.
+- **`day_edits` are stateless and re-sent with every request.** Pins naming a stop that is
+  no longer in that day (the request changed and the days regrouped) are discarded rather
+  than constraining a solve they no longer describe.
+- **An unsatisfiable pin empties the day.** If the pins admit no feasible schedule,
+  `schedule_day` returns no stops and every POI in `dropped`, so the API reports the whole
+  day as skipped. Known limitation: it does not yet isolate and drop just the offending
+  pin.
 - **Must-visit POIs bypass budget and exclusion filters** and carry a large score bonus so
   they are never trimmed or displaced. An explicit request outranks an inferred constraint.
 
@@ -193,8 +232,6 @@ keeps the offline estimate within ~15% of real walking times instead of 4x optim
 
 ## Later phases (do NOT implement yet — recorded as direction only)
 - ~~Phase 2: time-window constraints (VRPTW via OR-Tools), real travel-time matrix~~ (done)
-- **Phase 3 — next up: drag-to-reorder + incremental re-optimization after locking a POI.**
-  The seam for it exists: `schedule_day` already solves one day in isolation from a POI
-  list, a travel matrix and preferences, so re-solving a single edited day is cheap.
-- Phase 4: live POI APIs, multi-city, user-preference embedding recommendations, real
+- ~~Phase 3: drag-to-reorder + re-optimization around pinned POIs~~ (done)
+- **Phase 4 — next up:** live POI APIs, multi-city, user-preference embedding recommendations, real
   transit data (replacing the mode-choice heuristic in `distance.py`)

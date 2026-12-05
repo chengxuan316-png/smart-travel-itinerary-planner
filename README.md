@@ -10,7 +10,8 @@ visit them in are all decided by classical algorithms.
         │
         ▼
   NLU  ─────────────►  {city, days, daily_intensity_cap, tag_weights,
-  (mock in Phase 1)     must_visit, exclude, budget_tier}
+  (Claude Haiku,        must_visit, exclude, budget_tier, day window}
+   mock fallback)
         │
         ▼
   Candidates  ───────►  hard constraints (budget, exclusions) + match scoring
@@ -32,7 +33,13 @@ visit them in are all decided by classical algorithms.
 
 Working end to end, single city (Tokyo), from a local POI dataset.
 
-- The NLU layer is a **rule-based mock** — no API key needed, no Claude call yet.
+- The NLU layer is **Claude Haiku** (`claude-haiku-4-5`, `temperature=0`, structured
+  outputs validated by Pydantic) when `ANTHROPIC_API_KEY` is set. It only fills preference
+  fields — it picks no places and orders nothing. Without a key, or if the call fails, a
+  rule-based mock parser takes over and everything downstream behaves the same.
+- The parser reads timing cues, direct or indirect ("not morning people", "out till
+  late"), into the traveller's day window, and infers nothing from company, budget or
+  mood.
 - Travel times are **real walking routes** from the Mapbox Matrix API when `MAPBOX_TOKEN`
   is set, and a calibrated straight-line estimate otherwise. The response and the UI say
   which was used.
@@ -42,8 +49,13 @@ Working end to end, single city (Tokyo), from a local POI dataset.
 - Legs where transit would beat walking are re-costed with a speed-and-overhead
   estimate. That is a mode-choice heuristic, not transit routing — no timetables or
   stations.
-- Not built yet, by design: drag-to-reorder, live POI APIs, real transit data,
-  multi-city. See `CLAUDE.md` for the phase roadmap.
+- **Drag and pin.** Dragging a stop within a day pins it at that rank; the other stops
+  are re-optimized around it (precedence constraints in OR-Tools). Pins are hard: if they
+  admit no feasible schedule, the whole day comes back as skipped rather than silently
+  ignoring a pin. Edits travel with the request as `day_edits`, so the server stays
+  stateless.
+- Not built yet, by design: live POI APIs, real transit data, multi-city. See
+  `CLAUDE.md` for the phase roadmap.
 
 ## Layout
 
@@ -64,7 +76,7 @@ be tested — and run — on its own.
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
-cp .env.example .env           # optional: add MAPBOX_TOKEN for real walking times
+cp .env.example .env           # optional: ANTHROPIC_API_KEY, MAPBOX_TOKEN
 uvicorn app.main:app --reload
 ```
 
@@ -79,7 +91,12 @@ npm run dev
 
 Then open http://localhost:5173.
 
-A Mapbox token is used in two places, and both are optional:
+Every key is optional; the app runs end to end with none of them.
+
+- `ANTHROPIC_API_KEY` in `backend/.env` turns on the Claude parser. Without it the
+  rule-based mock parses the request.
+
+A Mapbox token is used in two places:
 
 - `VITE_MAPBOX_TOKEN` in `frontend/.env.local` draws the map. Without it the map area
   explains how to add one; the itinerary is still solved and listed.
@@ -99,8 +116,18 @@ curl -X POST localhost:8000/api/itinerary \
 ```
 
 `days` is sent explicitly rather than only inferred from the text: it decides how many
-clusters the optimizer builds, and the rule-based parser is too fragile to be the sole
-source for a value the whole solve depends on.
+clusters the optimizer builds, and free-text parsing — LLM or rule-based — is not a
+reliable enough sole source for a value the whole solve depends on.
+
+To re-solve after the traveller rearranges a day, send the same request with
+`day_edits`: the day as it now reads, and the stops they pinned.
+
+```json
+{"text": "...", "days": 5,
+ "day_edits": [{"day_index": 2,
+                "order": ["senso-ji", "tokyo-skytree", "ueno-park"],
+                "pinned": ["tokyo-skytree"]}]}
+```
 
 The response includes a `meta` block reporting how the itinerary was produced — candidate
 counts, the clustering method, which solver ran on each day, and whether travel times
@@ -132,6 +159,7 @@ python scripts/run_schedule.py --district Shinjuku --text "Tokyo, early nights"
 cd backend && python -m pytest
 ```
 
-Covers the dataset, parser, filters, distance and mode choice, clustering (including the
-per-day cap and redistribution), TSP against brute-force optimal, time-window
-scheduling, and the API end to end.
+About 170 tests. They cover the dataset, both parsers (the Claude parser against a
+stubbed client — the suite clears API keys so it never makes a paid call), filters,
+distance and mode choice, clustering (including the per-day cap and redistribution), TSP
+against brute-force optimal, time-window scheduling with pins, and the API end to end.
