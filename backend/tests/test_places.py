@@ -1,0 +1,318 @@
+"""Google Places normalisation, fetching and city resolution — all offline.
+
+Every HTTP call is replaced with canned Text Search responses shaped like
+the documented API, so the suite never spends Places quota.
+"""
+
+import httpx
+import pytest
+
+from app.config import settings
+from app.nlu.claude_parser import KNOWN_TAGS
+from app.optimization.pipeline import build_itinerary
+from app.places import google_places
+from app.places.google_places import CATEGORIES, TYPE_TAGS, daily_window, to_poi
+from app.places.provider import (
+    SOURCE_GOOGLE,
+    SOURCE_LOCAL,
+    PlacesUnavailableError,
+    UnsupportedCityError,
+    places_for_city,
+)
+
+MUSEUM = CATEGORIES[0]
+
+
+def period(open_day, open_hm, close_day=None, close_hm=None):
+    oh, om = open_hm
+    result = {"open": {"day": open_day, "hour": oh, "minute": om}}
+    if close_hm is not None:
+        ch, cm = close_hm
+        result["close"] = {"day": open_day if close_day is None else close_day,
+                           "hour": ch, "minute": cm}
+    return result
+
+
+def week(open_hm, close_hm, days=range(7)):
+    return {"periods": [period(d, open_hm, d, close_hm) for d in days]}
+
+
+def place(place_id="ChIJabc123", name="Kyoto National Museum", lat=34.99, lng=135.77,
+          hours=None, **extra):
+    data = {
+        "id": place_id,
+        "displayName": {"text": name},
+        "location": {"latitude": lat, "longitude": lng},
+        "types": ["museum", "tourist_attraction"],
+        "addressComponents": [
+            {"longText": "Higashiyama Ward", "types": ["sublocality_level_1"]},
+            {"longText": "Kyoto", "types": ["locality"]},
+        ],
+        "businessStatus": "OPERATIONAL",
+        "regularOpeningHours": week((9, 30), (17, 0)) if hours is None else hours,
+    }
+    data.update(extra)
+    return data
+
+
+# --- opening hours -------------------------------------------------------------
+
+
+def test_regular_hours_become_one_window():
+    assert daily_window(week((9, 30), (17, 0))) == "09:30-17:00"
+
+
+def test_always_open_is_24_7():
+    assert daily_window({"periods": [period(0, (0, 0))]}) == "24/7"
+
+
+def test_past_midnight_wraps_like_the_dataset_does():
+    hours = {"periods": [period(d, (18, 0), (d + 1) % 7, (2, 0)) for d in range(7)]}
+    assert daily_window(hours) == "18:00-02:00"
+
+
+def test_closing_at_midnight_reads_24_00():
+    hours = {"periods": [period(d, (17, 0), (d + 1) % 7, (0, 0)) for d in range(7)]}
+    assert daily_window(hours) == "17:00-24:00"
+
+
+def test_the_most_common_window_wins_and_closed_days_are_ignored():
+    # Closed Monday, late on Friday: the usual Tuesday-Sunday hours win.
+    hours = week((9, 0), (17, 0), days=[0, 2, 3, 4, 6])
+    hours["periods"].append(period(5, (9, 0), 5, (20, 0)))
+    assert daily_window(hours) == "09:00-17:00"
+
+
+def test_a_lunch_break_keeps_the_longer_stretch():
+    periods = []
+    for d in range(7):
+        periods += [period(d, (11, 0), d, (14, 0)), period(d, (17, 0), d, (22, 0))]
+    assert daily_window({"periods": periods}) == "17:00-22:00"
+
+
+def test_no_periods_means_no_usable_hours():
+    assert daily_window({}) is None
+    assert daily_window({"periods": []}) is None
+
+
+# --- one place -> one POI ------------------------------------------------------
+
+
+def test_a_place_becomes_a_poi():
+    poi = to_poi(place(priceLevel="PRICE_LEVEL_MODERATE", userRatingCount=25_000),
+                 MUSEUM, "Kyoto")
+
+    assert poi.name == "Kyoto National Museum"
+    assert poi.category == "museum"
+    assert poi.opening_hours == "09:30-17:00"
+    assert poi.district == "Higashiyama Ward"
+    assert poi.price_tier == "medium"
+    assert {"museum", "indoor", "attraction", "iconic"} <= set(poi.tags)
+    assert poi.id.startswith("kyoto-national-museum-")
+
+
+def test_a_place_without_hours_is_dropped():
+    """The scheduler treats hours as hard constraints; none means unschedulable."""
+    no_hours = place()
+    del no_hours["regularOpeningHours"]
+    assert to_poi(no_hours, MUSEUM, "Kyoto") is None
+
+
+def test_a_closed_place_is_dropped():
+    assert to_poi(place(businessStatus="CLOSED_PERMANENTLY"), MUSEUM, "Kyoto") is None
+
+
+def test_unknown_price_uses_the_category_default():
+    assert to_poi(place(), MUSEUM, "Kyoto").price_tier == MUSEUM.default_price
+
+
+def test_every_emitted_tag_is_one_the_parser_can_ask_for():
+    """A tag outside the vocabulary would weight nothing, silently."""
+    emitted = {t for c in CATEGORIES for t in c.tags}
+    emitted |= {t for tags in TYPE_TAGS.values() for t in tags}
+    emitted.add("iconic")
+    assert emitted <= set(KNOWN_TAGS)
+
+
+# --- fetching -------------------------------------------------------------------
+
+
+class FakePlaces:
+    """Stands in for httpx.post: answers each query from a table, counts calls."""
+
+    def __init__(self, by_query=None, status=200):
+        self.by_query = by_query or {}
+        self.status = status
+        self.calls = []
+
+    def __call__(self, url, headers, json, timeout):
+        self.calls.append((json["textQuery"], headers["X-Goog-FieldMask"]))
+        request = httpx.Request("POST", url)
+        if self.status != 200:
+            body = {"error": {"code": self.status, "message": "API key not valid."}}
+            return httpx.Response(self.status, json=body, request=request)
+        places = self.by_query.get(json["textQuery"], [])
+        return httpx.Response(200, json={"places": places}, request=request)
+
+
+@pytest.fixture
+def live(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "google_places_api_key", "test-key")
+    monkeypatch.setattr(settings, "places_cache_dir", tmp_path)
+
+    def install(fake):
+        monkeypatch.setattr(google_places.httpx, "post", fake)
+        return fake
+
+    return install
+
+
+def kyoto_places():
+    return {
+        "museums in Kyoto": [place("m1", "Kyoto National Museum", 34.990, 135.773)],
+        "temples, shrines and churches in Kyoto": [
+            place("t1", "Kiyomizu-dera", 34.995, 135.785, types=["buddhist_temple"]),
+            place("t2", "Fushimi Inari", 34.967, 135.773, types=["place_of_worship"],
+                  regularOpeningHours={"periods": [period(0, (0, 0))]}),
+        ],
+        "parks and gardens in Kyoto": [
+            place("p1", "Maruyama Park", 35.003, 135.781, types=["park"]),
+            # Also found by the museum search: kept once, as a museum.
+            place("m1", "Kyoto National Museum", 34.990, 135.773),
+        ],
+        "top tourist attractions in Kyoto": [
+            # No hours: dropped.
+            {**place("x1", "Philosopher's Path", 35.02, 135.79),
+             "regularOpeningHours": None},
+            # Osaka, 40 km away: outside the city.
+            place("far", "Osaka Castle", 34.687, 135.526),
+        ],
+    }
+
+
+def test_a_city_is_fetched_once_per_category_with_the_enterprise_mask(live):
+    fake = live(FakePlaces(kyoto_places()))
+    google_places.fetch_city("Kyoto")
+
+    assert sorted(q for q, _ in fake.calls) == sorted(
+        c.query.format(city="Kyoto") for c in CATEGORIES
+    )
+    assert all("places.regularOpeningHours" in mask for _, mask in fake.calls)
+
+
+def test_results_are_deduplicated_filtered_and_kept_near_the_centre(live):
+    live(FakePlaces(kyoto_places()))
+    pois = google_places.fetch_city("Kyoto")
+
+    names = sorted(p.name for p in pois)
+    assert names == ["Fushimi Inari", "Kiyomizu-dera", "Kyoto National Museum", "Maruyama Park"]
+    museum = next(p for p in pois if p.name == "Kyoto National Museum")
+    assert museum.category == "museum"
+    inari = next(p for p in pois if p.name == "Fushimi Inari")
+    assert inari.opening_hours == "24/7"
+
+
+def test_a_second_fetch_comes_from_the_cache(live):
+    fake = live(FakePlaces(kyoto_places()))
+    google_places.fetch_city("Kyoto")
+    first = len(fake.calls)
+    google_places.fetch_city("Kyoto")
+    assert len(fake.calls) == first
+
+
+def test_a_stale_cache_is_refetched(live, monkeypatch):
+    fake = live(FakePlaces(kyoto_places()))
+    google_places.fetch_city("Kyoto")
+    monkeypatch.setattr(settings, "places_cache_ttl_hours", 0.0)
+    google_places.fetch_city("Kyoto")
+    assert len(fake.calls) == 2 * len(CATEGORIES)
+
+
+def test_an_api_error_carries_googles_message(live):
+    live(FakePlaces(status=403))
+    with pytest.raises(google_places.PlacesApiError, match="API key not valid"):
+        google_places.fetch_city("Kyoto")
+
+
+def test_a_failed_search_is_not_cached(live, tmp_path):
+    live(FakePlaces(status=500))
+    with pytest.raises(google_places.PlacesApiError):
+        google_places.fetch_city("Kyoto")
+    assert list(tmp_path.iterdir()) == []
+
+
+# --- choosing a source by city --------------------------------------------------
+
+
+def test_the_dataset_city_uses_the_local_dataset(tokyo_pois):
+    for name in ("Tokyo", "tokyo", "Tokyo, Japan", ""):
+        places = places_for_city(name)
+        assert places.source == SOURCE_LOCAL
+        assert len(places.pois) == len(tokyo_pois)
+
+
+def test_another_city_without_a_key_is_refused_not_answered_with_tokyo():
+    with pytest.raises(UnsupportedCityError, match="GOOGLE_PLACES_API_KEY"):
+        places_for_city("Paris")
+
+
+def test_another_city_with_a_key_comes_from_google(live):
+    live(FakePlaces(kyoto_places()))
+    places = places_for_city("Kyoto")
+    assert places.source == SOURCE_GOOGLE
+    assert places.city == "Kyoto"
+    assert len(places.pois) == 4
+
+
+def test_a_city_with_no_schedulable_places_is_unavailable(live):
+    live(FakePlaces({}))
+    with pytest.raises(PlacesUnavailableError, match="no places"):
+        places_for_city("Atlantis")
+
+
+def test_an_upstream_failure_is_unavailable_not_unsupported(live):
+    live(FakePlaces(status=500))
+    with pytest.raises(PlacesUnavailableError):
+        places_for_city("Kyoto")
+
+
+# --- through the pipeline and the API ---------------------------------------------
+
+
+def test_the_pipeline_plans_a_live_city(live):
+    live(FakePlaces(kyoto_places()))
+    body = build_itinerary("Kyoto, 1 day", 1).model_dump()
+
+    assert body["meta"]["poi_source"] == SOURCE_GOOGLE
+    assert body["meta"]["poi_city"] == "Kyoto"
+    scheduled = {s["name"] for d in body["day_plans"] for s in d["stops"]}
+    assert scheduled and scheduled <= {
+        "Fushimi Inari", "Kiyomizu-dera", "Kyoto National Museum", "Maruyama Park"
+    }
+
+
+def test_tokyo_reports_the_local_dataset():
+    body = build_itinerary("Tokyo, 2 days", 2).model_dump()
+    assert body["meta"]["poi_source"] == SOURCE_LOCAL
+    assert body["meta"]["poi_city"] == "Tokyo"
+
+
+def test_the_api_refuses_an_unsupported_city_with_a_reason():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    response = TestClient(app).post("/api/itinerary", json={"text": "Paris, 3 days", "days": 3})
+    assert response.status_code == 422
+    assert "Paris" in response.json()["detail"]
+
+
+def test_the_api_reports_an_upstream_failure_as_502(live):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    live(FakePlaces(status=500))
+    response = TestClient(app).post("/api/itinerary", json={"text": "Kyoto, 2 days", "days": 2})
+    assert response.status_code == 502
+    assert "Kyoto" in response.json()["detail"]

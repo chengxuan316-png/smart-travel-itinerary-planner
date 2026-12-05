@@ -139,6 +139,11 @@ class ItineraryMeta(BaseModel):
     #: or "mock_fallback" (a key is set but the Claude call failed). Reported
     #: because a fallback is otherwise indistinguishable from a working parse.
     nlu_source: str = "mock"
+    #: Where the POIs came from: "local_dataset", "google_places", or
+    #: "provided" when the caller passed its own (tests, scripts).
+    poi_source: str = "local_dataset"
+    #: The city the POIs cover.
+    poi_city: str = ""
 
 
 class ItineraryResponse(BaseModel):

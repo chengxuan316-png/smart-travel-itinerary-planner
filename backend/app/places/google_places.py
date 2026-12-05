@@ -1,0 +1,389 @@
+"""Live POIs for cities the local dataset does not cover, from Google Places.
+
+One Text Search per category ("museums in Kyoto", "parks and gardens in
+Kyoto", ...), each result normalised into the same `POI` the rest of the
+planner already understands. Nothing downstream knows the data is live.
+
+Three rules shape the normalisation:
+
+* **No opening hours, no POI.** The scheduler treats hours as hard
+  constraints, so a place without them cannot be scheduled honestly. It is
+  dropped rather than given invented hours.
+* **One daily window.** `POI.opening_hours` is a single "HH:MM-HH:MM" (or
+  "24/7"), with no weekdays. A place's window is the one it keeps on most of
+  the days it opens; days it is closed are ignored. A museum shut on Mondays
+  therefore schedules as open every day — a known simplification until trips
+  carry dates.
+* **Tags come only from the planner's vocabulary.** A tag no candidate scorer
+  knows weights nothing, so types are mapped onto existing tags, never passed
+  through.
+
+Opening hours, price level and rating are Enterprise-tier fields, which have
+the smallest free monthly allowance, so results are cached on disk. The
+cache is short-lived and gitignored: Google's terms limit how long Places
+content may be stored.
+"""
+
+import hashlib
+import json
+import logging
+import re
+import statistics
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import httpx
+
+from app.config import settings
+from app.models.poi import POI
+from app.optimization.distance import haversine_km
+
+logger = logging.getLogger(__name__)
+
+ENDPOINT = "https://places.googleapis.com/v1/places:searchText"
+
+#: Everything `to_poi` reads. The mask sets the SKU: opening hours, price
+#: level and rating make this an Enterprise Text Search request.
+FIELD_MASK = ",".join(
+    [
+        "places.id",
+        "places.displayName",
+        "places.location",
+        "places.types",
+        "places.addressComponents",
+        "places.businessStatus",
+        "places.regularOpeningHours",
+        "places.priceLevel",
+        "places.rating",
+        "places.userRatingCount",
+    ]
+)
+
+_TIMEOUT_SECONDS = 10.0
+_PAGE_SIZE = 20
+
+#: Results further than this from the middle of a city's results are
+#: dropped: a text search for "markets in Kyoto" can surface a market an
+#: hour away, and one far stop drags a whole KMeans cluster with it.
+MAX_KM_FROM_CENTRE = 20.0
+
+#: Review count at which a place is treated as one of the city's sights.
+ICONIC_REVIEW_COUNT = 10_000
+
+
+@dataclass(frozen=True)
+class Category:
+    """One Text Search, and how its results become POIs."""
+
+    name: str
+    query: str
+    tags: Tuple[str, ...]
+    #: Used when Google reports no price level for a result.
+    default_price: str
+    avg_stay_minutes: int
+
+
+#: Specific categories first: a place found by several searches keeps the
+#: first category that found it, so a temple is a temple, not an "attraction".
+CATEGORIES: Tuple[Category, ...] = (
+    Category("museum", "museums in {city}", ("museum", "indoor"), "medium", 90),
+    Category("shrine_temple", "temples, shrines and churches in {city}",
+             ("historic",), "free", 45),
+    Category("park", "parks and gardens in {city}",
+             ("park", "nature", "outdoor"), "free", 60),
+    Category("viewpoint", "observation decks and viewpoints in {city}",
+             ("view", "photo-spot"), "medium", 60),
+    Category("market", "markets in {city}", ("market", "food"), "low", 60),
+    Category("cafe", "popular cafes in {city}", ("cafe",), "low", 45),
+    Category("nightlife", "nightlife and bars in {city}", ("nightlife",), "medium", 90),
+    Category("shopping", "shopping streets and malls in {city}", ("shopping",), "medium", 60),
+    Category("landmark", "top tourist attractions in {city}",
+             ("attraction", "photo-spot"), "low", 45),
+)
+
+#: Google place types onto the planner's tag vocabulary. Every value must be
+#: a tag the parser can emit (tests check this against `KNOWN_TAGS`).
+TYPE_TAGS: Dict[str, Tuple[str, ...]] = {
+    "art_gallery": ("art",),
+    "art_museum": ("art", "museum"),
+    "museum": ("museum",),
+    "history_museum": ("historic", "museum"),
+    "park": ("park", "nature"),
+    "national_park": ("park", "nature"),
+    "garden": ("park", "nature"),
+    "botanical_garden": ("park", "nature"),
+    "zoo": ("family-friendly", "attraction"),
+    "aquarium": ("family-friendly", "attraction", "indoor"),
+    "amusement_park": ("family-friendly", "attraction"),
+    "cafe": ("cafe",),
+    "coffee_shop": ("cafe",),
+    "bakery": ("dessert",),
+    "dessert_shop": ("dessert",),
+    "ice_cream_shop": ("dessert",),
+    "market": ("market",),
+    "farmers_market": ("market", "food"),
+    "shopping_mall": ("shopping", "indoor"),
+    "department_store": ("shopping", "indoor"),
+    "night_club": ("nightlife",),
+    "bar": ("nightlife",),
+    "observation_deck": ("view",),
+    "historical_landmark": ("historic",),
+    "historical_place": ("historic",),
+    "tourist_attraction": ("attraction",),
+    "place_of_worship": ("historic",),
+    "church": ("historic",),
+    "hindu_temple": ("historic",),
+    "buddhist_temple": ("historic",),
+    "mosque": ("historic",),
+    "synagogue": ("historic",),
+}
+
+PRICE_LEVELS = {
+    "PRICE_LEVEL_FREE": "free",
+    "PRICE_LEVEL_INEXPENSIVE": "low",
+    "PRICE_LEVEL_MODERATE": "medium",
+    "PRICE_LEVEL_EXPENSIVE": "high",
+    "PRICE_LEVEL_VERY_EXPENSIVE": "high",
+}
+
+#: Address component types, most specific first, that name a neighbourhood
+#: well enough to label a day with.
+_DISTRICT_TYPES = ("sublocality_level_1", "neighborhood", "sublocality", "locality")
+
+_MINUTES_PER_DAY = 24 * 60
+_MINUTES_PER_WEEK = 7 * _MINUTES_PER_DAY
+
+
+class PlacesApiError(Exception):
+    """Google Places could not be queried."""
+
+
+def is_available() -> bool:
+    return bool(settings.google_places_api_key)
+
+
+# --- opening hours -----------------------------------------------------------
+
+
+def _week_minute(point: dict) -> int:
+    return (
+        point.get("day", 0) * _MINUTES_PER_DAY
+        + point.get("hour", 0) * 60
+        + point.get("minute", 0)
+    )
+
+
+def daily_window(opening_hours: dict) -> Optional[str]:
+    """Google's weekly periods as one "HH:MM-HH:MM" or "24/7", or None.
+
+    None means no usable hours — never open, or nothing reported — and the
+    caller drops the place.
+    """
+    periods = opening_hours.get("periods") or []
+    if not periods:
+        return None
+
+    per_day: Dict[int, Tuple[int, int]] = {}
+    for period in periods:
+        opens, closes = period.get("open"), period.get("close")
+        if opens is None:
+            continue
+        if closes is None:
+            # Google's encoding of "always open": opens Sunday 00:00, no close.
+            if _week_minute(opens) == 0:
+                return "24/7"
+            continue
+
+        start = _week_minute(opens)
+        end = _week_minute(closes)
+        if end <= start:
+            end += _MINUTES_PER_WEEK  # wraps past Saturday night
+        length = end - start
+        if length >= _MINUTES_PER_DAY:
+            return "24/7"
+
+        day = opens.get("day", 0)
+        window = (start - day * _MINUTES_PER_DAY, start - day * _MINUTES_PER_DAY + length)
+        # A lunch break splits a day in two; keep its longest stretch.
+        if day not in per_day or length > per_day[day][1] - per_day[day][0]:
+            per_day[day] = window
+
+    if not per_day:
+        return None
+
+    counts = Counter(per_day.values())
+    opens_at, closes_at = max(counts, key=lambda w: (counts[w], w[1] - w[0]))
+    close_text = (
+        "24:00" if closes_at == _MINUTES_PER_DAY else _clock(closes_at % _MINUTES_PER_DAY)
+    )
+    return f"{_clock(opens_at)}-{close_text}"
+
+
+def _clock(minute: int) -> str:
+    return f"{minute // 60:02d}:{minute % 60:02d}"
+
+
+# --- one place -> one POI ----------------------------------------------------
+
+
+def _slug(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug or "place"
+
+
+def _district(components: Sequence[dict]) -> Optional[str]:
+    for wanted in _DISTRICT_TYPES:
+        for component in components:
+            if wanted in component.get("types", []):
+                return component.get("longText") or component.get("shortText")
+    return None
+
+
+def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
+    """Normalise one Text Search result, or None if it cannot be scheduled."""
+    if place.get("businessStatus") not in (None, "OPERATIONAL"):
+        return None
+    hours = daily_window(place.get("regularOpeningHours") or {})
+    if hours is None:
+        return None
+
+    location = place.get("location") or {}
+    name = (place.get("displayName") or {}).get("text")
+    place_id = place.get("id")
+    if not name or not place_id or "latitude" not in location:
+        return None
+
+    tags = set(category.tags)
+    for place_type in place.get("types", []):
+        tags.update(TYPE_TAGS.get(place_type, ()))
+    if (place.get("userRatingCount") or 0) >= ICONIC_REVIEW_COUNT:
+        tags.add("iconic")
+
+    return POI(
+        # Readable, and unique enough: the place id suffix separates two
+        # branches of the same café.
+        id=f"{_slug(name)}-{_slug(place_id)[-6:]}",
+        name=name,
+        lat=location["latitude"],
+        lng=location["longitude"],
+        district=_district(place.get("addressComponents") or []) or city,
+        category=category.name,
+        tags=sorted(tags),
+        opening_hours=hours,
+        avg_stay_minutes=category.avg_stay_minutes,
+        price_tier=PRICE_LEVELS.get(place.get("priceLevel"), category.default_price),
+    )
+
+
+# --- fetching ----------------------------------------------------------------
+
+
+def _cache_path(query: str) -> Path:
+    digest = hashlib.sha1(query.lower().encode("utf-8")).hexdigest()[:16]
+    return Path(settings.places_cache_dir) / f"{digest}.json"
+
+
+def _read_cache(query: str) -> Optional[List[dict]]:
+    path = _cache_path(query)
+    if not path.exists():
+        return None
+    try:
+        cached = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    age_hours = (time.time() - cached.get("fetched_at", 0)) / 3600
+    if age_hours > settings.places_cache_ttl_hours:
+        return None
+    return cached.get("places", [])
+
+
+def _write_cache(query: str, places: List[dict]) -> None:
+    path = _cache_path(query)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"query": query, "fetched_at": time.time(), "places": places}),
+            encoding="utf-8",
+        )
+    except OSError as error:
+        # A cache that cannot be written costs money, not correctness.
+        logger.warning("Could not cache Places results (%s)", error)
+
+
+def _search(query: str) -> List[dict]:
+    """One Text Search page, from the cache when it is fresh."""
+    cached = _read_cache(query)
+    if cached is not None:
+        return cached
+
+    try:
+        response = httpx.post(
+            ENDPOINT,
+            headers={
+                "X-Goog-Api-Key": settings.google_places_api_key or "",
+                "X-Goog-FieldMask": FIELD_MASK,
+            },
+            json={"textQuery": query, "pageSize": _PAGE_SIZE, "languageCode": "en"},
+            timeout=_TIMEOUT_SECONDS,
+        )
+    except httpx.HTTPError as error:
+        raise PlacesApiError(f"could not reach Google Places ({error})") from error
+
+    if response.status_code != 200:
+        try:
+            message = response.json()["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            message = response.text[:200]
+        raise PlacesApiError(f"Google Places answered {response.status_code}: {message}")
+
+    places = response.json().get("places", [])
+    _write_cache(query, places)
+    return places
+
+
+def _near_the_centre(pois: List[POI]) -> List[POI]:
+    if len(pois) < 3:
+        return pois
+    centre = (
+        statistics.median(p.lat for p in pois),
+        statistics.median(p.lng for p in pois),
+    )
+    return [
+        p for p in pois
+        if haversine_km(centre[0], centre[1], p.lat, p.lng) <= MAX_KM_FROM_CENTRE
+    ]
+
+
+def fetch_city(city: str) -> List[POI]:
+    """Schedulable POIs for a city, one search per category.
+
+    Raises PlacesApiError if any search fails: a city planned from half its
+    categories would look complete and not be.
+    """
+    queries = [category.query.format(city=city) for category in CATEGORIES]
+    with ThreadPoolExecutor(max_workers=len(queries)) as pool:
+        results = list(pool.map(_search, queries))
+
+    seen: Dict[str, POI] = {}
+    dropped = 0
+    for category, places in zip(CATEGORIES, results):
+        for place in places:
+            place_id = place.get("id")
+            if not place_id or place_id in seen:
+                continue
+            poi = to_poi(place, category, city)
+            if poi is None:
+                dropped += 1
+                continue
+            seen[place_id] = poi
+
+    pois = _near_the_centre(list(seen.values()))
+    logger.info(
+        "Google Places: %d POIs for %s (%d without usable hours dropped)",
+        len(pois), city, dropped,
+    )
+    return pois

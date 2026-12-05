@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_ROOT / ".env", extra="ignore")
 
     poi_data_path: Path = REPO_ROOT / "data" / "tokyo_pois.json"
+    #: The city the local dataset covers. Requests for it use the dataset;
+    #: any other city needs live data from Google Places.
+    poi_dataset_city: str = "Tokyo"
     cors_origins: List[str] = ["http://localhost:5173"]
     anthropic_api_key: Optional[str] = None
     #: Model for the NLU parse. A one-line extraction, so the small fast
@@ -22,6 +25,14 @@ class Settings(BaseSettings):
     mapbox_token: Optional[str] = None
     #: Mapbox routing profile: walking, cycling, or driving.
     travel_profile: str = "walking"
+
+    #: Enables cities beyond the local dataset, from Google Places Text
+    #: Search. Without it, only `poi_dataset_city` can be planned.
+    google_places_api_key: Optional[str] = None
+    places_cache_dir: Path = BACKEND_ROOT / ".cache" / "places"
+    #: Short on purpose: Google's terms limit how long Places content may be
+    #: stored. Long enough that re-planning a city does not pay again.
+    places_cache_ttl_hours: float = 24.0
 
 
 settings = Settings()

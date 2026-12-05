@@ -22,9 +22,10 @@ from app.api.schemas import (
 from app.candidates.filter import filter_pois
 from app.config import settings
 from app.models.hours import format_minutes
-from app.models.poi import POI, load_pois
+from app.models.poi import POI
 from app.models.preferences import Preferences
 from app.nlu.parser import parse_with_source
+from app.places.provider import places_for_city
 from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
     SOURCE_ESTIMATE,
@@ -172,9 +173,16 @@ def build_itinerary(
     to the configured one. `day_edits` carries the traveller's own
     rearrangements, which are re-applied on top of a fresh solve.
     """
-    dataset = pois if pois is not None else load_pois()
-
     preferences, nlu_source = parse_with_source(text, days=days)
+
+    # The city decides the dataset: the curated one for its own city, live
+    # data for any other. Raises PlacesError rather than planning the wrong
+    # city. Callers that pass `pois` (tests, scripts) skip the lookup.
+    if pois is not None:
+        dataset, poi_source, poi_city = pois, "provided", preferences.city
+    else:
+        places = places_for_city(preferences.city)
+        dataset, poi_source, poi_city = places.pois, places.source, places.city
     candidates = filter_pois(dataset, preferences)
     clustered = cluster_by_day(candidates, preferences.days, preferences)
 
@@ -266,5 +274,7 @@ def build_itinerary(
             ),
             travel_profile=settings.travel_profile,
             nlu_source=nlu_source,
+            poi_source=poi_source,
+            poi_city=poi_city,
         ),
     )
