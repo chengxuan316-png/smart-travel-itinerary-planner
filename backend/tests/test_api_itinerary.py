@@ -431,3 +431,101 @@ def test_the_response_says_which_parser_ran(client):
     """The suite runs without a key, so the mock is reported, by design."""
     body = client.post("/api/itinerary", json={"text": REFERENCE, "days": 5}).json()
     assert body["meta"]["nlu_source"] == "mock"
+
+
+# --- explicit choices: city, travel mode, overrides, added and removed --------
+
+
+def _post(client, **body):
+    payload = {"text": "relaxed, temples and parks", "days": 2, **body}
+    response = client.post("/api/itinerary", json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_a_picked_city_wins_over_the_text(client):
+    """The location menus set the city; prose naming another must not."""
+    body = _post(client, text="Paris, 2 days", city="Tokyo")
+    assert body["preferences"]["city"] == "Tokyo"
+    assert body["meta"]["poi_source"] == "local_dataset"
+
+
+def test_a_picked_unsupported_city_is_refused(client):
+    response = client.post("/api/itinerary", json={"text": "", "days": 2, "city": "Lima"})
+    assert response.status_code == 422
+    assert "Lima" in response.json()["detail"]
+
+
+def test_walking_legs_are_walk_or_transit_and_add_up(client):
+    body = _post(client)
+    for day in body["day_plans"]:
+        assert len(day["legs"]) == max(0, len(day["stops"]) - 1)
+        ids = [s["poi_id"] for s in day["stops"]]
+        assert [l["from_poi_id"] for l in day["legs"]] == ids[:-1]
+        assert [l["to_poi_id"] for l in day["legs"]] == ids[1:]
+        for leg in day["legs"]:
+            assert leg["mode"] in ("walk", "transit")
+    assert body["meta"]["travel_profile"] == "walking"
+
+
+def test_driving_legs_are_driven(client):
+    body = _post(client, travel_mode="driving")
+    legs = [l for d in body["day_plans"] for l in d["legs"]]
+    assert legs and all(l["mode"] == "drive" for l in legs)
+    assert body["meta"]["travel_profile"] == "driving"
+
+
+def test_an_unknown_travel_mode_is_rejected(client):
+    response = client.post("/api/itinerary", json={"text": "", "days": 2, "travel_mode": "teleport"})
+    assert response.status_code == 422
+
+
+def test_overrides_win_over_the_parse(client):
+    body = _post(client, overrides={
+        "daily_intensity_cap": 2, "budget_tier": "free",
+        "day_start_minute": 600, "day_end_minute": 1080,
+        "tag_weights": {"museum": 3.0},
+    })
+    prefs = body["preferences"]
+    assert prefs["daily_intensity_cap"] == 2
+    assert prefs["budget_tier"] == "free"
+    assert (prefs["day_start_minute"], prefs["day_end_minute"]) == (600, 1080)
+    assert prefs["tag_weights"] == {"museum": 3.0}
+    assert all(len(d["stops"]) <= 2 for d in body["day_plans"])
+
+
+def test_an_inverted_override_window_is_rejected(client):
+    response = client.post("/api/itinerary", json={
+        "text": "", "days": 2, "overrides": {"day_start_minute": 1000, "day_end_minute": 600},
+    })
+    assert response.status_code == 422
+    assert "don't work together" in response.json()["detail"]
+
+
+def test_a_removed_place_is_never_planned(client):
+    first = _post(client)
+    gone = first["day_plans"][0]["stops"][0]["poi_id"]
+    body = _post(client, removed=[gone])
+    planned = {s["poi_id"] for d in body["day_plans"] for s in d["stops"]}
+    skipped = {s["poi_id"] for d in body["day_plans"] for s in d["skipped"]}
+    assert gone not in planned | skipped
+
+
+def test_an_added_place_is_planned(client):
+    body = _post(client, text="relaxed, cafes", added=["tokyo-national-museum"])
+    planned = {s["poi_id"] for d in body["day_plans"] for s in d["stops"]}
+    assert "tokyo-national-museum" in planned
+    assert "tokyo-national-museum" in body["preferences"]["must_visit"]
+
+
+def test_the_places_endpoint_lists_a_citys_candidates(client, tokyo_pois):
+    body = client.get("/api/places", params={"city": "Tokyo"}).json()
+    assert body["source"] == "local_dataset"
+    assert len(body["places"]) == len(tokyo_pois)
+    names = [p["name"] for p in body["places"]]
+    assert names == sorted(names, key=str.lower)
+
+
+def test_the_places_endpoint_refuses_an_unsupported_city(client):
+    response = client.get("/api/places", params={"city": "Lima"})
+    assert response.status_code == 422

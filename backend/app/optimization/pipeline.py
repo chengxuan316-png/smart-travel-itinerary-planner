@@ -13,6 +13,8 @@ from app.api.schemas import (
     DayEdit,
     DayPlan,
     ItineraryMeta,
+    Leg,
+    PreferenceOverrides,
     ItineraryResponse,
     ReleasedPin,
     RouteGeometry,
@@ -20,7 +22,6 @@ from app.api.schemas import (
     Stop,
 )
 from app.candidates.filter import filter_pois
-from app.config import settings
 from app.models.hours import format_minutes
 from app.models.poi import POI
 from app.models.preferences import Preferences
@@ -30,6 +31,7 @@ from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
     SOURCE_ESTIMATE,
     build_travel_matrices,
+    leg_mode,
     path_totals,
 )
 from app.optimization.schedule import (
@@ -162,19 +164,74 @@ def _route_geometry(ordered: List[POI]) -> Optional[RouteGeometry]:
     return RouteGeometry(coordinates=[[poi.lng, poi.lat] for poi in ordered])
 
 
+class InvalidOverridesError(ValueError):
+    """The traveller's corrections do not form a valid set of preferences."""
+
+
+def _apply_overrides(
+    preferences: Preferences,
+    city: Optional[str],
+    overrides: Optional[PreferenceOverrides],
+    added: Sequence[str],
+) -> Preferences:
+    """The parse, corrected by what the traveller set explicitly.
+
+    Rebuilt through the model so a corrected day window is validated like a
+    parsed one.
+    """
+    fields = preferences.model_dump()
+    if city and city.strip():
+        fields["city"] = city.strip()
+    if overrides is not None:
+        fields.update(overrides.model_dump(exclude_none=True))
+    if added:
+        # An id matches only its own POI through the filter's term matching.
+        fields["must_visit"] = list(dict.fromkeys([*fields["must_visit"], *added]))
+    try:
+        return Preferences(**fields)
+    except ValueError as error:
+        # A day ending before it starts, typically: one bound overridden
+        # against a parsed other. The traveller can fix it, so say so.
+        raise InvalidOverridesError(f"Those settings don't work together: {error}") from error
+
+
+def _legs(day_stops, position: Dict[str, int], matrix, profile: str) -> List[Leg]:
+    legs = []
+    for here, there in zip(day_stops, day_stops[1:]):
+        a, b = position[here.poi.id], position[there.poi.id]
+        legs.append(
+            Leg(
+                from_poi_id=here.poi.id,
+                to_poi_id=there.poi.id,
+                mode=leg_mode(matrix, a, b, profile),
+                minutes=round(matrix.minutes[a][b]),
+                km=round(matrix.kilometres[a][b], 2),
+            )
+        )
+    return legs
+
+
 def build_itinerary(
     text: str,
     days: int,
     pois: Optional[List[POI]] = None,
     day_edits: Sequence[DayEdit] = (),
+    city: Optional[str] = None,
+    travel_mode: str = "walking",
+    overrides: Optional[PreferenceOverrides] = None,
+    removed: Sequence[str] = (),
+    added: Sequence[str] = (),
 ) -> ItineraryResponse:
     """Turn a free-text request into a solved, day-by-day itinerary.
 
     `pois` can be supplied to run against a different dataset; it defaults
     to the configured one. `day_edits` carries the traveller's own
-    rearrangements, which are re-applied on top of a fresh solve.
+    rearrangements, which are re-applied on top of a fresh solve. `city`,
+    `overrides`, `removed` and `added` are the traveller's explicit choices
+    and win over anything parsed from `text`.
     """
-    preferences, nlu_source = parse_with_source(text, days=days)
+    parsed, nlu_source = parse_with_source(text, days=days)
+    preferences = _apply_overrides(parsed, city, overrides, added)
 
     # The city decides the dataset: the curated one for its own city, live
     # data for any other. Raises PlacesError rather than planning the wrong
@@ -184,6 +241,9 @@ def build_itinerary(
     else:
         places = places_for_city(preferences.city)
         dataset, poi_source, poi_city = places.pois, places.source, places.city
+    if removed:
+        gone = set(removed)
+        dataset = [poi for poi in dataset if poi.id not in gone]
     candidates = filter_pois(dataset, preferences)
     clustered = cluster_by_day(candidates, preferences.days, preferences)
 
@@ -199,7 +259,8 @@ def build_itinerary(
     # Fetched together: the round trips are independent, and doing them one
     # day at a time dominated the response.
     matrices = build_travel_matrices(
-        [[(poi.lat, poi.lng) for poi in clustered[day]] for day in day_order]
+        [[(poi.lat, poi.lng) for poi in clustered[day]] for day in day_order],
+        profile=travel_mode,
     )
 
     for day_index, matrix in zip(day_order, matrices):
@@ -241,6 +302,7 @@ def build_itinerary(
                 released_pins=[
                     _to_released(poi, arrangement) for poi in day.released_pins
                 ],
+                legs=_legs(day.stops, position, matrix, travel_mode),
                 route_geojson=_route_geometry(ordered),
                 total_distance_km=round(distance_km, 2),
                 total_travel_minutes=round(day.travel_minutes),
@@ -273,7 +335,7 @@ def build_itinerary(
                 if not travel_sources or SOURCE_ESTIMATE in travel_sources
                 else sorted(travel_sources)[0]
             ),
-            travel_profile=settings.travel_profile,
+            travel_profile=travel_mode,
             nlu_source=nlu_source,
             poi_source=poi_source,
             poi_city=poi_city,

@@ -6,6 +6,8 @@ mirrors them.
 
 from typing import Dict, List, Optional
 
+from typing_extensions import Literal
+
 from pydantic import BaseModel, Field
 
 from app.models.preferences import Preferences
@@ -28,6 +30,25 @@ class DayEdit(BaseModel):
     pinned: List[str] = Field(default_factory=list, max_length=50)
 
 
+TravelMode = Literal["walking", "driving", "cycling"]
+
+
+class PreferenceOverrides(BaseModel):
+    """Corrections to what the parser understood, set field by field.
+
+    The client shows the parsed preferences as editable chips; whatever the
+    traveller changes comes back here and wins over the parse. Unset fields
+    keep the parsed value.
+    """
+
+    daily_intensity_cap: Optional[int] = Field(default=None, ge=1, le=12)
+    budget_tier: Optional[Literal["free", "low", "medium", "high"]] = None
+    day_start_minute: Optional[int] = Field(default=None, ge=0, le=1440)
+    day_end_minute: Optional[int] = Field(default=None, ge=0, le=1440)
+    #: Replaces the parsed interests wholesale when set.
+    tag_weights: Optional[Dict[str, float]] = None
+
+
 class ItineraryRequest(BaseModel):
     """A free-text trip request.
 
@@ -40,6 +61,17 @@ class ItineraryRequest(BaseModel):
     text: str = Field(default="", max_length=2000)
     days: int = Field(ge=1, le=14)
     day_edits: List[DayEdit] = Field(default_factory=list, max_length=14)
+    #: The city picked from the location menus. Wins over any city in
+    #: `text`, so a picked city is never re-read from prose.
+    city: Optional[str] = Field(default=None, max_length=100)
+    #: How the traveller gets between stops. "walking" also takes transit
+    #: where it beats walking; "driving" and "cycling" are taken literally.
+    travel_mode: TravelMode = "walking"
+    overrides: Optional[PreferenceOverrides] = None
+    #: POI ids the traveller removed: never planned.
+    removed: List[str] = Field(default_factory=list, max_length=100)
+    #: POI ids the traveller added: planned as must-visits.
+    added: List[str] = Field(default_factory=list, max_length=50)
 
 
 class Stop(BaseModel):
@@ -106,12 +138,25 @@ class ReleasedPin(BaseModel):
     reason: str
 
 
+class Leg(BaseModel):
+    """The trip from one stop to the next."""
+
+    from_poi_id: str
+    to_poi_id: str
+    #: "walk", "transit", "drive" or "cycle". In walking mode a leg is
+    #: "transit" where the transit estimate beats the walk.
+    mode: str
+    minutes: int
+    km: float
+
+
 class DayPlan(BaseModel):
     day_index: int
     district_label: str
     stops: List[Stop]
     skipped: List[SkippedStop] = Field(default_factory=list)
     released_pins: List[ReleasedPin] = Field(default_factory=list)
+    legs: List[Leg] = Field(default_factory=list)
     route_geojson: Optional[RouteGeometry] = None
     total_distance_km: float
     total_travel_minutes: int
@@ -146,6 +191,25 @@ class ItineraryMeta(BaseModel):
     poi_source: str = "local_dataset"
     #: The city the POIs cover.
     poi_city: str = ""
+
+
+class PlaceSummary(BaseModel):
+    """A candidate the traveller can add, for the add-a-place search."""
+
+    poi_id: str
+    name: str
+    category: str
+    district: str
+    opening_hours: str
+    hours_estimated: bool
+    price_tier: str
+    tags: List[str]
+
+
+class PlacesResponse(BaseModel):
+    city: str
+    source: str
+    places: List[PlaceSummary]
 
 
 class ItineraryResponse(BaseModel):

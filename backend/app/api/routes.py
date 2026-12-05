@@ -1,9 +1,18 @@
 from fastapi import APIRouter, HTTPException
 
-from app.api.schemas import ItineraryRequest, ItineraryResponse
+from app.api.schemas import (
+    ItineraryRequest,
+    ItineraryResponse,
+    PlaceSummary,
+    PlacesResponse,
+)
 from app.optimization.clustering import InsufficientCandidatesError
-from app.optimization.pipeline import build_itinerary
-from app.places.provider import PlacesUnavailableError, UnsupportedCityError
+from app.optimization.pipeline import InvalidOverridesError, build_itinerary
+from app.places.provider import (
+    PlacesUnavailableError,
+    UnsupportedCityError,
+    places_for_city,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -18,11 +27,20 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
     """Solve an itinerary for a free-text request."""
     try:
         return build_itinerary(
-            request.text, request.days, day_edits=request.day_edits
+            request.text,
+            request.days,
+            day_edits=request.day_edits,
+            city=request.city,
+            travel_mode=request.travel_mode,
+            overrides=request.overrides,
+            removed=request.removed,
+            added=request.added,
         )
     except InsufficientCandidatesError as error:
         # The request is well-formed but unsatisfiable — the filters left
         # too few places to fill the requested days.
+        raise HTTPException(status_code=422, detail=str(error))
+    except InvalidOverridesError as error:
         raise HTTPException(status_code=422, detail=str(error))
     except UnsupportedCityError as error:
         # Well-formed, but for a city this deployment cannot plan.
@@ -30,3 +48,35 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
     except PlacesUnavailableError as error:
         # The upstream place data failed, not the request.
         raise HTTPException(status_code=502, detail=str(error))
+
+
+@router.get("/places", response_model=PlacesResponse)
+def list_places(city: str) -> PlacesResponse:
+    """Every candidate in a city, for the add-a-place search.
+
+    Uses the same source as planning (and, for live cities, the same cache),
+    so a place found here is one the planner can schedule.
+    """
+    try:
+        places = places_for_city(city)
+    except UnsupportedCityError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    except PlacesUnavailableError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+    return PlacesResponse(
+        city=places.city,
+        source=places.source,
+        places=[
+            PlaceSummary(
+                poi_id=poi.id,
+                name=poi.name,
+                category=poi.category,
+                district=poi.district,
+                opening_hours=poi.opening_hours,
+                hours_estimated=poi.hours_estimated,
+                price_tier=poi.price_tier,
+                tags=poi.tags,
+            )
+            for poi in sorted(places.pois, key=lambda p: p.name.lower())
+        ],
+    )

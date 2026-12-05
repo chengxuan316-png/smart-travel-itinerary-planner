@@ -25,6 +25,7 @@ from app.optimization.distance import (
     estimate_travel_minutes,
     haversine_km,
     hybrid_leg_minutes,
+    transit_minutes,
 )
 
 logger = logging.getLogger(__name__)
@@ -229,6 +230,21 @@ def build_travel_matrices(
                 point_groups,
             )
         )
+
+
+_PROFILE_MODES = {"driving": "drive", "cycling": "cycle"}
+
+
+def leg_mode(matrix: TravelMatrix, a: int, b: int, profile: str) -> str:
+    """How the leg from a to b is travelled, as costed in the matrix.
+
+    Walking legs were costed as min(walk, transit estimate); the leg is
+    "transit" when the transit estimate is the one that won.
+    """
+    if profile != "walking":
+        return _PROFILE_MODES.get(profile, profile)
+    minutes, km = matrix.minutes[a][b], matrix.kilometres[a][b]
+    return "transit" if transit_minutes(km) <= minutes + 1e-6 else "walk"
 
 
 def path_totals(
