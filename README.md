@@ -31,7 +31,9 @@ visit them in are all decided by classical algorithms.
 
 ## Status
 
-Working end to end, single city (Tokyo), from a local POI dataset.
+Working end to end. Tokyo is planned from a curated local dataset; any other city comes
+from Google Places when `GOOGLE_PLACES_API_KEY` is set, and is refused with a reason when
+it is not.
 
 - The NLU layer is **Claude Haiku** (`claude-haiku-4-5`, `temperature=0`, structured
   outputs validated by Pydantic) when `ANTHROPIC_API_KEY` is set. It only fills preference
@@ -54,7 +56,12 @@ Working end to end, single city (Tokyo), from a local POI dataset.
   pins cannot both hold, the later placement is released and reported with a reason,
   and the rest of the day is still planned. Edits travel with the request as `day_edits`, so the server stays
   stateless.
-- Not built yet, by design: live POI APIs, real transit data, multi-city. See
+- **Other cities, live.** One Google Places Text Search per category (museums, temples,
+  parks, viewpoints, markets, cafes, nightlife, shopping, attractions), normalised into the
+  same POI model. Places without opening hours are dropped, since the scheduler cannot
+  place them honestly. Results are cached for a day. The response reports the source
+  (`meta.poi_source`).
+- Not built yet, by design: real transit data, weekday-aware opening hours. See
   `CLAUDE.md` for the phase roadmap.
 
 ## Layout
@@ -62,7 +69,7 @@ Working end to end, single city (Tokyo), from a local POI dataset.
 ```
 backend/     FastAPI app — NLU, filtering, clustering, routing, scheduling, pipeline
 frontend/    React + Vite + Mapbox GL JS
-data/        tokyo_pois.json — 35 POIs across 8 districts
+data/        tokyo_pois.json — 35 POIs across 8 districts (the curated Tokyo dataset)
 ```
 
 The backend's optimization modules are pure functions with no global state, so each can
@@ -95,6 +102,9 @@ Every key is optional; the app runs end to end with none of them.
 
 - `ANTHROPIC_API_KEY` in `backend/.env` turns on the Claude parser. Without it the
   rule-based mock parses the request.
+- `GOOGLE_PLACES_API_KEY` in `backend/.env` enables cities other than Tokyo (Places API
+  (New), Text Search). A new city costs nine Enterprise-tier requests; Google gives 1,000
+  of those free per month. Without the key, other cities get a 422 that says so.
 
 A Mapbox token is used in two places:
 
@@ -134,7 +144,8 @@ counts, the clustering method, which solver ran on each day, and whether travel 
 were really routed or estimated.
 
 An unsatisfiable request (filters leaving fewer candidates than days) returns 422 with an
-explanation.
+explanation, as does a city that needs live data when no Places key is set. A Places API
+failure returns 502.
 
 ## Inspecting the algorithms on their own
 

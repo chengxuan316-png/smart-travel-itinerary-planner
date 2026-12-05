@@ -15,7 +15,8 @@ itinerary itself.
 ## Current state
 **Phases 1, 2 and 3 are complete.** The pipeline runs end to end: free text → preferences →
 candidate filtering → day clustering → time-window scheduling → map and timed itinerary
-cards. Single city (Tokyo), from a local POI dataset.
+cards. Tokyo from the curated local dataset; other cities from Google Places
+(`places/`) when `GOOGLE_PLACES_API_KEY` is set.
 
 Phase 2 delivered three things: a real travel-time matrix (`optimization/travel.py`), a
 walk-or-transit mode choice (`optimization/distance.py`), and time-window scheduling
@@ -80,6 +81,8 @@ backend/app/
   api/          routes.py (thin HTTP adapter), schemas.py (wire contract)
   models/       poi.py, preferences.py, hours.py
   nlu/          parser.py (entry point, picks one), claude_parser.py, mock_parser.py
+  places/       provider.py (city -> POIs and their source), google_places.py (Text Search
+                client + normalisation into POI)
   candidates/   filter.py — hard constraints + match scoring
   optimization/ distance.py, travel.py, clustering.py, tsp.py, schedule.py, pipeline.py
 backend/scripts/  run_clustering.py, run_tsp.py, run_schedule.py — standalone runners
@@ -139,9 +142,8 @@ change can be reverted.
 - Iterate in small steps: implement one module at a time, get it running and verified
   before continuing.
 - Explain the purpose before adding any new dependency.
-- Scope is single-city + local dataset, now through Phase 3 (real travel times,
-  time-window scheduling, drag-and-pin re-solving, Claude NLU). Do not implement Phase 4
-  features early.
+- Scope is now through Phase 3 plus live POIs from Google Places for cities beyond the
+  dataset. The rest of Phase 4 (real transit, embeddings) is not started.
 
 ## Decisions that are easy to break by accident
 These look like bugs or oversights and are not. Changing any of them is a real decision,
@@ -183,6 +185,23 @@ not a cleanup.
 - **`meta.nlu_source` reports which parser ran** — "claude", "mock" (no key) or
   "mock_fallback" (key set, call failed). Keep every fallback path returning
   `SOURCE_FALLBACK`; a fallback that reports "claude" or "mock" is invisible again.
+- **The dataset city uses the dataset; every other city needs Google Places.**
+  `places_for_city` never answers one city with another's POIs: no key means
+  `UnsupportedCityError` (422), an upstream failure `PlacesUnavailableError` (502). The
+  mock parser must keep recognising other cities for this to hold — with "tokyo" as its
+  only city, "Paris" read as Tokyo and was planned as Tokyo.
+- **Google places without opening hours are dropped, not given defaults.** Hours are hard
+  constraints. Each place collapses to the one daily window it keeps on most of its open
+  days (closed days ignored, a lunch break keeps its longer stretch), because `POI` has
+  no weekdays.
+- **Google types map onto the existing tag vocabulary only** (`TYPE_TAGS`); a test checks
+  every emitted tag against `KNOWN_TAGS`. A passed-through type would weight nothing.
+- **Any failed category search fails the city.** A city planned from half its categories
+  would look complete. Failed searches are never cached.
+- **The Places cache is a day, gitignored** (`backend/.cache/places`). Opening hours make
+  every search Enterprise-tier (1,000 free a month); Google's terms limit storing Places
+  content, so do not lengthen it casually.
+- **`conftest.py` clears `GOOGLE_PLACES_API_KEY`** with the other credentials.
 - **Keyword tables match longest phrase first.** "nightlife and bars, early nights"
   contains both an interest word and an explicit day-end statement; list order would
   otherwise decide which wins.
@@ -256,5 +275,7 @@ keeps the offline estimate within ~15% of real walking times instead of 4x optim
 ## Later phases (do NOT implement yet — recorded as direction only)
 - ~~Phase 2: time-window constraints (VRPTW via OR-Tools), real travel-time matrix~~ (done)
 - ~~Phase 3: drag-to-reorder + re-optimization around pinned POIs~~ (done)
-- **Phase 4 — next up:** live POI APIs, multi-city, user-preference embedding recommendations, real
-  transit data (replacing the mode-choice heuristic in `distance.py`)
+- **Phase 4 — in progress:** ~~live POI APIs, multi-city~~ (Google Places, done). Next:
+  weekday-aware opening hours (needs trip dates), user-preference embedding
+  recommendations, real transit data (replacing the mode-choice heuristic in
+  `distance.py`)
