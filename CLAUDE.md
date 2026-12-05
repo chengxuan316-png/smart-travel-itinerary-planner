@@ -206,6 +206,12 @@ not a cleanup.
   day, so a lone pin the earlier stops cannot make room for is held by dropping unpinned
   stops ranked above it — that is not a release. Only pinned stops are undroppable, so
   only a set of pins can be jointly infeasible.
+- **Stops dropped to hold a pin say so.** On a pinned day with drops, `schedule_day`
+  re-solves once without pins; a dropped stop that fits then is in
+  `DaySchedule.displaced_by_pins`, and its skipped reason names the pin instead of "no
+  time left". The reason gives no rank: once stops ahead of a pin drop, its displayed
+  position no longer matches where it was placed. Costs one extra solve, only on those
+  days.
 - **Conflicting pins release the later placement, not the day.** If the pins admit no
   schedule, `schedule_day` re-admits them in the order they were placed and releases each
   one that breaks feasibility (`DaySchedule.released_pins`, `DayPlan.released_pins` with a
