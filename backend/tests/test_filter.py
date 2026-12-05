@@ -79,3 +79,27 @@ def test_real_dataset_narrows_on_a_budget(tokyo_pois):
     result = filter_pois(tokyo_pois, prefs(budget_tier="free"))
     assert 0 < len(result) < len(tokyo_pois)
     assert all(poi.price_tier == "free" for poi in result)
+
+
+def test_plural_exclusions_match_singular_terms(tokyo_pois):
+    """"No museums" used to exclude nothing: "museums" is not in "museum"."""
+    preferences = prefs(exclude=["museums"], budget_tier="high")
+    excluded = sorted(p.id for p in tokyo_pois if p not in filter_pois(tokyo_pois, preferences))
+    assert excluded == ["mori-art-museum", "tokyo-national-museum"]
+
+
+def test_plural_reaches_a_longer_word_it_starts():
+    shop = make_poi("mall", 35.6, 139.7, category="shopping")
+    assert shop not in filter_pois([shop], prefs(exclude=["shops"]))
+
+
+def test_a_singular_inside_another_word_does_not_match():
+    """"bars" must not exclude Akihabara just because it contains "bar"."""
+    akiba = make_poi("electric-town", 35.69, 139.77, district="Akihabara")
+    assert akiba in filter_pois([akiba], prefs(exclude=["bars"]))
+
+
+def test_words_ending_in_ss_are_left_alone():
+    glass = make_poi("glass-museum", 35.6, 139.7, name="Glass Museum")
+    assert not is_must_visit(make_poi("gla", 35.6, 139.7), prefs(must_visit=["glass"]))
+    assert is_must_visit(glass, prefs(must_visit=["glass"]))

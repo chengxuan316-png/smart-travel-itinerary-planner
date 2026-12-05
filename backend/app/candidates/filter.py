@@ -8,7 +8,8 @@ this layer knows nothing about; see `optimization.clustering`.
 Both functions are pure: same inputs, same output, no global state.
 """
 
-from typing import List
+import re
+from typing import List, Optional
 
 from app.models.poi import POI
 from app.models.preferences import PRICE_TIER_RANK, Preferences
@@ -29,12 +30,31 @@ def _poi_terms(poi: POI) -> List[str]:
     ]
 
 
+def _singular(needle: str) -> Optional[str]:
+    """The phrase with a plural "s" dropped, or None if it has none.
+
+    Only the plain "-s" plural: the dataset's terms are singular ("museum",
+    "cafe", "park"), and people ask for "museums" and "cafes".
+    """
+    if len(needle) > 3 and needle.endswith("s") and not needle.endswith("ss"):
+        return needle[:-1]
+    return None
+
+
+def _starts_a_word(needle: str, term: str) -> bool:
+    return re.search(r"(?<![a-z0-9])" + re.escape(needle), term) is not None
+
+
 def _matches_any(poi: POI, phrases: List[str]) -> bool:
     """True if any user phrase appears inside one of the POI's attributes.
 
     Deliberately one-directional. Matching the other way round would make
     "Shibuya Crossing" match the district "Shibuya", pulling in every POI in
     the neighbourhood when the user named exactly one place.
+
+    A plural phrase also matches through its singular, but only where the
+    singular starts a word: "museums" reaches "mori-art-museum" and "shops"
+    reaches "shopping", while "bars" must not reach "akihabara".
     """
     terms = _poi_terms(poi)
     for phrase in phrases:
@@ -42,6 +62,9 @@ def _matches_any(poi: POI, phrases: List[str]) -> bool:
         if not needle:
             continue
         if any(needle in term for term in terms):
+            return True
+        singular = _singular(needle)
+        if singular and any(_starts_a_word(singular, term) for term in terms):
             return True
     return False
 
