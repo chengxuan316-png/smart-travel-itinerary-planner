@@ -78,7 +78,7 @@ it is not.
 - **Other cities, live.** One Google Places Text Search per category (museums, temples,
   parks, viewpoints, markets, cafes, nightlife, shopping, attractions), normalised into the
   same POI model. Places without opening hours are dropped, since the scheduler cannot
-  place them honestly. Results are cached for a day. The response reports the source
+  place them honestly. Results are reused from memory for up to an hour, never stored. The response reports the source
   (`meta.poi_source`).
 - Not built yet, by design: real transit data, weekday-aware opening hours. See
   `CLAUDE.md` for the phase roadmap.

@@ -181,7 +181,6 @@ class FakePlaces:
 @pytest.fixture
 def live(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "google_places_api_key", "test-key")
-    monkeypatch.setattr(settings, "places_cache_dir", tmp_path)
 
     def install(fake):
         monkeypatch.setattr(google_places.httpx, "post", fake)
@@ -246,7 +245,7 @@ def test_a_second_fetch_comes_from_the_cache(live):
 def test_a_stale_cache_is_refetched(live, monkeypatch):
     fake = live(FakePlaces(kyoto_places()))
     google_places.fetch_city("Kyoto")
-    monkeypatch.setattr(settings, "places_cache_ttl_hours", 0.0)
+    monkeypatch.setattr(settings, "places_cache_ttl_minutes", 0.0)
     google_places.fetch_city("Kyoto")
     assert len(fake.calls) == 2 * len(CATEGORIES)
 
@@ -257,11 +256,20 @@ def test_an_api_error_carries_googles_message(live):
         google_places.fetch_city("Kyoto")
 
 
-def test_a_failed_search_is_not_cached(live, tmp_path):
+def test_a_failed_search_is_not_cached(live):
     live(FakePlaces(status=500))
     with pytest.raises(google_places.PlacesApiError):
         google_places.fetch_city("Kyoto")
+    assert google_places._cache == {}
+
+
+def test_nothing_is_written_to_disk(live, tmp_path, monkeypatch):
+    """Google's terms allow storing place ids and coordinates, not results."""
+    monkeypatch.chdir(tmp_path)
+    live(FakePlaces(kyoto_places()))
+    google_places.fetch_city("Kyoto")
     assert list(tmp_path.iterdir()) == []
+    assert google_places._cache
 
 
 # --- choosing a source by city --------------------------------------------------

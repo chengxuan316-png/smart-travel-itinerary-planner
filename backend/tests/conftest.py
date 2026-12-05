@@ -5,6 +5,7 @@ import pytest
 from app.config import settings
 from app.models.poi import POI, load_pois
 from app.optimization import travel
+from app.places import google_places
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +27,7 @@ def offline_by_default(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", None)
     monkeypatch.setattr(settings, "google_places_api_key", None)
     travel.clear_cache()
+    google_places.clear_cache()
 
 
 @pytest.fixture(scope="session")

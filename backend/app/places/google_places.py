@@ -22,13 +22,12 @@ Three rules shape the normalisation:
   through.
 
 Opening hours, price level and rating are Enterprise-tier fields, which have
-the smallest free monthly allowance, so results are cached on disk. The
-cache is short-lived and gitignored: Google's terms limit how long Places
-content may be stored.
+the smallest free monthly allowance, so results are kept briefly in memory.
+Never on disk: Google's terms allow storing only place ids (indefinitely)
+and coordinates (up to 30 days), so the cache lives and dies with the
+server process and expires within the hour.
 """
 
-import hashlib
-import json
 import logging
 import re
 import statistics
@@ -36,7 +35,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
+from threading import Lock
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import httpx
@@ -323,36 +322,33 @@ def to_poi(place: dict, category: Category, city: str) -> Optional[POI]:
 # --- fetching ----------------------------------------------------------------
 
 
-def _cache_path(query: str) -> Path:
-    digest = hashlib.sha1(query.lower().encode("utf-8")).hexdigest()[:16]
-    return Path(settings.places_cache_dir) / f"{digest}.json"
+#: query -> (fetched at, raw places). Memory only; see the module docstring.
+_cache: Dict[str, Tuple[float, List[dict]]] = {}
+_cache_lock = Lock()
 
 
 def _read_cache(query: str) -> Optional[List[dict]]:
-    path = _cache_path(query)
-    if not path.exists():
+    with _cache_lock:
+        entry = _cache.get(query.lower())
+    if entry is None:
         return None
-    try:
-        cached = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    fetched_at, places = entry
+    if time.monotonic() - fetched_at > settings.places_cache_ttl_minutes * 60:
+        with _cache_lock:
+            _cache.pop(query.lower(), None)
         return None
-    age_hours = (time.time() - cached.get("fetched_at", 0)) / 3600
-    if age_hours > settings.places_cache_ttl_hours:
-        return None
-    return cached.get("places", [])
+    return places
 
 
 def _write_cache(query: str, places: List[dict]) -> None:
-    path = _cache_path(query)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps({"query": query, "fetched_at": time.time(), "places": places}),
-            encoding="utf-8",
-        )
-    except OSError as error:
-        # A cache that cannot be written costs money, not correctness.
-        logger.warning("Could not cache Places results (%s)", error)
+    with _cache_lock:
+        _cache[query.lower()] = (time.monotonic(), places)
+
+
+def clear_cache() -> None:
+    """Forget every cached search. Used by tests."""
+    with _cache_lock:
+        _cache.clear()
 
 
 def _search(query: str) -> List[dict]:

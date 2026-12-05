@@ -4,9 +4,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# Places API cache (short-lived by design)
-backend/.cache/
-
 # Env files
 .env
 .env.local

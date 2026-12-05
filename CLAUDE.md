@@ -208,9 +208,10 @@ not a cleanup.
   every emitted tag against `KNOWN_TAGS`. A passed-through type would weight nothing.
 - **Any failed category search fails the city.** A city planned from half its categories
   would look complete. Failed searches are never cached.
-- **The Places cache is a day, gitignored** (`backend/.cache/places`). Opening hours make
-  every search Enterprise-tier (1,000 free a month); Google's terms limit storing Places
-  content, so do not lengthen it casually.
+- **The Places cache is memory only, up to an hour** (`places_cache_ttl_minutes`).
+  Google's terms allow storing place ids (indefinitely) and coordinates (30 days), not
+  search results, so it must not go back to disk. It costs a re-fetch after a restart:
+  nine Enterprise-tier searches per city (1,000 free a month).
 - **`conftest.py` clears `GOOGLE_PLACES_API_KEY`** with the other credentials.
 - **The request's explicit fields win over the parse.** `city` (from the location menus),
   `overrides` (from the chips), `added` and `removed` are applied in

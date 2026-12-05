@@ -29,10 +29,10 @@ class Settings(BaseSettings):
     #: Enables cities beyond the local dataset, from Google Places Text
     #: Search. Without it, only `poi_dataset_city` can be planned.
     google_places_api_key: Optional[str] = None
-    places_cache_dir: Path = BACKEND_ROOT / ".cache" / "places"
-    #: Short on purpose: Google's terms limit how long Places content may be
-    #: stored. Long enough that re-planning a city does not pay again.
-    places_cache_ttl_hours: float = 24.0
+    #: How long a Places search is reused, in minutes. Memory only, so it
+    #: also ends with the server process: Google's terms allow storing only
+    #: place ids and (for 30 days) coordinates.
+    places_cache_ttl_minutes: float = 60.0
     #: Photos on place cards, fetched per place through its id. Each photo
     #: costs a Place Details (photos field) and a Place Photo request.
     google_places_photos: bool = True
