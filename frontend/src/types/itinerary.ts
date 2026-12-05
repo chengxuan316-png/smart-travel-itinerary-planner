@@ -38,6 +38,13 @@ export interface Stop {
   hours_estimated: boolean;
   /** Google's id for the place, when known: its photo is fetched through it. */
   google_place_id?: string | null;
+  /** The stay the planner would give; avg_stay_minutes is the traveller's own when stay_set. */
+  default_stay_minutes?: number | null;
+  stay_set?: boolean;
+  /** Held at the time the traveller booked. */
+  booked?: boolean;
+  /** This stop is the day's lunch or dinner. */
+  meal?: 'lunch' | 'dinner' | null;
 }
 
 /** One day as the traveller rearranged it, sent back with the next request. */
@@ -70,6 +77,77 @@ export interface PlanRequest {
   extra_places: PlaceSummary[];
   /** One-day routes chosen as whole days of the trip, by id. */
   route_days: string[];
+  /** How long to stay at a stop, in minutes, by poi id. */
+  stay_minutes: Record<string, number>;
+  bookings: Booking[];
+  day_hours: DayHours[];
+  hotel: Hotel | null;
+  meals: Meals | null;
+}
+
+/** A stop held on a day at a set arrival time (minutes from midnight). */
+export interface Booking {
+  poi_id: string;
+  day_index: number;
+  minute: number;
+}
+
+/** One day's own start and end, in minutes from midnight. */
+export interface DayHours {
+  day_index: number;
+  start_minute: number;
+  end_minute: number;
+}
+
+/** Where the traveller stays: each day starts and ends there. */
+export interface Hotel {
+  name: string;
+  lat: number;
+  lng: number;
+  google_place_id?: string | null;
+}
+
+/** Meal times in minutes from midnight; null means no meal planned. */
+export interface Meals {
+  lunch_minute: number | null;
+  dinner_minute: number | null;
+}
+
+/** The traveller's own say over the days, kept across re-plans. */
+export interface PlanControls {
+  stays: Record<string, number>;
+  bookings: Booking[];
+  dayHours: DayHours[];
+  hotel: Hotel | null;
+  meals: Meals;
+}
+
+export const DEFAULT_CONTROLS: PlanControls = {
+  stays: {},
+  bookings: [],
+  dayHours: [],
+  hotel: null,
+  meals: { lunch_minute: 12 * 60 + 30, dinner_minute: null },
+};
+
+export function controlsRequest(controls: PlanControls) {
+  return {
+    stay_minutes: controls.stays,
+    bookings: controls.bookings,
+    day_hours: controls.dayHours,
+    hotel: controls.hotel,
+    meals: controls.meals,
+  };
+}
+
+/** Quick look, normal and take-my-time stays around the planner's own. */
+export function stayPresets(normal: number): { label: string; minutes: number }[] {
+  const round = (m: number) => Math.max(15, Math.round(m / 15) * 15);
+  return [
+    { label: 'Quick look', minutes: round(normal * 0.5) },
+    { label: 'Normal', minutes: normal },
+    { label: 'Take my time', minutes: round(normal * 1.5) },
+  ];
 }
 
 export interface SkippedStop {
@@ -121,6 +199,15 @@ export interface DayPlan {
   route_id?: string | null;
   route_kind?: RouteKind | null;
   route_title?: string | null;
+  /** The day's own hours, "HH:MM". */
+  hours_start?: string | null;
+  hours_end?: string | null;
+  /** Minutes the last stop ends past hours_end, after a longer stay. */
+  late_by_minutes?: number;
+  /** From the hotel to the first stop and back from the last ("hotel" as id). */
+  hotel_legs?: Leg[];
+  /** Things to know about the day, such as no restaurant near it for lunch. */
+  notes?: string[];
 }
 
 export interface ItineraryMeta {

@@ -62,6 +62,11 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
             added=request.added,
             extra_places=request.extra_places,
             route_days=route_days,
+            stay_minutes=request.stay_minutes,
+            bookings=request.bookings,
+            day_hours=request.day_hours,
+            hotel=request.hotel,
+            meals=request.meals,
         )
     except InsufficientCandidatesError as error:
         # The request is well-formed but unsatisfiable — the filters left

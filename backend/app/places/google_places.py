@@ -383,13 +383,44 @@ def to_poi(
         category=category.name,
         tags=sorted(tags),
         opening_hours=hours,
-        avg_stay_minutes=category.avg_stay_minutes,
+        avg_stay_minutes=stay_for(category, place.get("userRatingCount")),
         price_tier=_price(place, category, hours),
         hours_estimated=estimated,
         google_place_id=place_id,
         rating=place.get("rating"),
         rating_count=place.get("userRatingCount"),
     )
+
+
+#: Categories whose places vary a lot in size: a world-famous museum takes
+#: an afternoon, a one-room gallery twenty minutes. Their stay is scaled by
+#: how many people have reviewed the place, a rough but free proxy for size.
+#: Meals, coffee, bars and shows take about as long wherever they are.
+_SIZED_CATEGORIES = {
+    "museum", "family", "park", "landmark", "shrine_temple",
+    "waterfront", "viewpoint", "market", "shopping",
+}
+
+#: (fewer than this many reviews, stay multiplier), checked in order.
+_STAY_SCALE = ((300, 0.75), (3_000, 1.0), (15_000, 1.25), (50_000, 1.5))
+_STAY_SCALE_TOP = 2.0
+STAY_MIN_MINUTES, STAY_MAX_MINUTES = 20, 240
+
+
+def stay_for(category: Category, review_count: Optional[int]) -> int:
+    """How long a visit usually takes, from the category and the place's size.
+
+    Rounded to 15 minutes so the plan reads like one a person wrote. A place
+    with no review count keeps the category's stay.
+    """
+    base = category.avg_stay_minutes
+    if category.name not in _SIZED_CATEGORIES or not review_count:
+        return base
+    factor = next(
+        (scale for limit, scale in _STAY_SCALE if review_count < limit), _STAY_SCALE_TOP
+    )
+    minutes = round(base * factor / 15) * 15
+    return max(STAY_MIN_MINUTES, min(STAY_MAX_MINUTES, minutes))
 
 
 #: A hidden gem: rated at least this well...

@@ -3270,3 +3270,405 @@ button.chip:hover:not(:disabled),
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- the traveller's say over a day ------------------------------------ */
+
+.plan-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.setting-name {
+  font-weight: 600;
+}
+
+.setting-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.setting-hint {
+  color: var(--slate);
+  font-size: 0.85rem;
+}
+
+.hotel-search {
+  position: relative;
+}
+
+.hotel-search input[type='search'] {
+  flex: 1;
+  min-width: 220px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+  font: inherit;
+}
+
+.hotel-search input[type='search']:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.hotel-results {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+  background: var(--paper);
+  box-shadow: var(--float);
+}
+
+.hotel-results button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hotel-results button:hover {
+  background: var(--mist);
+}
+
+.hotel-results span {
+  color: var(--slate);
+  font-size: 0.85rem;
+}
+
+.meals {
+  gap: 8px 22px;
+}
+
+.meal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.meal-toggle input {
+  accent-color: var(--ink);
+}
+
+.meal select,
+.hours-editor select {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font: inherit;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The day's hours: a quiet control in the day's head. */
+.day-hours {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.day-hours:hover:not(:disabled),
+.day-hours[aria-expanded='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.day-hours.is-own {
+  border-color: var(--day);
+  color: var(--day);
+  font-weight: 600;
+}
+
+.day-hours svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
+}
+
+.hours-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-small);
+  background: var(--mist);
+  font-size: 0.88rem;
+}
+
+.hours-editor label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hours-editor .btn-secondary,
+.stop-editor .btn-secondary {
+  padding: 5px 12px;
+  font-size: 0.85rem;
+}
+
+.hours-error {
+  color: var(--warn);
+}
+
+.day-facts .is-late {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.day-late {
+  margin-top: 12px;
+}
+
+/* A stop's stay reads as plain meta until you reach for it. */
+.stay-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stay-button:hover:not(:disabled),
+.stay-button[aria-expanded='true'] {
+  color: var(--ink);
+}
+
+.stay-button.is-set {
+  color: var(--day);
+  font-weight: 600;
+}
+
+.stay-button.is-set em {
+  color: inherit;
+  font-weight: 400;
+}
+
+.stay-button svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.2;
+}
+
+.stop-editor {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-small);
+  background: var(--mist);
+  font-size: 0.86rem;
+  cursor: auto;
+}
+
+.stop-editor-label {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.stop-editor-label + .stay-presets {
+  margin-bottom: 12px;
+}
+
+.stay-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stay-presets .chip {
+  height: auto;
+  padding: 5px 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.stay-presets .chip.is-on {
+  border-color: var(--day);
+  background: color-mix(in srgb, var(--day) 10%, var(--paper));
+}
+
+.chip-sub {
+  color: var(--slate);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stay-custom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.stay-custom input {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.stay-custom input[type='number'] {
+  width: 70px;
+}
+
+.stop-editor-hint {
+  margin: 8px 0 0;
+  color: var(--slate);
+  font-size: 0.8rem;
+}
+
+.stop-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+
+.stop-chip.is-meal {
+  background: #fff1e6;
+  color: #b44a07;
+}
+
+.stop-chip.is-booked {
+  background: var(--ink);
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.leg-hotel .leg-summary {
+  color: var(--slate);
+}
+
+.leg-hotel-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.leg-hotel:first-child {
+  border-left-color: transparent;
+  padding-top: 0;
+}
+
+/* The hours sit beside the title and never squeeze it into two lines. */
+.day-head:has(.day-hours) {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.day-head:has(.day-hours) .day-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.day-head .day-hours {
+  position: static;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.hotel-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: var(--float);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hotel-marker svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.day-note { margin-top: 12px; }
+
+.day-name {
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 0;
+}
+
+.day-name > :first-child,
+.day-name {
+  white-space: nowrap;
+}
+
+.day-area {
+  white-space: normal;
+}

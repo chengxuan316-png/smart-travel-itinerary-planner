@@ -7,10 +7,16 @@ independently testable, and the HTTP layer stays a thin adapter.
     free text -> preferences -> candidates -> days -> ordered stops
 """
 
-from typing import Dict, List, Optional, Sequence
+import math
+import statistics
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from app.api.schemas import (
+    Booking,
     DayEdit,
+    DayHours,
+    Hotel,
+    Meals,
     DayPlan,
     ItineraryMeta,
     Leg,
@@ -22,12 +28,13 @@ from app.api.schemas import (
     SkippedStop,
     Stop,
 )
-from app.candidates.filter import filter_pois, is_must_visit
+from app.candidates.filter import _matches_any, filter_pois, is_must_visit, within_budget
 from app.optimization.distance import haversine_km
 from app.models.hours import format_minutes
 from app.models.poi import POI
 from app.models.preferences import Preferences
 from app.nlu.parser import parse_with_source
+from app.places import google_places
 from app.places.provider import places_for_city
 from app.optimization.clustering import cluster_by_day, dominant_district
 from app.optimization.travel import (
@@ -38,12 +45,217 @@ from app.optimization.travel import (
 )
 from app.optimization.schedule import (
     EMPTY_ARRANGEMENT,
+    NO_RULES,
     DayArrangement,
+    DayRules,
     ScheduledStop,
+    day_bounds,
     schedule_day,
 )
 
 CLUSTERING_METHOD = "kmeans"
+
+#: A meal may start this long either side of the time the traveller set.
+MEAL_SLACK_MINUTES = 45
+#: Where a meal is looked for around a day's stops: close first, then wider.
+MEAL_RADII_KM = (1.2, 3.0)
+#: Each kilometre from the day's centre costs this much rating when choosing.
+MEAL_KM_COST = 0.25
+#: What a meal can be. Not markets: Google's "markets" include antique and
+#: flea markets, so a market cannot be trusted to feed anyone.
+MEAL_CATEGORIES = {"lunch": ("restaurant",), "dinner": ("restaurant",)}
+#: Bayesian prior for meal ratings: a 5.0 from three reviews is not a 4.6
+#: from three thousand.
+_PRIOR_RATING, _PRIOR_COUNT = 4.2, 200
+
+
+#: Places further than this from where the trip is centred stay out of the
+#: days unless the traveller asked for them: the reach is the larger of a
+#: floor and a multiple of the typical candidate's distance. Without it a
+#: handful of suburban temples became a day of their own, an hour out.
+REACH_MIN_KM = 8.0
+REACH_MEDIAN_FACTOR = 2.5
+
+
+def _trip_centre(candidates: Sequence[POI], hotel: Optional[Hotel]) -> Tuple[float, float]:
+    """The hotel, or the centre of the candidates weighted by how visited they are."""
+    if hotel is not None:
+        return hotel.lat, hotel.lng
+    weights = [math.log1p(poi.rating_count or 0) + 1 for poi in candidates]
+    total = sum(weights)
+    return (
+        sum(w * poi.lat for w, poi in zip(weights, candidates)) / total,
+        sum(w * poi.lng for w, poi in zip(weights, candidates)) / total,
+    )
+
+
+def _within_reach(
+    candidates: List[POI], preferences: Preferences, centre: Tuple[float, float], needed: int
+) -> List[POI]:
+    """Leave out stray far-off places, keeping anything the traveller asked for.
+
+    Falls back to every candidate when trimming would leave too few to fill
+    the days.
+    """
+    if not candidates:
+        return candidates
+    distance = {poi.id: haversine_km(poi.lat, poi.lng, *centre) for poi in candidates}
+    reach = max(REACH_MIN_KM, REACH_MEDIAN_FACTOR * statistics.median(distance.values()))
+    kept = [
+        poi
+        for poi in candidates
+        if distance[poi.id] <= reach or is_must_visit(poi, preferences)
+    ]
+    return kept if len(kept) >= needed else candidates
+
+
+def _weighted_rating(poi: POI) -> float:
+    count = poi.rating_count or 0
+    rating = poi.rating or _PRIOR_RATING
+    return (rating * count + _PRIOR_RATING * _PRIOR_COUNT) / (count + _PRIOR_COUNT)
+
+
+def _day_preferences(preferences: Preferences, hours: Optional[DayHours]) -> Preferences:
+    if hours is None:
+        return preferences
+    return preferences.model_copy(
+        update={"day_start_minute": hours.start_minute, "day_end_minute": hours.end_minute}
+    )
+
+
+def _day_caps(
+    preferences: Preferences, hours_by_day: Mapping[int, DayHours], planned_days: int
+) -> Dict[int, int]:
+    """Stops per day, scaled by how long each day runs against the trip's own hours."""
+    caps: Dict[int, int] = {}
+    for day, hours in hours_by_day.items():
+        if day > planned_days:
+            continue
+        share = (hours.end_minute - hours.start_minute) / preferences.day_length_minutes
+        caps[day] = max(1, min(12, round(preferences.daily_intensity_cap * share)))
+    return caps
+
+
+def _place_bookings(
+    clustered: Dict[int, List[POI]],
+    bookings: Sequence[Booking],
+    by_id: Mapping[str, POI],
+    planned_days: int,
+) -> Dict[int, Dict[str, int]]:
+    """Move each booked stop onto the day it was booked for.
+
+    Returns the bookings per day, poi id -> arrival minute. A booking for a
+    place no longer in the trip, or for a route day, is let go.
+    """
+    booked: Dict[int, Dict[str, int]] = {}
+    for booking in bookings:
+        poi = by_id.get(booking.poi_id)
+        if poi is None or booking.day_index > planned_days:
+            continue
+        for day_pois in clustered.values():
+            day_pois[:] = [p for p in day_pois if p.id != poi.id]
+        for day_booked in booked.values():
+            day_booked.pop(poi.id, None)
+        clustered.setdefault(booking.day_index, []).append(poi)
+        booked.setdefault(booking.day_index, {})[poi.id] = booking.minute
+    return booked
+
+
+def _open_for(poi: POI, earliest: int, latest: int) -> bool:
+    """Whether a visit to `poi` can start somewhere in [earliest, latest]."""
+    window = poi.opening_window()
+    return window.opens_minute <= latest and window.closes_minute - poi.avg_stay_minutes >= earliest
+
+
+def _choose_meal(
+    pool: Sequence[POI],
+    kind: str,
+    earliest: int,
+    latest: int,
+    centre: Tuple[float, float],
+    taken: set,
+) -> Optional[POI]:
+    """The best-rated place to eat near the day, open at the meal time."""
+    options = [
+        poi
+        for poi in pool
+        if poi.category in MEAL_CATEGORIES[kind]
+        and poi.id not in taken
+        and _open_for(poi, earliest, latest)
+    ]
+    for radius in MEAL_RADII_KM:
+        near = [
+            (haversine_km(poi.lat, poi.lng, *centre), poi)
+            for poi in options
+        ]
+        near = [(km, poi) for km, poi in near if km <= radius]
+        if near:
+            return max(near, key=lambda pair: _weighted_rating(pair[1]) - MEAL_KM_COST * pair[0])[1]
+    return None
+
+
+def _plan_meals(
+    clustered: Dict[int, List[POI]],
+    meals: Meals,
+    day_prefs: Mapping[int, Preferences],
+    pool: Sequence[POI],
+    booked: Mapping[int, Mapping[str, int]],
+    find_more: Optional[Callable[[str], List[POI]]] = None,
+    notes: Optional[Dict[int, List[str]]] = None,
+) -> Dict[int, Dict[str, Tuple[str, int, int]]]:
+    """Give each day its meals: poi id -> (kind, earliest, latest arrival).
+
+    A place to eat the day already holds takes the meal; otherwise the
+    best-rated one near the day's stops joins it. Meals do not count toward
+    the day's number of stops. A meal outside the day's hours is skipped.
+    """
+    taken = {poi.id for day_pois in clustered.values() for poi in day_pois}
+    planned: Dict[int, Dict[str, Tuple[str, int, int]]] = {}
+    for day in sorted(clustered):
+        day_pois = clustered[day]
+        if not day_pois:
+            continue
+        prefs = day_prefs[day]
+        centre = (
+            sum(p.lat for p in day_pois) / len(day_pois),
+            sum(p.lng for p in day_pois) / len(day_pois),
+        )
+        rules: Dict[str, Tuple[str, int, int]] = {}
+        for kind, minute in (("lunch", meals.lunch_minute), ("dinner", meals.dinner_minute)):
+            if minute is None or not (
+                prefs.day_start_minute <= minute <= prefs.day_end_minute - 30
+            ):
+                continue
+            earliest, latest = minute - MEAL_SLACK_MINUTES, minute + MEAL_SLACK_MINUTES
+            meal = next(
+                (
+                    poi
+                    for poi in day_pois
+                    if poi.category in MEAL_CATEGORIES[kind]
+                    and poi.id not in rules
+                    and poi.id not in booked.get(day, {})
+                    and _open_for(poi, earliest, latest)
+                ),
+                None,
+            ) or _choose_meal(pool, kind, earliest, latest, centre, taken)
+            if meal is None and find_more is not None:
+                # The city's own list is short on places to eat: search the
+                # day's neighbourhood itself.
+                area = dominant_district(day_pois).split(" / ")[0]
+                meal = _choose_meal(find_more(area), kind, earliest, latest, centre, taken)
+            if meal is None:
+                if notes is not None:
+                    notes.setdefault(day, []).append(
+                        f"No restaurant found near this day for {kind} around "
+                        f"{format_minutes(minute)}. Add one with Add a place."
+                    )
+                continue
+            if meal.id not in {p.id for p in day_pois}:
+                day_pois.append(meal)
+                taken.add(meal.id)
+            rules[meal.id] = (kind, earliest, latest)
+        planned[day] = rules
+    return planned
 
 
 def _arrangements(
@@ -75,9 +287,21 @@ def _arrangements(
     return arrangements
 
 
-def _to_stop(scheduled: ScheduledStop, order_index: int, pinned: bool) -> Stop:
+def _to_stop(
+    scheduled: ScheduledStop,
+    order_index: int,
+    pinned: bool,
+    rules: DayRules = NO_RULES,
+    meal_kinds: Optional[Mapping[str, str]] = None,
+    default_stays: Optional[Mapping[str, int]] = None,
+) -> Stop:
     poi = scheduled.poi
+    default_stay = (default_stays or {}).get(poi.id, poi.avg_stay_minutes)
     return Stop(
+        default_stay_minutes=default_stay,
+        stay_set=poi.id in (default_stays or {}) and poi.id in rules.keep,
+        booked=poi.id in rules.booked,
+        meal=(meal_kinds or {}).get(poi.id),
         poi_id=poi.id,
         name=poi.name,
         lat=poi.lat,
@@ -97,22 +321,59 @@ def _to_stop(scheduled: ScheduledStop, order_index: int, pinned: bool) -> Stop:
     )
 
 
-def _to_skipped(poi: POI, preferences: Preferences) -> SkippedStop:
+def _duration(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h" if not rest else f"{hours} h {rest} min"
+
+
+def _to_skipped(
+    poi: POI,
+    preferences: Preferences,
+    rules: DayRules = NO_RULES,
+    bounds: Optional[Tuple[int, int]] = None,
+    meal_kinds: Optional[Mapping[str, str]] = None,
+) -> SkippedStop:
     """Explain why a stop did not make the day."""
     window = poi.opening_window()
+    start, end = bounds or (preferences.day_start_minute, preferences.day_end_minute)
+    # Named by the traveller's own hours; a late day says how late it may go.
     day_start = format_minutes(preferences.day_start_minute)
     day_end = format_minutes(preferences.day_end_minute)
-
-    usable = window.clipped_to(
-        preferences.day_start_minute, preferences.day_end_minute
+    running_late = (
+        f", even running until {format_minutes(end)}"
+        if rules.may_run_late and end > preferences.day_end_minute
+        else ""
     )
-    if usable.closes_minute - usable.opens_minute < poi.avg_stay_minutes:
+
+    booked = rules.booked.get(poi.id)
+    meal = (meal_kinds or {}).get(poi.id)
+    usable = window.clipped_to(start, end)
+    if booked is not None:
+        reason = (
+            f"couldn't keep it at {format_minutes(booked)} alongside your other "
+            "bookings this day - change one of the times"
+        )
+    elif meal:
+        reason = f"couldn't fit {meal} here at the time you set without breaking the rest of the day"
+    elif usable.closes_minute - usable.opens_minute < poi.avg_stay_minutes:
         reason = (
             f"open {poi.opening_hours}, which leaves too little of a "
             f"{day_start}-{day_end} day for a {poi.avg_stay_minutes} minute visit"
         )
     else:
-        reason = f"no time left in the {day_start}-{day_end} day"
+        closes = usable.closes_minute
+        if closes < end:
+            # The place's closing time is what binds, not the day's end:
+            # say so, since a shorter stay is then the way to fit it in.
+            reason = (
+                f"closes at {format_minutes(closes)}, so a {_duration(poi.avg_stay_minutes)} "
+                f"visit has to start by {format_minutes(closes - poi.avg_stay_minutes)}, and the "
+                "day is full until then. A shorter stay may fit it"
+            )
+        else:
+            reason = f"no time left in the {day_start}-{day_end} day{running_late}"
 
     return SkippedStop(
         poi_id=poi.id,
@@ -234,6 +495,27 @@ def _legs(day_stops, position: Dict[str, int], matrix, profile: str) -> List[Leg
     return legs
 
 
+def _hotel_legs(day_stops, position: Dict[str, int], matrix, profile: str, hotel: int) -> List[Leg]:
+    """The trip out from the hotel to the first stop, and back from the last."""
+    if not day_stops:
+        return []
+    first, last = position[day_stops[0].poi.id], position[day_stops[-1].poi.id]
+
+    def leg(a: int, b: int, from_id: str, to_id: str) -> Leg:
+        return Leg(
+            from_poi_id=from_id,
+            to_poi_id=to_id,
+            mode=leg_mode(matrix, a, b, profile),
+            minutes=round(matrix.minutes[a][b]),
+            km=round(matrix.kilometres[a][b], 2),
+        )
+
+    return [
+        leg(hotel, first, "hotel", day_stops[0].poi.id),
+        leg(last, hotel, day_stops[-1].poi.id, "hotel"),
+    ]
+
+
 def build_itinerary(
     text: str,
     days: int,
@@ -246,6 +528,11 @@ def build_itinerary(
     added: Sequence[str] = (),
     extra_places: Sequence[PlaceSummary] = (),
     route_days: Sequence[DayPlan] = (),
+    stay_minutes: Optional[Mapping[str, int]] = None,
+    bookings: Sequence[Booking] = (),
+    day_hours: Sequence[DayHours] = (),
+    hotel: Optional[Hotel] = None,
+    meals: Optional[Meals] = None,
 ) -> ItineraryResponse:
     """Turn a free-text request into a solved, day-by-day itinerary.
 
@@ -258,8 +545,16 @@ def build_itinerary(
     `route_days` are ready-made days (one-day routes) the traveller chose:
     each takes one of the `days` as it is, after the planned days, and its
     places are not planned again.
+
+    The rest is the traveller's own say over the days: `stay_minutes` sets
+    how long they stay at a stop (and lets that day run late rather than
+    lose a stop), `bookings` hold stops at booked times, `day_hours` give a
+    day its own start and end, `hotel` is where each day starts and ends,
+    and `meals` places lunch and dinner.
     """
+    stay_minutes = dict(stay_minutes or {})
     parsed, nlu_source = parse_with_source(text, days=days)
+    added = list(dict.fromkeys([*added, *(b.poi_id for b in bookings)]))
     preferences = _apply_overrides(parsed, city, overrides, added)
 
     # The city decides the dataset: the curated one for its own city, live
@@ -280,10 +575,71 @@ def build_itinerary(
     gone = set(removed) | {stop.poi_id for day in route_days for stop in day.stops}
     if gone:
         dataset = [poi for poi in dataset if poi.id not in gone]
+    # The traveller's own stays replace the planner's; the planner's are
+    # kept to offer "Normal" again.
+    default_stays = {poi.id: poi.avg_stay_minutes for poi in dataset if poi.id in stay_minutes}
+    if stay_minutes:
+        dataset = [
+            poi.model_copy(update={"avg_stay_minutes": stay_minutes[poi.id]})
+            if poi.id in stay_minutes
+            else poi
+            for poi in dataset
+        ]
+    hours_by_day = {h.day_index: h for h in day_hours}
     candidates = filter_pois(dataset, preferences)
+    if planned_days > 0:
+        candidates = _within_reach(
+            candidates,
+            preferences,
+            _trip_centre(candidates, hotel) if candidates else (0.0, 0.0),
+            planned_days * preferences.daily_intensity_cap,
+        )
     clustered = (
-        cluster_by_day(candidates, planned_days, preferences) if planned_days > 0 else {}
+        cluster_by_day(
+            candidates,
+            planned_days,
+            preferences,
+            caps=_day_caps(preferences, hours_by_day, planned_days),
+        )
+        if planned_days > 0
+        else {}
     )
+    day_prefs = {
+        day: _day_preferences(preferences, hours_by_day.get(day)) for day in clustered
+    }
+    by_id = {poi.id: poi for poi in dataset}
+    booked_by_day = _place_bookings(clustered, bookings, by_id, planned_days)
+    meals_by_day: Dict[int, Dict[str, Tuple[str, int, int]]] = {}
+    meal_notes: Dict[int, List[str]] = {}
+    if meals is not None and (meals.lunch_minute is not None or meals.dinner_minute is not None):
+        # Every place to eat in the city, not just those matching the
+        # interests: lunch is lunch. Budget and exclusions still apply.
+        pool = [
+            poi
+            for poi in dataset
+            if within_budget(poi, preferences.budget_tier)
+            and not _matches_any(poi, preferences.exclude)
+        ]
+        find_more = None
+        if pois is None and google_places.is_available():
+            searched: Dict[str, List[POI]] = {}
+
+            def find_more(area: str) -> List[POI]:
+                if area not in searched:
+                    try:
+                        found = google_places.search_places(f"restaurants in {area}", preferences.city)
+                    except google_places.PlacesApiError:
+                        found = []
+                    searched[area] = [
+                        poi
+                        for poi in found
+                        if poi.id not in gone and within_budget(poi, preferences.budget_tier)
+                    ]
+                return searched[area]
+
+        meals_by_day = _plan_meals(
+            clustered, meals, day_prefs, pool, booked_by_day, find_more, meal_notes
+        )
 
     day_plans: List[DayPlan] = []
     tsp_methods: Dict[int, str] = {}
@@ -296,18 +652,33 @@ def build_itinerary(
     day_order = sorted(clustered)
     # Fetched together: the round trips are independent, and doing them one
     # day at a time dominated the response.
+    # The hotel rides at the end of each day's points, so its row in the
+    # matrix is the day's length.
+    hotel_point = [(hotel.lat, hotel.lng)] if hotel is not None else []
     matrices = build_travel_matrices(
-        [[(poi.lat, poi.lng) for poi in clustered[day]] for day in day_order],
+        [[(poi.lat, poi.lng) for poi in clustered[day]] + hotel_point for day in day_order],
         profile=travel_mode,
     )
 
     for day_index, matrix in zip(day_order, matrices):
         day_pois = clustered[day_index]
+        day_preferences = day_prefs[day_index]
+        day_meals = meals_by_day.get(day_index, {})
+        meal_kinds = {poi_id: kind for poi_id, (kind, _, _) in day_meals.items()}
+        lengthened = frozenset(poi.id for poi in day_pois if poi.id in stay_minutes)
+        rules = DayRules(
+            booked=booked_by_day.get(day_index, {}),
+            meals={poi_id: (lo, hi) for poi_id, (_, lo, hi) in day_meals.items()},
+            keep=lengthened,
+            may_run_late=bool(lengthened),
+            hotel_index=len(day_pois) if hotel is not None else None,
+        )
+        bounds = day_bounds(day_pois, day_preferences, rules)
 
         # Solved against the clock, not just distance: a stop has to be
         # reachable while it is open and while the day is still running.
         arrangement = arrangements.get(day_index, EMPTY_ARRANGEMENT)
-        day = schedule_day(day_pois, matrix, preferences, arrangement)
+        day = schedule_day(day_pois, matrix, day_preferences, arrangement, rules)
         ordered = day.pois
         released_ids = {poi.id for poi in day.released_pins}
         held = set(arrangement.pinned) - released_ids
@@ -328,13 +699,13 @@ def build_itinerary(
                 day_index=day_index,
                 district_label=dominant_district(ordered),
                 stops=[
-                    _to_stop(stop, i, stop.poi.id in held)
+                    _to_stop(stop, i, stop.poi.id in held, rules, meal_kinds, default_stays)
                     for i, stop in enumerate(day.stops)
                 ],
                 skipped=[
                     _to_displaced(poi, held_stops)
                     if poi.id in displaced_ids and held_stops
-                    else _to_skipped(poi, preferences)
+                    else _to_skipped(poi, day_preferences, rules, bounds, meal_kinds)
                     for poi in day.dropped
                 ],
                 released_pins=[
@@ -352,6 +723,19 @@ def build_itinerary(
                     format_minutes(day.stops[-1].departure_minute)
                     if day.stops
                     else None
+                ),
+                notes=meal_notes.get(day_index, []),
+                hours_start=format_minutes(day_preferences.day_start_minute),
+                hours_end=format_minutes(day_preferences.day_end_minute),
+                late_by_minutes=(
+                    max(0, day.stops[-1].departure_minute - day_preferences.day_end_minute)
+                    if day.stops
+                    else 0
+                ),
+                hotel_legs=(
+                    _hotel_legs(day.stops, position, matrix, travel_mode, len(day_pois))
+                    if hotel is not None
+                    else []
                 ),
             )
         )

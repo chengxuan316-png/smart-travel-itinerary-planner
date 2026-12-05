@@ -85,6 +85,23 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    place*) says what happened: the day and time the place got, anything it pushed out to
    make room, or why it could not fit, with *Undo*.
    Changing a filter re-plans; stops can be removed, dragged or pinned.
+   **Your own say over the days** (all re-plan at once, all sent with every request):
+   - *Stay*: each stop's stay opens into *Quick look / Normal / Take my time* or exact
+     minutes (`stay_minutes`). A day holding a stay you set may run past its end rather
+     than lose a stop, and says so ("Runs to 20:30, 1 h 30 min past the 19:00 end").
+     Default stays scale with how many people have reviewed a place: a world-famous
+     museum gets about 3 h, a one-room gallery 45 min.
+   - *Arrive at a set time* holds a stop on that day at that time, for tickets and
+     reservations (`bookings`); the rest of the day is planned around it.
+   - *Day hours*: each day's clock button sets its own start and end (`day_hours`), e.g.
+     an arrival day from 15:00. A shorter day holds proportionally fewer stops.
+   - *Hotel*: search for where you stay (`hotel`); each day leaves from it and returns,
+     the trips there and back are shown, and places far from it stay out of the days.
+   - *Meals*: lunch (on, around 12:30) and dinner (off) times (`meals`). A restaurant the
+     day already holds takes the meal; otherwise the best-rated one near the day joins it,
+     searching the day's neighbourhood on Google when the city's list has none nearby.
+   Skipped places say what blocked them, e.g. "closes at 18:00, so a 2 h 15 min visit has
+   to start by 15:45 ... A shorter stay may fit it".
 
 ## Status
 

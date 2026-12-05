@@ -22,7 +22,7 @@ Pure: same stops, matrix and preferences in, same schedule out.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
@@ -60,6 +60,27 @@ DROP_PENALTY_PER_SCORE = 300
 #: day of every plan. Schedules were byte-identical down to 30ms across the
 #: request shapes tried, so 60ms is margin rather than need.
 _SOLVER_TIME_LIMIT_MS = 60
+
+#: How far past the traveller's end a day may run when they lengthened a
+#: stop in it. They chose to keep every stop and let the day run on; this
+#: only stops a day from running into the next morning.
+LATE_ALLOWANCE_MINUTES = 240
+LATEST_MINUTE = 24 * 60 - 1
+
+#: Per minute a stop runs past the traveller's end, on a day allowed to run
+#: late. Low enough that keeping a stop beats ending on time, so a day with
+#: a longer stay runs on rather than losing what was in it.
+LATE_PENALTY_WEIGHT = 1
+
+#: Leaving out a meal costs this much: lunch is worth a long detour.
+MEAL_DROP_PENALTY = 1500
+
+#: When bookings or lengthened stops cannot all be held, they become
+#: droppable at this cost: kept whenever any schedule allows it.
+SOFT_HOLD_PENALTY = 100_000
+
+#: A day with a hotel may end this long after its last stop: the way back.
+_RETURN_MINUTES = 240
 
 
 @dataclass(frozen=True)
@@ -125,30 +146,62 @@ class DaySchedule:
         return [stop.poi for stop in self.stops]
 
 
-def _fits_in_day(poi: POI, preferences: Preferences) -> bool:
-    """Whether a stop could be visited at all on a day this long.
+@dataclass(frozen=True)
+class DayRules:
+    """What the traveller fixed about a day, beyond the order of its stops.
+
+    `booked` holds a stop at the time they booked (poi id -> arrival minute),
+    whatever its listed hours say: they know their ticket. `meals` narrows a
+    restaurant's arrival to a meal window (poi id -> earliest, latest).
+    `keep` are stops not to drop: the ones they lengthened. `may_run_late`
+    lets the day run past its end rather than lose a stop. `hotel_index`
+    is the hotel's row in the travel matrix: the day leaves from it and
+    returns to it.
+    """
+
+    booked: Mapping[str, int] = field(default_factory=dict)
+    meals: Mapping[str, Tuple[int, int]] = field(default_factory=dict)
+    keep: frozenset = frozenset()
+    may_run_late: bool = False
+    hotel_index: Optional[int] = None
+
+
+NO_RULES = DayRules()
+
+
+def day_bounds(
+    pois: Sequence[POI], preferences: Preferences, rules: DayRules = NO_RULES
+) -> Tuple[int, int]:
+    """The span the day may use: its hours, stretched for bookings and late days."""
+    start, end = preferences.day_start_minute, preferences.day_end_minute
+    if rules.may_run_late:
+        end = min(end + LATE_ALLOWANCE_MINUTES, LATEST_MINUTE)
+    for poi in pois:
+        booked = rules.booked.get(poi.id)
+        if booked is not None:
+            start = min(start, booked)
+            end = max(end, min(booked + poi.avg_stay_minutes, 24 * 60))
+    return start, end
+
+
+def arrival_window(
+    poi: POI, start: int, end: int, rules: DayRules = NO_RULES
+) -> Optional[Tuple[int, int]]:
+    """When the traveller may arrive at a stop, or None if it cannot fit at all.
 
     Checked before building the model: an impossible window would make the
     whole solve infeasible rather than costing one stop.
     """
-    window = poi.opening_window().clipped_to(
-        preferences.day_start_minute, preferences.day_end_minute
-    )
-    return window.closes_minute - window.opens_minute >= poi.avg_stay_minutes
-
-
-def _latest_arrival(poi: POI, preferences: Preferences) -> int:
-    window = poi.opening_window().clipped_to(
-        preferences.day_start_minute, preferences.day_end_minute
-    )
-    return window.closes_minute - poi.avg_stay_minutes
-
-
-def _earliest_arrival(poi: POI, preferences: Preferences) -> int:
-    window = poi.opening_window().clipped_to(
-        preferences.day_start_minute, preferences.day_end_minute
-    )
-    return window.opens_minute
+    booked = rules.booked.get(poi.id)
+    if booked is not None:
+        return booked, booked
+    window = poi.opening_window().clipped_to(start, end)
+    earliest = window.opens_minute
+    latest = window.closes_minute - poi.avg_stay_minutes
+    meal = rules.meals.get(poi.id)
+    if meal is not None:
+        earliest, latest = max(earliest, meal[0]), min(latest, meal[1])
+    return (earliest, latest) if latest >= earliest else None
 
 
 def _pin_ranks(
@@ -211,23 +264,33 @@ def schedule_day(
     matrix: TravelMatrix,
     preferences: Preferences,
     arrangement: DayArrangement = EMPTY_ARRANGEMENT,
+    rules: DayRules = NO_RULES,
 ) -> DaySchedule:
     """Order and time a day's stops, dropping any that cannot be fitted.
 
     `arrangement` carries the traveller's own edits: pinned stops keep the
     rank they were given and are not dropped, while everything else is
-    re-solved around them.
+    re-solved around them. `rules` carries bookings, meals, the hotel and
+    whether the day may run late.
     """
-    schedulable = [poi for poi in pois if _fits_in_day(poi, preferences)]
-    unschedulable = [poi for poi in pois if not _fits_in_day(poi, preferences)]
+    start, end = day_bounds(pois, preferences, rules)
+    windows = {poi.id: arrival_window(poi, start, end, rules) for poi in pois}
+    schedulable = [poi for poi in pois if windows[poi.id] is not None]
+    unschedulable = [poi for poi in pois if windows[poi.id] is None]
 
     if not schedulable:
         return DaySchedule([], list(pois), 0.0, METHOD_TRIVIAL)
 
     if len(schedulable) == 1:
         poi = schedulable[0]
+        earliest, latest = windows[poi.id]
+        arrival = earliest
+        if rules.hotel_index is not None:
+            here = pois.index(poi)
+            out = int(round(matrix.minutes[rules.hotel_index][here]))
+            arrival = min(max(earliest, start + out), latest)
         return DaySchedule(
-            stops=[ScheduledStop(poi, _earliest_arrival(poi, preferences))],
+            stops=[ScheduledStop(poi, arrival)],
             dropped=unschedulable,
             travel_minutes=0.0,
             method=METHOD_TRIVIAL,
@@ -235,8 +298,11 @@ def schedule_day(
 
     pins = _usable_pins(schedulable, arrangement)
 
-    def solve(held: Sequence[str]):
-        return _solve(pois, schedulable, matrix, preferences, arrangement, held)
+    def solve(held: Sequence[str], strict: bool = True):
+        return _solve(
+            pois, schedulable, matrix, preferences, arrangement, held,
+            rules, windows, start, end, strict,
+        )
 
     solved = solve(pins)
     kept: List[str] = list(pins)
@@ -256,9 +322,14 @@ def schedule_day(
                 solved = attempt
         if solved is None:
             solved = solve([])
+    if solved is None:
+        # Bookings or lengthened stops that cannot all be held: keep as many
+        # as fit, and let the caller say which one gave way.
+        kept, released = [], list(pins)
+        solved = solve([], strict=False)
 
     if solved is None:
-        # Unreachable in practice: with no pins every stop is droppable.
+        # Unreachable in practice: with nothing strict every stop is droppable.
         return DaySchedule([], list(pois), 0.0, METHOD_VRPTW)
 
     stops, visited = solved
@@ -315,42 +386,50 @@ def _solve(
     preferences: Preferences,
     arrangement: DayArrangement,
     pins: Sequence[str],
+    rules: DayRules,
+    windows: Dict[str, Optional[Tuple[int, int]]],
+    start: int,
+    end: int,
+    strict: bool = True,
 ) -> Optional[Tuple[List[ScheduledStop], List[int]]]:
     """Build and solve one day's model with `pins` held at their ranks.
 
     Returns the scheduled stops and their indices into `pois`, or None when
-    no schedule satisfies the pins.
+    no schedule satisfies the pins. With `strict` off, bookings and kept
+    stops may be dropped, at a cost that keeps them whenever they fit.
     """
     index_in_full = {poi.id: i for i, poi in enumerate(pois)}
     size = len(schedulable)
     dummy = size
+    hotel = rules.hotel_index
 
     manager = pywrapcp.RoutingIndexManager(size + 1, 1, dummy)
     routing = pywrapcp.RoutingModel(manager)
 
-    def travel_between(from_index: int, to_index: int) -> int:
-        """Just the trip, with the dummy node free at both ends."""
-        from_node = manager.IndexToNode(from_index)
-        to_node = manager.IndexToNode(to_index)
-        if from_node == dummy or to_node == dummy:
-            return 0
+    def row(node: int) -> Optional[int]:
+        """The node's row in the matrix; the dummy is the hotel, if any."""
+        if node == dummy:
+            return hotel
+        return index_in_full[schedulable[node].id]
 
-        a = index_in_full[schedulable[from_node].id]
-        b = index_in_full[schedulable[to_node].id]
+    def travel_between(from_index: int, to_index: int) -> int:
+        """Just the trip. Without a hotel the dummy is free at both ends."""
+        a = row(manager.IndexToNode(from_index))
+        b = row(manager.IndexToNode(to_index))
+        if a is None or b is None or a == b:
+            return 0
         return int(round(matrix.minutes[a][b]))
 
     def elapsed(from_index: int, to_index: int) -> int:
         """Minutes spent at the origin plus the trip to the destination.
 
         The dummy node is the open-path trick: it costs nothing to leave or
-        enter, so the tour OR-Tools solves reads as a path.
+        enter, so the tour OR-Tools solves reads as a path. With a hotel it
+        is the hotel, and leaving or returning to it takes the trip.
         """
         from_node = manager.IndexToNode(from_index)
-        if from_node == dummy:
-            return 0
-        return schedulable[from_node].avg_stay_minutes + travel_between(
-            from_index, to_index
-        )
+        stay = 0 if from_node == dummy else schedulable[from_node].avg_stay_minutes
+        return stay + travel_between(from_index, to_index)
 
     # Arc cost is travel only. Time spent *at* a stop must stay out of the
     # objective: it belongs in the schedule, but charging for it would make
@@ -358,12 +437,13 @@ def _solve(
     cost_index = routing.RegisterTransitCallback(travel_between)
     routing.SetArcCostEvaluatorOfAllVehicles(cost_index)
 
+    horizon = end + (_RETURN_MINUTES if hotel is not None else 0)
     transit_index = routing.RegisterTransitCallback(elapsed)
     routing.AddDimension(
         transit_index,
         # Slack is waiting time: arriving before a place opens is allowed.
-        preferences.day_length_minutes,
-        preferences.day_end_minute,
+        end - start,
+        horizon,
         False,  # the day does not start at time zero, it starts at day_start
         "Time",
     )
@@ -374,26 +454,46 @@ def _solve(
     # the first one. The windows stay hard constraints; this only changes
     # which feasible schedule the solver prefers.
     time_dimension.SetCumulVarSoftUpperBound(
-        routing.End(0), preferences.day_start_minute, IDLE_PENALTY_WEIGHT
+        routing.End(0), start, IDLE_PENALTY_WEIGHT
     )
 
     pinned_nodes = [node for node, poi in enumerate(schedulable) if poi.id in pins]
 
     for node, poi in enumerate(schedulable):
         index = manager.NodeToIndex(node)
-        time_dimension.CumulVar(index).SetRange(
-            _earliest_arrival(poi, preferences), _latest_arrival(poi, preferences)
-        )
+        earliest, latest = windows[poi.id]
+        time_dimension.CumulVar(index).SetRange(earliest, latest)
+        if rules.may_run_late:
+            # Running on is allowed, but each minute past the stated end
+            # still counts, so the day runs no later than it has to.
+            time_dimension.SetCumulVarSoftUpperBound(
+                index,
+                max(0, preferences.day_end_minute - poi.avg_stay_minutes),
+                LATE_PENALTY_WEIGHT,
+            )
         if node in pinned_nodes:
             # The traveller put this one here on purpose, so it is not the
             # solver's to drop. If the pins cannot all hold, `schedule_day`
             # releases one and solves again.
             continue
+        if poi.id in rules.booked or poi.id in rules.keep:
+            if not strict:
+                routing.AddDisjunction([index], SOFT_HOLD_PENALTY)
+            continue
         # Dropping is allowed but expensive, and least expensive for the
         # stops that matched the request worst.
-        penalty = DROP_PENALTY_BASE + int(
-            score_poi(poi, preferences) * DROP_PENALTY_PER_SCORE
+        # The stay is added back because the idle charge on the day's end
+        # counts time spent *at* stops too: without it a long visit looked
+        # like that much dead time, and a day open until 21:30 ended at
+        # 16:00 having dropped a museum it had room for. With it, keeping a
+        # stop costs only the travel and waiting it adds.
+        penalty = (
+            DROP_PENALTY_BASE
+            + poi.avg_stay_minutes
+            + int(score_poi(poi, preferences) * DROP_PENALTY_PER_SCORE)
         )
+        if poi.id in rules.meals:
+            penalty += MEAL_DROP_PENALTY
         routing.AddDisjunction([index], penalty)
 
     _pin_ranks(
@@ -403,13 +503,11 @@ def _solve(
         schedulable,
         pinned_nodes,
         arrangement,
-        preferences.day_end_minute,
+        horizon,
     )
 
-    for endpoint in (routing.Start(0), routing.End(0)):
-        time_dimension.CumulVar(endpoint).SetRange(
-            preferences.day_start_minute, preferences.day_end_minute
-        )
+    time_dimension.CumulVar(routing.Start(0)).SetRange(start, end)
+    time_dimension.CumulVar(routing.End(0)).SetRange(start, horizon)
 
     params = pywrapcp.DefaultRoutingSearchParameters()
     params.first_solution_strategy = (

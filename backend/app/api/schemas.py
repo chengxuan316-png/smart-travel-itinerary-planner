@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 
 from typing_extensions import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.preferences import Preferences
 
@@ -31,6 +31,45 @@ class DayEdit(BaseModel):
 
 
 TravelMode = Literal["walking", "driving", "cycling"]
+
+
+class Booking(BaseModel):
+    """A stop the traveller booked for a set time: held on that day at that time."""
+
+    poi_id: str = Field(max_length=200)
+    day_index: int = Field(ge=1, le=14)
+    #: Arrival, in minutes from midnight.
+    minute: int = Field(ge=0, le=1439)
+
+
+class DayHours(BaseModel):
+    """One day's own start and end, when it differs from the trip's."""
+
+    day_index: int = Field(ge=1, le=14)
+    start_minute: int = Field(ge=0, le=1440)
+    end_minute: int = Field(ge=0, le=1440)
+
+    @model_validator(mode="after")
+    def _ends_after_start(self) -> "DayHours":
+        if self.end_minute - self.start_minute < 60:
+            raise ValueError(f"day {self.day_index} needs to run at least an hour")
+        return self
+
+
+class Hotel(BaseModel):
+    """Where the traveller stays: each day starts and ends there."""
+
+    name: str = Field(max_length=200)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    google_place_id: Optional[str] = Field(default=None, max_length=300)
+
+
+class Meals(BaseModel):
+    """When the traveller wants to eat, in minutes from midnight. Unset: no meal."""
+
+    lunch_minute: Optional[int] = Field(default=None, ge=600, le=900)
+    dinner_minute: Optional[int] = Field(default=None, ge=1020, le=1320)
 
 
 class PreferenceOverrides(BaseModel):
@@ -79,6 +118,20 @@ class ItineraryRequest(BaseModel):
     #: Ids of one-day routes (GET /api/routes) the traveller chose. Each
     #: takes a whole day as the route lays it out; the rest are planned.
     route_days: List[str] = Field(default_factory=list, max_length=14)
+    #: How long the traveller wants at a stop, in minutes, by poi id. A day
+    #: holding one may run past its end rather than lose a stop.
+    stay_minutes: Dict[str, int] = Field(default_factory=dict, max_length=100)
+    bookings: List[Booking] = Field(default_factory=list, max_length=20)
+    day_hours: List[DayHours] = Field(default_factory=list, max_length=14)
+    hotel: Optional[Hotel] = None
+    meals: Optional[Meals] = None
+
+    @model_validator(mode="after")
+    def _sane_stays(self) -> "ItineraryRequest":
+        for poi_id, minutes in self.stay_minutes.items():
+            if not 10 <= minutes <= 600:
+                raise ValueError(f"a stay of {minutes} minutes at {poi_id} is not between 10 and 600")
+        return self
 
 
 class Stop(BaseModel):
@@ -106,6 +159,14 @@ class Stop(BaseModel):
     hours_estimated: bool = False
     #: Google's id for the place, when known: the UI fetches its photo.
     google_place_id: Optional[str] = None
+    #: The stay the planner would give this place; `avg_stay_minutes` is
+    #: the traveller's own when `stay_set`.
+    default_stay_minutes: Optional[int] = None
+    stay_set: bool = False
+    #: Held at the time the traveller booked.
+    booked: bool = False
+    #: "lunch" or "dinner" when this stop is the day's meal.
+    meal: Optional[Literal["lunch", "dinner"]] = None
 
 
 class RouteGeometry(BaseModel):
@@ -181,6 +242,18 @@ class DayPlan(BaseModel):
     route_id: Optional[str] = None
     route_kind: Optional[str] = None
     route_title: Optional[str] = None
+    #: The day's own hours, "HH:MM", as the plan used them.
+    hours_start: Optional[str] = None
+    hours_end: Optional[str] = None
+    #: How far the last stop ends past `hours_end`, when the traveller
+    #: lengthened a stay and the day runs on.
+    late_by_minutes: int = 0
+    #: The trips from the hotel to the first stop and back from the last,
+    #: with "hotel" as the hotel's id. Empty without a hotel.
+    hotel_legs: List[Leg] = Field(default_factory=list)
+    #: Things the traveller should know about the day ("no restaurant near
+    #: this day for lunch").
+    notes: List[str] = Field(default_factory=list)
 
 
 

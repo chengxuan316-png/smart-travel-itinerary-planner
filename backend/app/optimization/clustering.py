@@ -8,7 +8,7 @@ Pure: same POIs and preferences in, same day assignment out. KMeans is
 seeded so results are reproducible.
 """
 
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -39,7 +39,10 @@ def _centroid(pois: Sequence[POI]) -> Tuple[float, float]:
 
 
 def _apply_cap(
-    grouped: Dict[int, List[POI]], cap: int, preferences: Preferences
+    grouped: Dict[int, List[POI]],
+    cap: int,
+    preferences: Preferences,
+    caps: Optional[Mapping[int, int]] = None,
 ) -> Dict[int, List[POI]]:
     """Enforce the per-day cap, moving displaced stops to their nearest day
     with room rather than discarding them.
@@ -55,10 +58,14 @@ def _apply_cap(
     kept: Dict[int, List[POI]] = {}
     overflow: List[POI] = []
 
+    def room(day_index: int) -> int:
+        """A day with shorter hours holds fewer stops."""
+        return (caps or {}).get(day_index, cap)
+
     for day_index, day_pois in grouped.items():
         ranked = sorted(day_pois, key=lambda poi: -score_poi(poi, preferences))
-        kept[day_index] = ranked[:cap]
-        overflow.extend(ranked[cap:])
+        kept[day_index] = ranked[: room(day_index)]
+        overflow.extend(ranked[room(day_index):])
 
     if not overflow:
         return kept
@@ -78,7 +85,7 @@ def _apply_cap(
         candidates = [
             day_index
             for day_index, day_pois in kept.items()
-            if len(day_pois) < cap and day_index in centroids
+            if len(day_pois) < room(day_index) and day_index in centroids
         ]
         if candidates:
             nearest = min(
@@ -121,7 +128,10 @@ def _displace_for(
 
 
 def cluster_by_day(
-    pois: List[POI], num_days: int, preferences: Preferences
+    pois: List[POI],
+    num_days: int,
+    preferences: Preferences,
+    caps: Optional[Mapping[int, int]] = None,
 ) -> Dict[int, List[POI]]:
     """Assign candidate POIs to days, returning a 1-indexed day -> POI map.
 
@@ -151,7 +161,7 @@ def cluster_by_day(
         for day_index, label in enumerate(ordered_labels, start=1)
     }
 
-    capped = _apply_cap(by_day, preferences.daily_intensity_cap, preferences)
+    capped = _apply_cap(by_day, preferences.daily_intensity_cap, preferences, caps)
 
     # Restore the candidate list's order within each day; the TSP layer
     # decides the visiting order, and a stable order here keeps results

@@ -22,7 +22,8 @@ import type {
   PlaceSummary,
   PlanRequest,
 } from './types/itinerary';
-import { DEFAULT_CHOICES, INTERESTS, toOverrides } from './types/itinerary';
+import { DEFAULT_CHOICES, DEFAULT_CONTROLS, INTERESTS, controlsRequest, toOverrides } from './types/itinerary';
+import type { PlanControls } from './types/itinerary';
 
 /** Merge a rearranged day into the edits, keeping earlier pins on that day. */
 function withEdit(edits: DayEdit[], dayIndex: number, order: string[], placed: string): DayEdit[] {
@@ -59,6 +60,7 @@ const routesCache = new Map<string, DayRoute[]>();
 export default function App() {
   const [trip, setTrip] = useState<Trip>({ place: null, days: 3, mode: 'walking' });
   const [choices, setChoices] = useState<Choices>(DEFAULT_CHOICES);
+  const [controls, setControls] = useState<PlanControls>(DEFAULT_CONTROLS);
   const [places, setPlaces] = useState<PlaceSummary[] | null>(null);
   // One-day routes for the city, the ones chosen as days, and the one open.
   const [routes, setRoutes] = useState<DayRoute[] | null>(null);
@@ -193,6 +195,8 @@ export default function App() {
     setHearted(new Set());
     setOwnPlaces([]);
     setRouteDays([]);
+    // Stays, bookings, hours and the hotel belong to the old city; meal times carry over.
+    setControls((c) => ({ ...DEFAULT_CONTROLS, meals: c.meals }));
     setPreview(null);
     setNotice(null);
     setFocusedDay(null);
@@ -214,7 +218,15 @@ export default function App() {
       added: [...hearted],
       extra_places: ownPlaces,
       route_days: routeDays.slice(0, trip.days),
+      ...controlsRequest(controls),
     });
+  }
+
+  /** Change how the days run: stays, bookings, hours, hotel, meals. Re-plans a plan. */
+  function changeControls(change: (current: PlanControls) => PlanControls) {
+    const next = change(controls);
+    setControls(next);
+    if (itinerary) resolveWith((r) => ({ ...r, ...controlsRequest(next) }));
   }
 
   function changeChoices(next: Choices) {
@@ -328,6 +340,10 @@ export default function App() {
     resolveWith((r) => ({ ...r, day_edits: withoutPin(r.day_edits, dayIndex, poiId) }));
 
   const onRemove = (poiId: string) => {
+    const { [poiId]: _dropped, ...stays } = controls.stays;
+    const bookings = controls.bookings.filter((b) => b.poi_id !== poiId);
+    const kept = { ...controls, stays, bookings };
+    setControls(kept);
     setHearted((h) => {
       const next = new Set(h);
       next.delete(poiId);
@@ -338,6 +354,7 @@ export default function App() {
       removed: [...new Set([...r.removed, poiId])],
       added: r.added.filter((id) => id !== poiId),
       day_edits: withoutPin(r.day_edits, null, poiId),
+      ...controlsRequest(kept),
     }));
   };
 
@@ -482,6 +499,9 @@ export default function App() {
           <div className="results-list">
             {stage === 'plan' && itinerary ? (
               <ItineraryPanel
+                controls={controls}
+                onControls={changeControls}
+                city={city ?? ''}
                 onImportGuide={() => setIsImporting(true)}
                 tips={tips}
                 itinerary={itinerary}
@@ -570,6 +590,7 @@ export default function App() {
               focusedDay={focusedDay}
               onHover={setHoveredId}
               onToggleHeart={toggleHeart}
+              hotel={itinerary ? controls.hotel : null}
             />
           </div>
         </main>

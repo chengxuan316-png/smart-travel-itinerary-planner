@@ -193,6 +193,26 @@ not a cleanup.
   stop.** A soft upper bound on the route's end cumul does this. Penalising only the
   span between stops looks equivalent and is not: the solver then erases a midday gap
   by starting hours late, which is the same dead time moved to the morning.
+- **Each drop penalty includes the stop's own stay.** The idle charge on the route's end
+  counts every minute of the day used, time *at* stops included, so without this a long
+  visit looked like that much dead time: a day open until 21:30 ended at 16:00 having
+  dropped a museum it had room for. With the stay added back, keeping a stop costs only
+  the travel and waiting it adds. Do not remove it to "simplify" the penalty.
+- **Traveller controls live in `DayRules`** (bookings, meal windows, kept stops, may run
+  late, hotel row). Bookings ignore listed opening hours (the traveller holds the ticket)
+  and stretch the day's bounds to fit; a day with a stay the traveller set may run up to
+  `LATE_ALLOWANCE_MINUTES` past its end with a small per-minute charge, and only that day.
+  If bookings or kept stops cannot all hold, `schedule_day` re-solves with them droppable
+  at `SOFT_HOLD_PENALTY` and the skip says which booking gave way.
+- **With a hotel, the open-path dummy node *is* the hotel**: it sits as the last row of the
+  day's matrix, so leaving and returning cost real travel. The day's end still bounds the
+  last departure, not the return; the End cumul may run past it by the trip back.
+- **Meals are restaurants only** (Google's "markets" include flea and antique markets) and
+  sit outside the day's stop cap. When none is near, the pipeline searches the day's
+  district on Google; tests pass `pois`, which turns that search off.
+- **Far-off candidates are trimmed before clustering** (`_within_reach`: beyond
+  max(8 km, 2.5 x median distance) from the hotel, else from the review-weighted centre),
+  keeping must-visits. Without it a few suburban temples became a day of their own.
 - **Arc cost is travel only; time spent at a stop is deliberately out of the
   objective.** It still drives the schedule through the Time dimension. Charging for it
   would make a 90-minute museum look more expensive than a 20-minute landmark and get

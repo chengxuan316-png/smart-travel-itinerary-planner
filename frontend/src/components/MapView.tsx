@@ -5,7 +5,7 @@ import MapCard from './MapCard';
 import mapboxgl from 'mapbox-gl';
 import type { ExpressionSpecification, GeoJSONSource } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import type { DayPlan, PlaceSummary } from '../types/itinerary';
+import type { DayPlan, Hotel, PlaceSummary } from '../types/itinerary';
 import { DAY_COLORS, dayColor } from '../types/itinerary';
 import { CATEGORIES, FALLBACK_CATEGORY } from '../data/categories';
 
@@ -31,6 +31,8 @@ interface Props {
   onHover: (poiId: string | null) => void;
   /** Explore: save or unsave as a must-see. Plan: add an unplanned place. */
   onToggleHeart: (poiId: string) => void;
+  /** Where the traveller stays, marked on the map. */
+  hotel?: Hotel | null;
 }
 
 // The GeoJSON shapes this map draws; mapbox-gl reads them as plain data.
@@ -162,6 +164,7 @@ export default function MapView({
   focusedDay,
   onHover,
   onToggleHeart,
+  hotel = null,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
@@ -171,6 +174,26 @@ export default function MapView({
   // Latest props for map event handlers, which are bound once.
   const latest = useRef({ places, lookup, itinerary, hearted, onHover, onToggleHeart });
   latest.current = { places, lookup, itinerary, hearted, onHover, onToggleHeart };
+
+  // The hotel: a marker of its own, outside the place layers.
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !ready || !hotel) return;
+    const element = document.createElement('div');
+    element.className = 'hotel-marker';
+    element.title = hotel.name;
+    element.innerHTML =
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13V4m0 6h12v3M14 10V8a2 2 0 0 0-2-2H7v4M4.5 8.5h0" /></svg>';
+    const label = document.createElement('span');
+    label.textContent = hotel.name;
+    element.appendChild(label);
+    const marker = new mapboxgl.Marker({ element, anchor: 'left', offset: [-15, 0] })
+      .setLngLat([hotel.lng, hotel.lat])
+      .addTo(instance);
+    return () => {
+      marker.remove();
+    };
+  }, [hotel, ready]);
 
   // Create the map once.
   useEffect(() => {

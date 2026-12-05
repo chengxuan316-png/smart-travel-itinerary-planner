@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import type { ItineraryResponse, PlaceSummary } from '../types/itinerary';
+import type { DayHours, ItineraryResponse, PlaceSummary, PlanControls } from '../types/itinerary';
 import { TRAVEL_MODES, isRoutedTravel, nluLabel } from '../types/itinerary';
 import DayCard from './DayCard';
+import PlanSettings from './PlanSettings';
 
 interface Props {
   itinerary: ItineraryResponse;
@@ -22,6 +23,10 @@ interface Props {
   /** What a pasted guide said about places, by poi id. */
   tips: Record<string, string>;
   onBack: () => void;
+  /** Stays, bookings, day hours, hotel and meals: the traveller's say over the days. */
+  controls: PlanControls;
+  onControls: (change: (current: PlanControls) => PlanControls) => void;
+  city: string;
 }
 
 export default function ItineraryPanel({
@@ -41,7 +46,29 @@ export default function ItineraryPanel({
   onImportGuide,
   tips,
   onBack,
+  controls,
+  onControls,
+  city,
 }: Props) {
+  const setStay = (poiId: string, minutes: number | null) =>
+    onControls((c) => {
+      const { [poiId]: _old, ...stays } = c.stays;
+      return { ...c, stays: minutes === null ? stays : { ...stays, [poiId]: minutes } };
+    });
+  const book = (dayIndex: number, poiId: string, minute: number | null) =>
+    onControls((c) => ({
+      ...c,
+      bookings: [
+        ...c.bookings.filter((b) => b.poi_id !== poiId),
+        ...(minute === null ? [] : [{ poi_id: poiId, day_index: dayIndex, minute }]),
+      ],
+    }));
+  const setHours = (dayIndex: number, hours: DayHours | null) =>
+    onControls((c) => ({
+      ...c,
+      dayHours: [...c.dayHours.filter((h) => h.day_index !== dayIndex), ...(hours ? [hours] : [])],
+    }));
+
   const { meta, preferences, day_plans: dayPlans } = itinerary;
   const lookup = useMemo(() => new Map(places.map((p) => [p.poi_id, p])), [places]);
   const mode = TRAVEL_MODES.find((m) => m.value === meta.travel_profile) ?? TRAVEL_MODES[0];
@@ -97,6 +124,15 @@ export default function ItineraryPanel({
         )}
       </div>
 
+      <PlanSettings
+        city={city}
+        hotel={controls.hotel}
+        meals={controls.meals}
+        isBusy={isPlanning}
+        onHotel={(hotel) => onControls((c) => ({ ...c, hotel }))}
+        onMeals={(meals) => onControls((c) => ({ ...c, meals }))}
+      />
+
       <div className="days">
         {dayPlans.map((day) => (
           <DayCard
@@ -114,13 +150,20 @@ export default function ItineraryPanel({
             onRemove={onRemove}
             onRemoveRoute={onRemoveRoute}
             tips={tips}
+            onSetStay={setStay}
+            onBook={book}
+            onSetHours={setHours}
+            hasOwnHours={controls.dayHours.some((h) => h.day_index === day.day_index)}
+            hotelName={controls.hotel?.name ?? null}
           />
         ))}
       </div>
 
       <p className="plan-foot">
         Drag a stop or use the arrows to place it yourself; the rest of the day is re-planned
-        around it. Grey dots on the map are other places: click one to add it.
+        around it. Click a stop's stay to change how long you spend there or book a time, and a
+        day's hours to start late or finish early. Grey dots on the map are other places: click
+        one to add it.
       </p>
     </div>
   );
