@@ -1,4 +1,9 @@
-import type { ItineraryResponse, PlanRequest, PlacesResponse } from '../types/itinerary';
+import type {
+  ItineraryResponse,
+  PhotoResponse,
+  PlanRequest,
+  PlacesResponse,
+} from '../types/itinerary';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
@@ -47,4 +52,16 @@ export function fetchItinerary(
 
 export function fetchPlaces(city: string, signal?: AbortSignal): Promise<PlacesResponse> {
   return call<PlacesResponse>(`/api/places?city=${encodeURIComponent(city)}`, { signal });
+}
+
+/** A place's photo, or null when it has none (or photos are off). */
+export async function fetchPhoto(placeId: string, width: number): Promise<PhotoResponse | null> {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/photos/${encodeURIComponent(placeId)}?w=${width}`,
+    );
+    return response.ok ? ((await response.json()) as PhotoResponse) : null;
+  } catch {
+    return null;
+  }
 }

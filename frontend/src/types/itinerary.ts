@@ -143,6 +143,16 @@ export interface PlaceSummary {
   hours_estimated: boolean;
   price_tier: string;
   tags: string[];
+  /** Google's id for the place; photos are fetched through it. */
+  google_place_id?: string | null;
+}
+
+/** One photo of a place, with the credit Google requires shown beside it. */
+export interface PhotoResponse {
+  photo_uri: string;
+  author_name: string | null;
+  author_uri: string | null;
+  maps_uri: string | null;
 }
 
 export interface PlacesResponse {

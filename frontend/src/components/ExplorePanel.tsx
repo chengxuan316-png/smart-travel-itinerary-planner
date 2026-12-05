@@ -1,5 +1,6 @@
 import type { PlaceSummary } from '../types/itinerary';
 import { interestLabel } from '../types/itinerary';
+import PlacePhoto from './PlacePhoto';
 
 interface Props {
   city: string;
@@ -80,6 +81,12 @@ export default function ExplorePanel({
           : ' Tap the heart on anything you must see.'}
       </p>
 
+      {places.some((p) => p.google_place_id) && (
+        <p className="google-attribution">
+          Place details and photos from <span lang="en">Google Maps</span>
+        </p>
+      )}
+
       <ul className="place-grid">
         {sorted.map((place) => {
           const saved = hearted.has(place.poi_id);
@@ -93,6 +100,9 @@ export default function ExplorePanel({
             >
               <div className={`place-tile tile-${place.category}`}>
                 <CategoryIcon category={place.category} />
+                {place.google_place_id && (
+                  <PlacePhoto placeId={place.google_place_id} name={place.name} />
+                )}
                 <button
                   type="button"
                   className={`heart ${saved ? 'is-saved' : ''}`}

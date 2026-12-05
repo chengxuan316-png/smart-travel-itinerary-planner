@@ -40,6 +40,9 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    rental map). A filter row sets the **pace** (Chill, Balanced, Busy), **budget**,
    **day hours** and **interests** (toggle chips, plus *More interests*). Places matching
    the interests rise to the top; the **heart** saves a must-see.
+   Cards show a **Google photo** when the place has a Google place id (live cities always;
+   Tokyo after `python scripts/resolve_place_ids.py`), with the photographer's credit and a
+   link to the photo on Google Maps. Photos load only as cards scroll into view.
 3. **Plan** — sends the choices as `overrides` and the hearts as `added` (no free text).
    The plan shows day-coloured numbered pills on the map, a timeline per day, and each
    hop's mode and time. Other places stay on the map as dots: click one to add it.

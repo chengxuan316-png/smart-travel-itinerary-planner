@@ -106,6 +106,7 @@ svg {
   font-weight: 700;
   font-size: 1.07rem;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   justify-self: start;
 }
 
@@ -1713,6 +1714,72 @@ button.chip:hover:not(:disabled),
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 12px;
   }
+}
+
+/* ---- place photos (Google) ------------------------------------------------ */
+
+.place-tile {
+  overflow: hidden;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.photo.is-loaded {
+  opacity: 1;
+}
+
+.photo-link,
+.photo-link img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.photo-link img {
+  object-fit: cover;
+}
+
+.photo-credit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 48px;
+  padding: 8px 10px 14px;
+  overflow: hidden;
+  background: linear-gradient(rgb(0 0 0 / 0.45), transparent);
+  color: #fff;
+  font-size: 0.72rem;
+  text-decoration: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.photo-credit:hover {
+  text-decoration: underline;
+}
+
+.place-tile .heart {
+  z-index: 1;
+}
+
+.google-attribution {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 4px 10px;
+  border-radius: var(--r-small);
+  background: var(--mist);
+  font-size: 0.8rem;
+  color: var(--slate);
+}
+
+.google-attribution span {
+  color: var(--ink);
+  font-weight: 500;
 }
 
 /* ---- smaller screens ----------------------------------------------------- */

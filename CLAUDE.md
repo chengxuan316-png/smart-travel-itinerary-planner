@@ -220,6 +220,12 @@ not a cleanup.
   canvas-drawn pill to each name and Mapbox's collision detection hides overlaps, leaving
   the dot layer underneath. DOM markers would overlap freely and cost a node per place.
   The candidate list's order is the label priority (`symbol-sort-key`).
+- **Photos go through place ids and are never stored.** Google lets place ids be kept
+  indefinitely but says photo names expire and may not be cached, so `/api/photos/{id}`
+  asks Place Details (`photos`, IDs-only tier) and Place Photo (`skipHttpRedirect`) on
+  every call. The client asks only for cards near the viewport and keeps results for the
+  session. Each photo must show `author_name` (linked) and link to `maps_uri`; any list
+  showing Google data off a Google map shows the words "Google Maps".
 - **Blank text skips parsing** (`nlu_source` "none"). The UI sets trips through menus and
   chips; Claude would otherwise be called on nothing and report a fallback.
 - **`leg_mode` reads the costing, it does not re-decide it.** A walking leg is "transit"
