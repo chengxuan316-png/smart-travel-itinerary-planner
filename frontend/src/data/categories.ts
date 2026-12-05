@@ -19,14 +19,14 @@ export const CATEGORIES: Record<string, CategoryStyle> = {
   landmark: { label: 'Landmarks', color: '#22272b', tint: '#e9eaeb', path: PIN },
   shrine_temple: {
     label: 'Temples & shrines',
-    color: '#c2542d',
-    tint: '#f8e6dc',
+    color: '#c0392b',
+    tint: '#f8e3e0',
     path: 'M8 14c6 1.5 26 1.5 32 0M11 19h26M15 19v19M33 19v19M15 26h18M24 14v5',
   },
   museum: {
     label: 'Museums',
-    color: '#44509c',
-    tint: '#e5e8f6',
+    color: '#3b4cc0',
+    tint: '#e4e7f7',
     path: 'M8 18 24 9l16 9H8ZM11 18v16M18 18v16M30 18v16M37 18v16M8 37h32',
   },
   park: {
@@ -37,8 +37,8 @@ export const CATEGORIES: Record<string, CategoryStyle> = {
   },
   viewpoint: {
     label: 'Viewpoints',
-    color: '#2878b5',
-    tint: '#e0edf7',
+    color: '#1c8fd0',
+    tint: '#ddeef8',
     path: 'M18 38l4-26h4l4 26M20 26h8M22 12l2-4 2 4M8 38h32',
   },
   market: {
@@ -55,15 +55,39 @@ export const CATEGORIES: Record<string, CategoryStyle> = {
   },
   nightlife: {
     label: 'Nightlife',
-    color: '#7146b3',
+    color: '#6741d9',
     tint: '#ebe4f5',
     path: 'M12 10h24L24 24 12 10ZM24 24v13M17 38h14M30 16l3-3',
   },
   shopping: {
     label: 'Shopping',
-    color: '#b23a72',
-    tint: '#f6e4ec',
+    color: '#a33ea1',
+    tint: '#f5e3f4',
     path: 'M11 16h26l-2 22H13l-2-22ZM18 16v-2a6 6 0 0 1 12 0v2',
+  },
+  restaurant: {
+    label: 'Restaurants',
+    color: '#e8590c',
+    tint: '#fde8dc',
+    path: 'M14 8v9a5 5 0 0 0 10 0V8M19 8v32M33 40V8c-4 2-7 8-7 15h7',
+  },
+  waterfront: {
+    label: 'Waterfront',
+    color: '#0b9aa8',
+    tint: '#dcf2f4',
+    path: 'M6 24c3-3 6-3 9 0s6 3 9 0 6-3 9 0 6 3 9 0M6 33c3-3 6-3 9 0s6 3 9 0 6-3 9 0 6 3 9 0M24 8v8M16 11l3 5M32 11l-3 5',
+  },
+  theatre: {
+    label: 'Shows',
+    color: '#c2255c',
+    tint: '#fae1ea',
+    path: 'M8 15h32v6a3 3 0 0 0 0 6v6H8v-6a3 3 0 0 0 0-6v-6ZM19 15v18M25 21h8M25 27h6',
+  },
+  family: {
+    label: 'Family fun',
+    color: '#12b886',
+    tint: '#dcf5ec',
+    path: 'M24 30c-6 0-10-6-10-12a10 10 0 0 1 20 0c0 6-4 12-10 12Zm-2 0h4l-2 3-2-3Zm2 3c0 4-5 3-5 8',
   },
   attraction: { label: 'Attractions', color: '#7a8086', tint: '#efefef', path: PIN },
 };

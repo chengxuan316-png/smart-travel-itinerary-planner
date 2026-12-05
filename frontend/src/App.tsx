@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
 import ExplorePanel from './components/ExplorePanel';
-import { shownPlaces } from './data/explore';
+import { interestCounts, shownPlaces } from './data/explore';
 import FilterBar from './components/FilterBar';
 import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
@@ -18,7 +18,7 @@ import type {
   PlaceSummary,
   PlanRequest,
 } from './types/itinerary';
-import { DEFAULT_CHOICES, toOverrides } from './types/itinerary';
+import { DEFAULT_CHOICES, INTERESTS, toOverrides } from './types/itinerary';
 
 /** Merge a rearranged day into the edits, keeping earlier pins on that day. */
 function withEdit(edits: DayEdit[], dayIndex: number, order: string[], placed: string): DayEdit[] {
@@ -231,6 +231,17 @@ export default function App() {
     [places, ownPlaces, hearted, choices.interests],
   );
 
+  const counts = useMemo(
+    () =>
+      places
+        ? interestCounts(
+            [...ownPlaces, ...places],
+            INTERESTS.map((i) => i.tag),
+          )
+        : null,
+    [places, ownPlaces],
+  );
+
   function addOwn(place: PlaceSummary) {
     setOwnPlaces((own) => (own.some((p) => p.poi_id === place.poi_id) ? own : [place, ...own]));
     setHearted((h) => new Set(h).add(place.poi_id));
@@ -270,7 +281,12 @@ export default function App() {
 
       {stage !== 'home' && (
         <div className="filterbar" ref={filterRef}>
-          <FilterBar choices={choices} onChange={changeChoices} disabled={isPlanning} />
+          <FilterBar
+            choices={choices}
+            onChange={changeChoices}
+            disabled={isPlanning}
+            counts={counts}
+          />
         </div>
       )}
 

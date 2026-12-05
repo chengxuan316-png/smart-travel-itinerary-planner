@@ -1954,6 +1954,35 @@ button.chip:hover:not(:disabled),
   font-weight: 500;
 }
 
+/* ---- interest groups -------------------------------------------------- */
+
+.pop.is-right {
+  left: auto;
+  right: 0;
+}
+
+.chip-wrap:has(.chip-add) .pop {
+  max-width: 380px;
+}
+
+.pop-group + .pop-group {
+  margin-top: 14px;
+}
+
+.pop-group-title {
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--slate);
+}
+
+.pop-count {
+  margin-left: 6px;
+  color: var(--slate);
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---- map key ----------------------------------------------------------- */
 
 .map-key {

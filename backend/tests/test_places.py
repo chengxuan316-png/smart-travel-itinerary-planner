@@ -413,3 +413,53 @@ def test_block_numbers_are_not_districts_but_accented_names_are():
     assert _district([comp("1-chōme", "sublocality_level_1"), comp("Taito City", "locality")]) == "Taito City"
     assert _district([comp("Île de la Cité", "neighborhood")]) == "Île de la Cité"
     assert _district([comp("右京区", "sublocality_level_1")]) is None
+
+
+# --- interests ------------------------------------------------------------------
+
+
+def _category(name, query_word):
+    return next(c for c in CATEGORIES if c.name == name and query_word in c.query)
+
+
+def test_numbers_give_iconic_hidden_gem_and_upscale():
+    famous = to_poi(place(rating=4.6, userRatingCount=50_000), MUSEUM, "Kyoto")
+    gem = to_poi(place(rating=4.8, userRatingCount=420), MUSEUM, "Kyoto")
+    meh = to_poi(place(rating=4.2, userRatingCount=420), MUSEUM, "Kyoto")
+    pricey = to_poi(place(priceLevel="PRICE_LEVEL_VERY_EXPENSIVE"), MUSEUM, "Kyoto")
+    assert "iconic" in famous.tags and "hidden-gem" not in famous.tags
+    assert "hidden-gem" in gem.tags
+    assert "hidden-gem" not in meh.tags
+    assert "upscale" in pricey.tags
+
+
+def test_any_kind_of_restaurant_is_food():
+    ramen = to_poi(place(types=["ramen_restaurant"]), _category("restaurant", "restaurants"), "Tokyo")
+    assert "food" in ramen.tags
+
+
+def test_a_beach_without_hours_is_kept_with_estimated_daylight_hours():
+    beach = to_poi(
+        place(types=["beach"], regularOpeningHours=None),
+        _category("waterfront", "beaches"),
+        "Sydney",
+    )
+    assert beach is not None and beach.hours_estimated
+    assert beach.opening_hours == google_places.ESTIMATED_OPEN_AIR_HOURS
+    assert {"waterfront", "nature"} <= set(beach.tags)
+
+
+def test_a_place_found_by_two_searches_keeps_its_category_and_gains_tags(live):
+    shrine_search = _category("shrine_temple", "temples").query.format(city="Kyoto")
+    art_search = _category("museum", "art galleries").query.format(city="Kyoto")
+    temple = place("t1", "Ryoan-ji", 35.03, 135.72, types=["buddhist_temple"])
+    live(FakePlaces({shrine_search: [temple], art_search: [temple]}))
+    (poi,) = [p for p in google_places.fetch_city("Kyoto") if p.name == "Ryoan-ji"]
+    assert poi.category == "shrine_temple"
+    assert "art" in poi.tags
+
+
+def test_a_searched_museum_joins_the_main_museum_category_not_the_art_one():
+    assert google_places.category_for({"types": ["museum"]}).query.startswith("museums")
+    assert google_places.category_for({"types": ["sushi_restaurant"]}).name == "restaurant"
+    assert google_places.category_for({"types": ["aquarium"]}).name == "family"

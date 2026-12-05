@@ -52,6 +52,22 @@ _INTEREST_KEYWORDS: List[tuple] = [
     ("historic", "historic", 1.5),
     ("quiet", "quiet", 1.5),
     ("photo", "photo-spot", 1.5),
+    ("restaurants", "food", 1.5),
+    ("dessert", "dessert", 1.5),
+    ("desserts", "dessert", 1.5),
+    ("kids", "family-friendly", 1.5),
+    ("family", "family-friendly", 1.5),
+    ("theatre", "performing-arts", 1.5),
+    ("theater", "performing-arts", 1.5),
+    ("concert", "performing-arts", 1.5),
+    ("live music", "performing-arts", 1.5),
+    ("beach", "waterfront", 1.5),
+    ("beaches", "waterfront", 1.5),
+    ("waterfront", "waterfront", 1.5),
+    ("anime", "otaku-culture", 2.0),
+    ("manga", "otaku-culture", 2.0),
+    ("hidden gems", "hidden-gem", 1.5),
+    ("off the beaten path", "hidden-gem", 1.5),
 ]
 
 #: Pacing language -> maximum stops per day. Calibrated so a "relaxed" day

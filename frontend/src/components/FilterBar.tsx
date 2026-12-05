@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Choices } from '../types/itinerary';
-import { BUDGETS, INTERESTS, PACES, clock } from '../types/itinerary';
+import { BUDGETS, INTEREST_GROUPS, INTEREST_HINTS, INTERESTS, PACES, clock } from '../types/itinerary';
 
 interface Props {
   choices: Choices;
   onChange: (choices: Choices) => void;
   disabled: boolean;
+  /** Places per interest in this city; interests with none are hidden. */
+  counts: Record<string, number> | null;
 }
 
 type Open = 'budget' | 'hours' | 'more' | null;
@@ -22,7 +24,7 @@ const ENDS = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24].map((h) => h * 60);
  * hours and interests. Before planning these are just choices; after, each
  * change re-plans.
  */
-export default function FilterBar({ choices, onChange, disabled }: Props) {
+export default function FilterBar({ choices, onChange, disabled, counts }: Props) {
   const [open, setOpen] = useState<Open>(null);
   const root = useRef<HTMLDivElement>(null);
 
@@ -53,10 +55,14 @@ export default function FilterBar({ choices, onChange, disabled }: Props) {
     });
   }
 
-  const inline = INTERESTS.filter(
+  // An interest the city has nothing for would only lead to an empty list.
+  const offered = INTERESTS.filter(
+    (i) => !counts || (counts[i.tag] ?? 0) > 0 || choices.interests.includes(i.tag),
+  );
+  const inline = offered.filter(
     (i) => INLINE.includes(i.tag) || choices.interests.includes(i.tag),
   );
-  const more = INTERESTS.filter((i) => !inline.includes(i));
+  const more = offered.filter((i) => !inline.includes(i));
   const budget = BUDGETS.find((b) => b.value === choices.budget) ?? BUDGETS[2];
   const customPace = !PACES.some((p) => p.cap === choices.cap);
 
@@ -156,21 +162,32 @@ export default function FilterBar({ choices, onChange, disabled }: Props) {
           disabled={disabled}
         >
           <p className="pop-title">Add an interest</p>
-          <div className="pop-wrap">
-            {more.map((i) => (
-              <button
-                key={i.tag}
-                type="button"
-                className="pop-pill"
-                onClick={() => {
-                  setOpen(null);
-                  toggleInterest(i.tag);
-                }}
-              >
-                {i.label}
-              </button>
-            ))}
-          </div>
+          {INTEREST_GROUPS.map((group) => {
+            const items = more.filter((i) => i.group === group);
+            if (items.length === 0) return null;
+            return (
+              <div key={group} className="pop-group">
+                <p className="pop-group-title">{group}</p>
+                <div className="pop-wrap">
+                  {items.map((i) => (
+                    <button
+                      key={i.tag}
+                      type="button"
+                      className="pop-pill"
+                      title={INTEREST_HINTS[i.tag]}
+                      onClick={() => {
+                        setOpen(null);
+                        toggleInterest(i.tag);
+                      }}
+                    >
+                      {i.label}
+                      {counts && <span className="pop-count">{counts[i.tag] ?? 0}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </Popover>
       )}
     </div>
@@ -192,6 +209,20 @@ function Popover({
   variant?: 'add';
   children: ReactNode;
 }) {
+  const pop = useRef<HTMLDivElement>(null);
+  const [alignRight, setAlignRight] = useState(false);
+
+  // Open toward whichever side has room, so a chip near the right edge
+  // does not push its menu off screen.
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setAlignRight(false);
+      return;
+    }
+    const box = pop.current?.getBoundingClientRect();
+    if (box && box.right > window.innerWidth - 12) setAlignRight(true);
+  }, [isOpen]);
+
   return (
     <span className="chip-wrap">
       <button
@@ -213,7 +244,11 @@ function Popover({
           </svg>
         )}
       </button>
-      {isOpen && <div className="pop">{children}</div>}
+      {isOpen && (
+        <div ref={pop} className={`pop ${alignRight ? 'is-right' : ''}`}>
+          {children}
+        </div>
+      )}
     </span>
   );
 }

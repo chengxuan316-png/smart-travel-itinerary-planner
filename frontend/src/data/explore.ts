@@ -1,7 +1,16 @@
 import type { PlaceSummary } from '../types/itinerary';
 
 /** Categories that count as sights: what a first visit is built around. */
-const SIGHTS = new Set(['landmark', 'viewpoint', 'shrine_temple', 'museum', 'park', 'attraction', 'market']);
+const SIGHTS = new Set([
+  'landmark',
+  'viewpoint',
+  'shrine_temple',
+  'museum',
+  'park',
+  'attraction',
+  'market',
+  'waterfront',
+]);
 
 /** How many must-sees to show before the traveller picks interests. */
 export const MUST_SEE_COUNT = 12;
@@ -68,4 +77,9 @@ export function shownPlaces(
     shown.push(place);
   }
   return shown;
+}
+
+/** How many places in the city match each interest, for the filter row. */
+export function interestCounts(places: PlaceSummary[], tags: string[]): Record<string, number> {
+  return Object.fromEntries(tags.map((tag) => [tag, places.filter((p) => matchCount(p, [tag]) > 0).length]));
 }

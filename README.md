@@ -87,10 +87,17 @@ it is not.
   pins cannot both hold, the later placement is released and reported with a reason,
   and the rest of the day is still planned. Edits travel with the request as `day_edits`, so the server stays
   stateless.
-- **Other cities, live.** One Google Places Text Search per category (museums, temples,
-  parks, viewpoints, markets, cafes, nightlife, shopping, attractions), normalised into the
-  same POI model. Places without opening hours are dropped, since the scheduler cannot
-  place them honestly. Results are reused from memory for up to an hour, never stored. The response reports the source
+- **Other cities, live.** Sixteen Google Places Text Searches per city: nine for the main
+  categories (museums, temples, parks, viewpoints, markets, cafes, nightlife, shopping,
+  attractions) and seven that fill interests (restaurants, desserts, art galleries, zoos and
+  theme parks, live shows, waterfront, anime shops), about 250 places a city, normalised
+  into the same POI model. A place found by several searches keeps the first category and
+  gains every search's tags. A few tags come from Google's numbers, not its types:
+  *Icons* (10,000+ reviews), *Hidden gems* (4.7+ from 50 to 2,000 reviews), *Upscale*
+  (expensive price level). The filter row hides interests the city has no places for and
+  shows how many it has. Places without opening hours are dropped, since the scheduler
+  cannot place them honestly, except market streets and beaches or promenades, which get
+  daytime hours marked as estimated. Results are reused from memory for up to an hour, never stored. The response reports the source
   (`meta.poi_source`).
 - Not built yet, by design: scheduling on real transit times, weekday-aware opening hours. See
   `CLAUDE.md` for the phase roadmap.

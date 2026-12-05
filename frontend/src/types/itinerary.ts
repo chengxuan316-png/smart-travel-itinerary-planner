@@ -270,30 +270,49 @@ export const BUDGETS: { value: Budget; label: string }[] = [
 ];
 
 /** The interests the planner scores against (backend KNOWN_TAGS), with names people use. */
-export const INTERESTS: { tag: string; label: string }[] = [
-  { tag: 'shrine_temple', label: 'Temples & shrines' },
-  { tag: 'historic', label: 'History' },
-  { tag: 'museum', label: 'Museums' },
-  { tag: 'art', label: 'Art' },
-  { tag: 'park', label: 'Parks' },
-  { tag: 'nature', label: 'Nature' },
-  { tag: 'view', label: 'Views' },
-  { tag: 'cafe', label: 'Cafés' },
-  { tag: 'dessert', label: 'Desserts' },
-  { tag: 'food', label: 'Food' },
-  { tag: 'market', label: 'Markets' },
-  { tag: 'shopping', label: 'Shopping' },
-  { tag: 'nightlife', label: 'Nightlife' },
-  { tag: 'family-friendly', label: 'Family-friendly' },
-  { tag: 'quiet', label: 'Quiet spots' },
-  { tag: 'iconic', label: 'Icons' },
-  { tag: 'photo-spot', label: 'Photo spots' },
-  { tag: 'traditional', label: 'Traditional' },
-  { tag: 'contemporary', label: 'Contemporary' },
-  { tag: 'otaku-culture', label: 'Anime & otaku' },
-  { tag: 'local-favorite', label: 'Local favourites' },
-  { tag: 'upscale', label: 'Upscale' },
+export type InterestGroup = 'Culture' | 'Food & drink' | 'Outdoors' | 'Style';
+
+export const INTEREST_GROUPS: InterestGroup[] = ['Culture', 'Food & drink', 'Outdoors', 'Style'];
+
+/**
+ * Interests the traveller can pick. A place matches one when it carries the
+ * tag or is of that category; the filter row hides any the current city has
+ * no places for.
+ */
+export const INTERESTS: { tag: string; label: string; group: InterestGroup }[] = [
+  { tag: 'shrine_temple', label: 'Temples & shrines', group: 'Culture' },
+  { tag: 'historic', label: 'History', group: 'Culture' },
+  { tag: 'museum', label: 'Museums', group: 'Culture' },
+  { tag: 'art', label: 'Art', group: 'Culture' },
+  { tag: 'performing-arts', label: 'Live shows', group: 'Culture' },
+  { tag: 'otaku-culture', label: 'Anime & manga', group: 'Culture' },
+  { tag: 'traditional', label: 'Traditional', group: 'Culture' },
+  { tag: 'contemporary', label: 'Contemporary', group: 'Culture' },
+  { tag: 'food', label: 'Food', group: 'Food & drink' },
+  { tag: 'cafe', label: 'Cafés', group: 'Food & drink' },
+  { tag: 'dessert', label: 'Desserts & bakeries', group: 'Food & drink' },
+  { tag: 'market', label: 'Markets', group: 'Food & drink' },
+  { tag: 'nightlife', label: 'Nightlife', group: 'Food & drink' },
+  { tag: 'park', label: 'Parks', group: 'Outdoors' },
+  { tag: 'nature', label: 'Nature', group: 'Outdoors' },
+  { tag: 'view', label: 'Views', group: 'Outdoors' },
+  { tag: 'waterfront', label: 'Waterfront & beaches', group: 'Outdoors' },
+  { tag: 'family-friendly', label: 'Family-friendly', group: 'Outdoors' },
+  { tag: 'iconic', label: 'Icons', group: 'Style' },
+  { tag: 'hidden-gem', label: 'Hidden gems', group: 'Style' },
+  { tag: 'photo-spot', label: 'Photo spots', group: 'Style' },
+  { tag: 'shopping', label: 'Shopping', group: 'Style' },
+  { tag: 'upscale', label: 'Upscale', group: 'Style' },
+  { tag: 'quiet', label: 'Quiet spots', group: 'Style' },
+  { tag: 'local-favorite', label: 'Local favourites', group: 'Style' },
 ];
+
+/** What each interest means, where the label alone could mislead. */
+export const INTEREST_HINTS: Record<string, string> = {
+  iconic: 'More than 10,000 Google reviews',
+  'hidden-gem': 'Rated 4.7+ by 50 to 2,000 people',
+  upscale: 'Expensive on Google',
+};
 
 export function interestLabel(tag: string): string {
   return INTERESTS.find((i) => i.tag === tag)?.label ?? tag.replace(/[-_]/g, ' ');

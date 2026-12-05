@@ -62,6 +62,7 @@ KNOWN_TAGS = (
     "family-friendly",
     "food",
     "free",
+    "hidden-gem",
     "historic",
     "iconic",
     "indoor",
@@ -75,6 +76,7 @@ KNOWN_TAGS = (
     "novelty",
     "otaku-culture",
     "outdoor",
+    "performing-arts",
     "park",
     "photo-spot",
     "quiet",
@@ -86,6 +88,7 @@ KNOWN_TAGS = (
     "upscale",
     "view",
     "viewpoint",
+    "waterfront",
     "wifi",
     "youth-culture",
 )

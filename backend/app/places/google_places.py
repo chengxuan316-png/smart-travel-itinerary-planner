@@ -117,7 +117,27 @@ CATEGORIES: Tuple[Category, ...] = (
     Category("shopping", "shopping streets and malls in {city}", ("shopping",), "medium", 60),
     Category("landmark", "top tourist attractions in {city}",
              ("attraction", "photo-spot"), "low", 45),
+    # Interest searches: each fills an interest the nine above leave thin.
+    # A category name may repeat; the first search to find a place sets its
+    # category, and every search that finds it adds its tags.
+    Category("restaurant", "best local restaurants in {city}", ("food",), "medium", 75),
+    Category("cafe", "bakeries and dessert shops in {city}", ("dessert", "food"), "low", 30),
+    Category("museum", "art galleries in {city}", ("art",), "low", 60),
+    Category("family", "zoos, aquariums and theme parks in {city}",
+             ("family-friendly",), "medium", 150),
+    Category("theatre", "theatres, concert halls and live music in {city}",
+             ("performing-arts",), "medium", 120),
+    Category("waterfront", "beaches, harbours and waterfront promenades in {city}",
+             ("waterfront", "nature", "outdoor"), "free", 60),
+    Category("shopping", "anime and manga shops in {city}",
+             ("otaku-culture", "shopping"), "low", 45),
 )
+
+#: Categories whose places are public outdoor spaces: a beach or promenade
+#: that reports no hours is open in daylight, so it is kept with estimated
+#: hours (flagged), as a market street is.
+_OPEN_AIR_CATEGORIES = {"waterfront"}
+ESTIMATED_OPEN_AIR_HOURS = "07:00-20:00"
 
 #: Google place types onto the planner's tag vocabulary. Every value must be
 #: a tag the parser can emit (tests check this against `KNOWN_TAGS`).
@@ -133,6 +153,25 @@ TYPE_TAGS: Dict[str, Tuple[str, ...]] = {
     "zoo": ("family-friendly", "attraction"),
     "aquarium": ("family-friendly", "attraction", "indoor"),
     "amusement_park": ("family-friendly", "attraction"),
+    "water_park": ("family-friendly", "outdoor"),
+    "playground": ("family-friendly", "outdoor"),
+    "planetarium": ("family-friendly", "indoor"),
+    "science_museum": ("family-friendly", "museum"),
+    "childrens_museum": ("family-friendly", "museum"),
+    "restaurant": ("food",),
+    "food_court": ("food",),
+    "performing_arts_theater": ("performing-arts", "indoor"),
+    "concert_hall": ("performing-arts", "indoor"),
+    "opera_house": ("performing-arts", "indoor"),
+    "live_music_venue": ("performing-arts", "nightlife"),
+    "amphitheatre": ("performing-arts", "outdoor"),
+    "beach": ("waterfront", "nature", "outdoor"),
+    "marina": ("waterfront", "outdoor"),
+    "hiking_area": ("nature", "outdoor"),
+    "castle": ("historic",),
+    "monument": ("historic",),
+    "cultural_landmark": ("historic",),
+    "book_store": ("shopping",),
     "cafe": ("cafe",),
     "coffee_shop": ("cafe",),
     "bakery": ("dessert",),
@@ -313,6 +352,8 @@ def to_poi(
     if hours is None:
         if _is_street(place):
             hours, estimated = ESTIMATED_STREET_HOURS, True
+        elif category.name in _OPEN_AIR_CATEGORIES:
+            hours, estimated = ESTIMATED_OPEN_AIR_HOURS, True
         elif estimate_missing:
             hours, estimated = ESTIMATED_DAY_HOURS, True
         else:
@@ -327,8 +368,9 @@ def to_poi(
     tags = set(category.tags)
     for place_type in place.get("types", []):
         tags.update(TYPE_TAGS.get(place_type, ()))
-    if (place.get("userRatingCount") or 0) >= ICONIC_REVIEW_COUNT:
-        tags.add("iconic")
+        if place_type.endswith("_restaurant"):  # ramen_restaurant, sushi_restaurant…
+            tags.add("food")
+    tags.update(_derived_tags(place))
 
     return POI(
         # Readable, and unique enough: the place id suffix separates two
@@ -350,15 +392,44 @@ def to_poi(
     )
 
 
+#: A hidden gem: rated at least this well...
+HIDDEN_GEM_MIN_RATING = 4.7
+#: ...by enough people to trust, but few enough that it is not on every list.
+HIDDEN_GEM_REVIEWS = (50, 2_000)
+
+
+def _derived_tags(place: dict) -> set:
+    """Tags read from Google's numbers rather than its types.
+
+    Each says only what the data says: many reviews, a high rating from a
+    modest number of people, an expensive price level.
+    """
+    tags = set()
+    rating = place.get("rating") or 0
+    count = place.get("userRatingCount") or 0
+    if count >= ICONIC_REVIEW_COUNT:
+        tags.add("iconic")
+    elif rating >= HIDDEN_GEM_MIN_RATING and HIDDEN_GEM_REVIEWS[0] <= count <= HIDDEN_GEM_REVIEWS[1]:
+        tags.add("hidden-gem")
+    if place.get("priceLevel") in ("PRICE_LEVEL_EXPENSIVE", "PRICE_LEVEL_VERY_EXPENSIVE"):
+        tags.add("upscale")
+    return tags
+
+
 #: Google types to the category a searched-for place joins, most specific first.
 _TYPE_CATEGORIES = (
     (("museum", "art_gallery", "art_museum", "history_museum"), "museum"),
     (("place_of_worship", "church", "hindu_temple", "buddhist_temple", "mosque",
       "synagogue", "shinto_shrine"), "shrine_temple"),
     (("park", "national_park", "garden", "botanical_garden"), "park"),
+    (("zoo", "aquarium", "amusement_park", "water_park"), "family"),
+    (("performing_arts_theater", "concert_hall", "opera_house", "live_music_venue"),
+     "theatre"),
+    (("beach", "marina"), "waterfront"),
     (("observation_deck",), "viewpoint"),
     (("market", "farmers_market"), "market"),
     (("cafe", "coffee_shop", "bakery", "dessert_shop"), "cafe"),
+    (("restaurant", "food_court"), "restaurant"),
     (("bar", "night_club"), "nightlife"),
     (("shopping_mall", "department_store", "store"), "shopping"),
 )
@@ -367,7 +438,11 @@ _TYPE_CATEGORIES = (
 def category_for(place: dict) -> Category:
     """The category a place found by name belongs to, from its types."""
     types = set(place.get("types", []))
-    by_name = {category.name: category for category in CATEGORIES}
+    if "restaurant" in types or any(t.endswith("_restaurant") for t in types):
+        types.add("restaurant")
+    by_name: Dict[str, Category] = {}
+    for category in CATEGORIES:
+        by_name.setdefault(category.name, category)  # the main search, not an interest one
     for type_names, category_name in _TYPE_CATEGORIES:
         if types.intersection(type_names):
             return by_name[category_name]
@@ -485,7 +560,14 @@ def fetch_city(city: str) -> List[POI]:
     for category, places in zip(CATEGORIES, results):
         for place in places:
             place_id = place.get("id")
-            if not place_id or place_id in seen:
+            if not place_id:
+                continue
+            if place_id in seen:
+                # Found again by another search: keep its category, gain the tags.
+                known = seen[place_id]
+                seen[place_id] = known.model_copy(
+                    update={"tags": sorted(set(known.tags) | set(category.tags))}
+                )
                 continue
             poi = to_poi(place, category, city)
             if poi is None:

@@ -48,7 +48,7 @@ export default function MapCard({ place, stop, dayIndex, saved, planning, onActi
       <div className="map-card-body">
         <p className="map-card-kind">
           <span className="map-key-dot" style={{ background: style.color }} />
-          {style.label.replace(/s$/, '')}
+          {style.label}
           {district && <span className="map-card-district">{district}</span>}
         </p>
         <div className="map-card-head">
