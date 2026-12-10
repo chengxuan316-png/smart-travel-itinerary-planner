@@ -103,6 +103,39 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    Skipped places say what blocked them, e.g. "closes at 18:00, so a 2 h 15 min visit has
    to start by 15:45 ... A shorter stay may fit it".
 
+## The trip assistant, through the LLM gateway
+
+A chat panel above the plan takes changes in words ("make day 1 lighter", "we have
+Skytree tickets at 15:00 on day 2", "第二天轻松点"). It is a tool-calling agent, built so
+it cannot write an itinerary:
+
+```
+message ─► model (via the LLM gateway) ─► tools ─► plan request ─► solver ─► days
+                 ▲                                                      │
+                 └──────────── tool results (the solved days) ◄─────────┘
+```
+
+- **The tools edit constraints, not days**: `find_places`, `add_places`, `remove_places`,
+  `book`, `set_day_hours`, `set_stay`, `update_trip` (pace, budget, hours, interests) change
+  the same plan request the buttons change; `plan` runs the solver and returns its days. So
+  every time the assistant states came from OR-Tools, and it can do nothing a traveller
+  could not do by tapping.
+- **Bounded**: at most `AGENT_MAX_STEPS` (6) tool rounds per message. When they run out,
+  one last call with `tool_choice: none` makes the model say where it got to.
+- **Errors are data**: a made-up id or an impossible time comes back to the model as an
+  error it can correct on its next step, not as a crash.
+- **Stateless**: the client sends its plan request and the recent turns with each message;
+  the plan sent back is always a fresh solve of the request sent back, and the app adopts
+  both, so the filters and day controls show what the assistant changed.
+
+Every model call (the assistant, request parsing, guide reading) goes through the
+[LLM gateway](https://github.com/chengxuan316-png/llm-gateway) when `LLM_GATEWAY_URL`
+and `LLM_GATEWAY_KEY` are set: this backend holds only a virtual gateway key, and the
+gateway does auth, per-key rate limits, billing and failover. Each assistant reply lists
+the gateway request ids of its calls, which are the ids in the gateway's logs and usage
+table. The assistant needs a model with function calling (`AGENT_MODEL`, e.g. DeepSeek);
+parsing uses JSON mode and validates the answer here, falling back to the keyword parser.
+
 ## Status
 
 Working end to end. Tokyo is planned from a curated local dataset; any other city comes
@@ -251,7 +284,7 @@ python scripts/run_schedule.py --district Shinjuku --text "Tokyo, early nights"
 cd backend && python -m pytest
 ```
 
-About 170 tests. They cover the dataset, both parsers (the Claude parser against a
+About 360 tests. They cover the dataset, both parsers (the Claude parser against a
 stubbed client — the suite clears API keys so it never makes a paid call), filters,
 distance and mode choice, clustering (including the per-day cap and redistribution), TSP
 against brute-force optimal, time-window scheduling with pins, and the API end to end.

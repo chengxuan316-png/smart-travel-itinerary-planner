@@ -92,12 +92,27 @@ the original architecture: every layer is what it was meant to be.
 - **Everything runs without any token**: the itinerary is solved server-side either way,
   and the map area explains how to add one.
 
+### The LLM gateway and the trip assistant
+- **All model calls go through the LLM gateway when it is configured**
+  (`llm/gateway.py`, `LLM_GATEWAY_URL` + `LLM_GATEWAY_KEY`): plain httpx to its
+  OpenAI-compatible endpoint. The direct Claude path remains for when it is not.
+  On the gateway path parsing and guide reading use JSON mode, which guarantees JSON
+  but not the schema, so `request_parse_via_gateway` treats missing fields as unset and
+  drops unknown tags before validating. `meta.nlu_source` is then "llm_gateway".
+- **The assistant** (`agent/assistant.py`, `agent/tools.py`, `POST /api/agent`) is a
+  tool-calling loop. Its tools edit the `ItineraryRequest` only; `plan` calls
+  `api/planning.solve_request`, the same function the itinerary route uses. Do not
+  give it a tool that writes stops or times directly: that is the one thing this
+  project's design forbids.
+
 ## Project structure
 ```
 backend/app/
   api/          routes.py (thin HTTP adapter), schemas.py (wire contract)
   models/       poi.py, preferences.py, hours.py
   nlu/          parser.py (entry point, picks one), claude_parser.py, mock_parser.py
+  llm/          gateway.py — the only module that calls a model through the LLM gateway
+  agent/        assistant.py (tool-calling loop), tools.py (tools over the plan request)
   places/       provider.py (city -> POIs and their source), google_places.py (Text Search
                 client + normalisation into POI)
   candidates/   filter.py — hard constraints + match scoring
