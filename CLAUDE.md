@@ -117,7 +117,20 @@ the original architecture: every layer is what it was meant to be.
   only for a base version that does not exist.
 - **Keys, not accounts.** Edit key and view key; a wrong key reads as 404, so keys cannot
   be probed. Editors get the view key to share; viewers get none.
-- The frontend saves 0.7 s after the last local edit, polls every 4 s for others' versions
+- **Saves are serial and numbered** (`App.tsx` `runSaves`). Every local edit bumps
+  `editSeq`; each save carries the number of the latest edit it contains; "Saved" shows
+  only when `savedSeq` has caught up with `editSeq`. One save loop at most: a second call
+  joins it, and it goes round until the latest edit is confirmed. If a save comes back
+  merged while newer edits wait, the draft is rebased onto what was saved
+  (`/api/plans/merge`) before the next round, or the next save would undo others' edits.
+- **An assistant reply is a change to the plan it was asked about.** `ask` keeps that
+  plan; on reply, if the page has moved on (a teammate's version arrived, or an edit here)
+  the reply is merged onto the current plan with `/api/plans/merge`, never put in its
+  place. The merge lives on the server only, so the page and saves agree on it.
+- **What-ifs are previews.** A hypothetical message (`assistant.is_hypothetical`) or the
+  `show_as_preview` tool returns `preview: true` with an `impact` list; the page applies it
+  only on "Use this plan", merged onto the plan the preview was made on.
+- The page saves 0.7 s after the last local edit, polls every 4 s for others' versions
   (skipping while it has unsaved edits, which merge when they save), and never saves a
   plan it received (`applyingRemote`), so edits do not echo.
 

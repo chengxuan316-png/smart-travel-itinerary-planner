@@ -4581,3 +4581,53 @@ button.chip:hover:not(:disabled),
 .share-notices li.is-conflict {
   color: var(--warn);
 }
+
+/* ---- what the assistant's change does ----------------------------------- */
+
+.assistant-impact {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 0.85rem;
+}
+
+.assistant-impact.is-preview {
+  border: 1px dashed var(--accent);
+}
+
+.assistant-impact-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.assistant-impact ul,
+.assistant-conflicts {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.assistant-impact-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.btn-small.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.assistant-impact-state {
+  margin: 6px 0 0;
+  color: var(--slate);
+  font-style: italic;
+}
+
+.assistant-conflicts {
+  margin-top: 6px;
+  color: var(--warn);
+  font-size: 0.85rem;
+}

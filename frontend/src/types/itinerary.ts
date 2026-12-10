@@ -559,6 +559,10 @@ export interface AgentResponse {
   itinerary: ItineraryResponse | null;
   steps: AgentStep[];
   changed: boolean;
+  /** A what-if: shown, applied only if the traveller chooses. */
+  preview: boolean;
+  /** What the change does to the days, line by line. */
+  impact: string[];
   stop_reason: 'answered' | 'step_limit';
   model: string;
   gateway_request_ids: string[];
@@ -619,5 +623,10 @@ export interface TripSaved {
   plan: PlanRequest;
   merged: boolean;
   theirs: TripChange[];
+  conflicts: string[];
+}
+
+export interface PlanMerged {
+  plan: PlanRequest;
   conflicts: string[];
 }

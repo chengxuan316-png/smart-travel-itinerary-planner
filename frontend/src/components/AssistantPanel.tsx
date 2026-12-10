@@ -5,11 +5,19 @@ import type { AgentStep, ItineraryResponse, PlaceSummary } from '../types/itiner
 
 /** One entry in the conversation, with what the assistant did for it. */
 export interface ChatEntry {
+  /** Stable across updates, so a reply can be found again after awaits. */
+  id?: number;
   role: 'user' | 'assistant';
   content: string;
   steps?: AgentStep[];
   /** The assistant ran out of tool rounds before finishing. */
   cutShort?: boolean;
+  /** What the change does to the days. */
+  impact?: string[];
+  /** Parts of the assistant's change that gave way to edits made meanwhile. */
+  conflicts?: string[];
+  /** A what-if, and whether the traveller used it. */
+  preview?: 'open' | 'applied' | 'dismissed' | 'applying';
 }
 
 interface Props {
@@ -19,6 +27,9 @@ interface Props {
   isAsking: boolean;
   error: string | null;
   onAsk: (message: string) => void;
+  /** Use a what-if (by its entry's id), or set it aside. */
+  onApplyPreview: (id: number) => void;
+  onDismissPreview: (id: number) => void;
 }
 
 /**
@@ -26,7 +37,16 @@ interface Props {
  * edit (places, bookings, hours, pace) and the planner re-solves it, so a
  * reply never describes days the planner did not build.
  */
-export default function AssistantPanel({ itinerary, places, entries, isAsking, error, onAsk }: Props) {
+export default function AssistantPanel({
+  itinerary,
+  places,
+  entries,
+  isAsking,
+  error,
+  onAsk,
+  onApplyPreview,
+  onDismissPreview,
+}: Props) {
   const prompts = useMemo(() => assistantPrompts(itinerary, places), [itinerary, places]);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(entries.length > 0);
@@ -75,6 +95,43 @@ export default function AssistantPanel({ itinerary, places, entries, isAsking, e
         {entries.map((entry, index) => (
           <div key={index} className={`assistant-msg assistant-msg-${entry.role}`}>
             <p>{entry.content}</p>
+            {entry.impact && entry.impact.length > 0 && (
+              <div className={`assistant-impact ${entry.preview ? 'is-preview' : ''}`}>
+                <p className="assistant-impact-title">
+                  {entry.preview ? 'If you make this change' : 'What changed'}
+                </p>
+                <ul>
+                  {entry.impact.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                {entry.preview === 'open' && (
+                  <div className="assistant-impact-actions">
+                    <button
+                      type="button"
+                      className="btn-small is-primary"
+                      onClick={() => entry.id !== undefined && onApplyPreview(entry.id)}
+                      disabled={isAsking}
+                    >
+                      Use this plan
+                    </button>
+                    <button type="button" className="link" onClick={() => entry.id !== undefined && onDismissPreview(entry.id)}>
+                      Keep the current plan
+                    </button>
+                  </div>
+                )}
+                {entry.preview === 'applying' && <p className="assistant-impact-state">Applying…</p>}
+                {entry.preview === 'applied' && <p className="assistant-impact-state">Used.</p>}
+                {entry.preview === 'dismissed' && <p className="assistant-impact-state">Kept the current plan.</p>}
+              </div>
+            )}
+            {entry.conflicts && entry.conflicts.length > 0 && (
+              <ul className="assistant-conflicts">
+                {entry.conflicts.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            )}
             {entry.steps && entry.steps.length > 0 && (
               <details className="assistant-steps">
                 <summary>

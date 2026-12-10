@@ -1,4 +1,5 @@
 import type {
+  PlanMerged,
   TripCreated,
   TripSaved,
   TripState,
@@ -170,5 +171,19 @@ export function saveTrip(
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', 'X-Trip-Key': key },
     body: JSON.stringify({ plan, base_version: baseVersion, author }),
+  });
+}
+
+/** The server's three-way merge: `mine`, made on `base`, carried onto `theirs`. */
+export function mergePlans(
+  base: PlanRequest,
+  mine: PlanRequest,
+  theirs: PlanRequest,
+  whose: 'your change' | "the assistant's change",
+): Promise<PlanMerged> {
+  return call<PlanMerged>('/api/plans/merge', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ base, mine, theirs, whose }),
   });
 }
