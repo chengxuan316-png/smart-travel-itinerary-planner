@@ -35,6 +35,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+import httpx
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -42,6 +44,7 @@ from app.agent import assistant  # noqa: E402
 from app.api.planning import solve_request  # noqa: E402
 from app.api.schemas import AgentRequest, AgentResponse, ItineraryRequest  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.llm import gateway  # noqa: E402
 from app.models.poi import load_pois  # noqa: E402
 
 CASES_PATH = ROOT / "evals" / "agent_cases.json"
@@ -335,13 +338,39 @@ def run_case(case: Dict[str, Any], run: int, runner: Callable[[AgentRequest], Ag
     )
 
 
+#: Stop early when this many attempts in a row errored and none has worked yet:
+#: the model is unreachable, and the rest of the run would only add noise and cost.
+ABORT_AFTER_ERRORS = 8
+
+
 def evaluate(cases: List[Dict[str, Any]], repeat: int, workers: int,
              runner: Callable[[AgentRequest], AgentResponse] = assistant.run) -> List[Attempt]:
     for case in cases:  # solve every starting plan once, up front and single-threaded
         baseline(ItineraryRequest(**{"city": "Tokyo", **case.get("plan", {})}))
     jobs = [(case, r) for r in range(1, repeat + 1) for case in cases]
+    state = {"errors_in_a_row": 0, "any_worked": False, "aborted": None}
+
+    def one(job):
+        case, run = job
+        if state["aborted"]:
+            return Attempt(case["id"], case["category"], run, False, [{"check": "call", "detail": state["aborted"]}],
+                           ["error"], 0.0, error=f"Aborted: {state['aborted']}")
+        attempt = run_case(case, run, runner)
+        if attempt.error:
+            state["errors_in_a_row"] += 1
+            fatal = any(w in attempt.error.lower() for w in _FATAL_429) and "ratelimited" in attempt.error.lower()
+            if fatal or (not state["any_worked"] and state["errors_in_a_row"] >= ABORT_AFTER_ERRORS):
+                state["aborted"] = attempt.error
+        else:
+            state["errors_in_a_row"] = 0
+            state["any_worked"] = True
+        return attempt
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        return list(pool.map(lambda job: run_case(job[0], job[1], runner), jobs))
+        attempts = list(pool.map(one, jobs))
+    if state["aborted"]:
+        print(f"Stopped early: {state['aborted']}", file=sys.stderr)
+    return attempts
 
 
 # ------------------------------------------------------------------ reporting
@@ -349,8 +378,19 @@ def evaluate(cases: List[Dict[str, Any]], repeat: int, workers: int,
 def summarise(attempts: List[Attempt], model: str, repeat: int) -> str:
     lines = [f"# Trip assistant eval: {model}", "",
              f"{datetime.now():%Y-%m-%d %H:%M}, {len({a.case for a in attempts})} cases × {repeat} run(s)", ""]
-    passed = sum(a.passed for a in attempts)
-    lines.append(f"**Passed {passed}/{len(attempts)} ({passed / len(attempts):.0%})**")
+    errored = [a for a in attempts if a.error]
+    judged = [a for a in attempts if not a.error]
+    passed = sum(a.passed for a in judged)
+    rate = f"{passed / len(judged):.0%}" if judged else "n/a"
+    lines.append(f"**Passed {passed}/{len(judged)} ({rate})**"
+                 + (f" — {len(errored)} attempts errored before the model could be judged, not counted" if errored else ""))
+    if len(errored) > 0.2 * len(attempts):
+        lines.append("")
+        lines.append(f"> Warning: {len(errored)}/{len(attempts)} attempts errored "
+                     f"({Counter(a.error.split(':')[0] for a in errored).most_common(3)}). Fix that and rerun; "
+                     "these numbers say little about the model.")
+    if RETRIES["rate_limited"]:
+        lines.append(f"Rate-limited calls retried: {RETRIES['rate_limited']}")
     stable = [case for case, runs in _by_case(attempts).items() if all(a.passed for a in runs)]
     if repeat > 1:
         lines.append(f"Cases passing every run: {len(stable)}/{len(_by_case(attempts))}")
@@ -361,15 +401,15 @@ def summarise(attempts: List[Attempt], model: str, repeat: int) -> str:
                      f"{statistics.mean(a.prompt_tokens + a.completion_tokens for a in ok):,.0f} tokens per case")
     lines += ["", "| Category | Passed |", "|---|---|"]
     by_cat = defaultdict(list)
-    for a in attempts:
+    for a in judged:
         by_cat[a.category].append(a)
     for cat, runs in by_cat.items():
         lines.append(f"| {cat} | {sum(a.passed for a in runs)}/{len(runs)} |")
-    labels = Counter(label for a in attempts for label in a.labels)
+    labels = Counter(label for a in judged for label in a.labels)
     if labels:
         lines += ["", "| Failure kind | Attempts |", "|---|---|"]
         lines += [f"| {label} | {n} |" for label, n in labels.most_common()]
-    failed = [a for a in attempts if not a.passed]
+    failed = [a for a in judged if not a.passed]
     if failed:
         lines += ["", "## Failures", ""]
     for a in failed:
@@ -389,6 +429,57 @@ def _by_case(attempts: List[Attempt]) -> Dict[str, List[Attempt]]:
     for a in attempts:
         grouped[a.case].append(a)
     return grouped
+
+
+RETRIES = Counter()
+
+#: A 429 that will not go away by waiting: the provider account is out of money or quota.
+_FATAL_429 = ("credit", "quota", "billing", "balance", "insufficient")
+
+
+def is_fatal(error: Exception) -> bool:
+    return isinstance(error, gateway.GatewayRateLimited) and any(w in str(error).lower() for w in _FATAL_429)
+
+
+def retry_rate_limits(chat: Callable[..., Any], attempts: int = 6, first_wait: float = 5.0) -> Callable[..., Any]:
+    """Retry a call the gateway turned away for rate (429). The request never
+    reached the model, so retrying it has no side effects and does not bias
+    the result; without this, a key's RPM limit shows up as model failures."""
+    def call(*args, **kwargs):
+        wait = first_wait
+        for attempt in range(attempts):
+            try:
+                return chat(*args, **kwargs)
+            except gateway.GatewayRateLimited as error:
+                if attempt == attempts - 1 or is_fatal(error):
+                    raise
+                RETRIES["rate_limited"] += 1
+                time.sleep(wait)
+                wait = min(wait * 2, 60)
+    return call
+
+
+def preflight(model: str) -> None:
+    """One cheap call before the run, so a wrong alias or key fails in a second, not after 126 attempts."""
+    try:
+        gateway.chat([{"role": "user", "content": "Reply with OK."}], model, max_tokens=5, timeout=60)
+    except gateway.GatewayRateLimited as error:
+        if is_fatal(error):
+            sys.exit(f"Preflight call to {model!r} failed: {error}\n"
+                     "The provider account behind this model has no credit or quota left; top it up and rerun.")
+        # otherwise the key is just busy: the run retries these
+    except gateway.GatewayError as error:
+        hint = ""
+        if error.status == 404:
+            try:
+                listed = httpx.get(settings.llm_gateway_url.rstrip("/") + "/models", timeout=10,
+                                   headers={"Authorization": f"Bearer {settings.llm_gateway_key}"}).json()
+                hint = ("\nModels this gateway knows: " + ", ".join(m["id"] for m in listed.get("data", []))
+                        + "\n--model takes one of these aliases, not the provider's model name. "
+                        "If you just changed the gateway's config, rebuild and restart it.")
+            except Exception:
+                pass
+        sys.exit(f"Preflight call to {model!r} failed: {error}{hint}")
 
 
 def main() -> None:
@@ -420,6 +511,8 @@ def main() -> None:
     if not cases:
         sys.exit("no cases selected")
 
+    preflight(model)
+    gateway.chat = retry_rate_limits(gateway.chat)
     print(f"{len(cases)} cases × {args.repeat} against {model} via {settings.llm_gateway_url}", flush=True)
     attempts = evaluate(cases, args.repeat, args.workers)
     for a in attempts:
@@ -429,10 +522,13 @@ def main() -> None:
     report = summarise(attempts, model, args.repeat)
     stem = args.out or RESULTS_DIR / f"agent-{model}-{datetime.now():%Y%m%d-%H%M%S}"
     stem.parent.mkdir(parents=True, exist_ok=True)
-    stem.with_suffix(".json").write_text(json.dumps([asdict(a) for a in attempts], ensure_ascii=False, indent=2))
-    stem.with_suffix(".md").write_text(report)
+    # not with_suffix: a model name like gpt-5.6-luna has dots of its own
+    json_path = stem.parent / (stem.name + ".json")
+    md_path = stem.parent / (stem.name + ".md")
+    json_path.write_text(json.dumps([asdict(a) for a in attempts], ensure_ascii=False, indent=2))
+    md_path.write_text(report)
     print("\n" + report.split("## Failures")[0])
-    print(f"Full results: {stem.with_suffix('.md')}")
+    print(f"Full results: {md_path}")
 
 
 if __name__ == "__main__":

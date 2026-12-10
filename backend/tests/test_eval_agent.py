@@ -117,6 +117,74 @@ def test_a_failed_call_is_reported_not_raised(scripted, monkeypatch):
     assert attempt.labels == ["error"]
 
 
+def test_errors_are_not_counted_as_model_failures():
+    attempts = [
+        eval_agent.Attempt("a", "move", 1, True, [], [], 1.0),
+        eval_agent.Attempt("b", "move", 1, False, [{"check": "call", "detail": "429"}], ["error"], 1.0,
+                           error="GatewayRateLimited: 429"),
+    ]
+    report = eval_agent.summarise(attempts, "m", 1)
+    assert "Passed 1/1 (100%)" in report
+    assert "1 attempts errored" in report
+    assert "Warning" in report
+
+
+def test_rate_limited_calls_are_retried(monkeypatch):
+    calls = []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) < 3:
+            raise gateway.GatewayRateLimited("429: slow down", 429)
+        return "ok"
+
+    monkeypatch.setattr(eval_agent.time, "sleep", lambda seconds: None)
+    assert eval_agent.retry_rate_limits(flaky)() == "ok"
+    assert len(calls) == 3
+
+
+def test_an_account_out_of_credit_is_not_retried(monkeypatch):
+    calls = []
+
+    def broke(*args, **kwargs):
+        calls.append(1)
+        raise gateway.GatewayRateLimited("429: You have no credits remaining.", 429)
+
+    monkeypatch.setattr(eval_agent.time, "sleep", lambda seconds: None)
+    with pytest.raises(gateway.GatewayRateLimited):
+        eval_agent.retry_rate_limits(broke)()
+    assert len(calls) == 1
+    monkeypatch.setattr(gateway, "chat", broke)
+    with pytest.raises(SystemExit) as stop:
+        eval_agent.preflight("gpt")
+    assert "no credit" in str(stop.value)
+
+
+def test_a_run_where_nothing_works_stops_early(scripted, monkeypatch):
+    calls = []
+
+    def down(*args, **kwargs):
+        calls.append(1)
+        raise gateway.GatewayUnavailable("503: All upstreams for this model are temporarily unavailable", 503)
+
+    monkeypatch.setattr(gateway, "chat", down)
+    attempts = eval_agent.evaluate(list(CASES.values()), repeat=1, workers=1)
+    assert len(attempts) == len(CASES)
+    assert len(calls) == eval_agent.ABORT_AFTER_ERRORS
+    assert all(a.error for a in attempts)
+
+
+def test_a_wrong_model_alias_stops_the_run_at_once(monkeypatch):
+    def unknown(*args, **kwargs):
+        raise gateway.GatewayBadRequest("404: The model 'gpt-5.6-luna' does not exist", 404)
+
+    monkeypatch.setattr(gateway, "chat", unknown)
+    monkeypatch.setattr(eval_agent.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(OSError("offline")))
+    with pytest.raises(SystemExit) as stop:
+        eval_agent.preflight("gpt-5.6-luna")
+    assert "gpt-5.6-luna" in str(stop.value)
+
+
 def test_the_report_counts_failure_kinds():
     attempts = [
         eval_agent.Attempt("a", "move", 1, True, [], [], 1.0),
