@@ -16,14 +16,16 @@ Two rules make that separation hold:
   response — the planner keeps working, just less cleverly.
 """
 
+import json
 import logging
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import anthropic
 from pydantic import BaseModel, Field, ValidationError
 from typing_extensions import Literal
 
 from app.config import settings
+from app.llm import gateway
 from app.models.preferences import (
     DEFAULT_DAY_END_MINUTE,
     DEFAULT_DAY_START_MINUTE,
@@ -41,6 +43,8 @@ SOURCE_MOCK = "mock"
 SOURCE_FALLBACK = "mock_fallback"
 #: No text to read: defaults only, set by the caller's explicit choices.
 SOURCE_NONE = "none"
+#: Parsed by a model reached through the LLM gateway.
+SOURCE_GATEWAY = "llm_gateway"
 
 #: The interest vocabulary the candidate filter actually scores against —
 #: the categories and tags present in the POI dataset.
@@ -186,8 +190,9 @@ class _ParsedRequest(BaseModel):
 
 
 def is_available() -> bool:
-    """Whether a real parse can even be attempted."""
-    return bool(settings.anthropic_api_key)
+    """Whether a real parse can even be attempted: through the gateway, or
+    straight to Claude."""
+    return gateway.is_configured() or bool(settings.anthropic_api_key)
 
 
 def _within(value: int, low: int, high: int, default: int) -> int:
@@ -324,6 +329,8 @@ def parse_with_source(
     """
     if not is_available():
         return mock_parser.parse_preferences(text, days=days), SOURCE_MOCK
+    if gateway.is_configured():
+        return _parse_via_gateway(text, days)
 
     try:
         response = request_parse(_client(), text, settings.anthropic_model)
@@ -356,3 +363,71 @@ def parse_with_source(
     except (ValidationError, ValueError, AttributeError, TypeError) as error:
         logger.warning("Parsed preferences failed validation (%s); using the mock", error)
         return _fallback(text, days)
+
+
+# ---------------------------------------------------------------- via the gateway
+
+#: What a field is when the model leaves it out. JSON mode guarantees JSON,
+#: not this schema, so a missing field means "the traveller did not say",
+#: the same as its unset value, rather than failing the whole parse.
+_UNSET_ANSWER: Dict[str, Any] = {
+    "city": _UNSET_TEXT,
+    "days": _UNSET_COUNT,
+    "daily_intensity_cap": _UNSET_COUNT,
+    "tag_weights": [],
+    "must_visit": [],
+    "exclude": [],
+    "budget_tier": "",
+    "day_start_minute": _UNSET_MINUTE,
+    "day_end_minute": _UNSET_MINUTE,
+}
+
+GATEWAY_SYSTEM_PROMPT = SYSTEM_PROMPT + gateway.schema_instruction(_ParsedRequest)
+
+
+def request_parse_via_gateway(text: str, model: str) -> _ParsedRequest:
+    """One JSON-mode call through the gateway, validated into the wire schema.
+
+    Separate from the fallback logic for the same reason as `request_parse`:
+    the eval script measures a model with failures visible.
+    """
+    result = gateway.chat(
+        [
+            {"role": "system", "content": GATEWAY_SYSTEM_PROMPT},
+            {"role": "user", "content": text},
+        ],
+        model,
+        response_format={"type": "json_object"},
+        temperature=_TEMPERATURE,
+        max_tokens=_MAX_TOKENS,
+        timeout=_TIMEOUT_SECONDS,
+    )
+    answer = gateway.json_content(result)
+    if not isinstance(answer, dict):
+        raise ValueError("the model returned JSON that is not an object")
+    merged = dict(_UNSET_ANSWER)
+    merged.update({key: value for key, value in answer.items() if value is not None})
+    # Structured outputs made an unknown tag unrepresentable; JSON mode does
+    # not, so unknown tags are dropped here instead of failing the parse.
+    if isinstance(merged.get("tag_weights"), list):
+        merged["tag_weights"] = [
+            entry
+            for entry in merged["tag_weights"]
+            if isinstance(entry, dict) and entry.get("tag") in KNOWN_TAGS
+        ]
+    return _ParsedRequest.model_validate(merged)
+
+
+def _parse_via_gateway(text: str, days: Optional[int]) -> Tuple[Preferences, str]:
+    try:
+        parsed = request_parse_via_gateway(text, settings.llm_model)
+        return _to_preferences(parsed, days), SOURCE_GATEWAY
+    except gateway.GatewayAuthError as error:
+        logger.warning("LLM gateway rejected the key (%s); parsing with the mock", error)
+    except gateway.GatewayRateLimited as error:
+        logger.warning("LLM gateway rate limited this key (%s); parsing with the mock", error)
+    except gateway.GatewayError as error:
+        logger.warning("LLM gateway call failed (%s); parsing with the mock", error)
+    except (json.JSONDecodeError, ValidationError, ValueError, TypeError) as error:
+        logger.warning("Model answer did not fit the schema (%s); parsing with the mock", error)
+    return _fallback(text, days)

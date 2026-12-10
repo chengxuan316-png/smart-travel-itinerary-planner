@@ -13,10 +13,13 @@ from __future__ import annotations
 import logging
 from typing import List
 
+import json
+
 import anthropic
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.config import settings
+from app.llm import gateway
 from app.nlu.claude_parser import _NO_TEMPERATURE, _rejects_temperature
 
 logger = logging.getLogger(__name__)
@@ -66,15 +69,18 @@ class GuideUnavailableError(Exception):
 
 
 def is_available() -> bool:
-    return bool(settings.anthropic_api_key)
+    return gateway.is_configured() or bool(settings.anthropic_api_key)
 
 
 def read_guide(text: str) -> GuideReading:
     """The places a guide names, in its order, each with its tip."""
     if not is_available():
         raise GuideUnavailableError(
-            "Reading guides needs an Anthropic API key (ANTHROPIC_API_KEY in backend/.env)."
+            "Reading guides needs the LLM gateway (LLM_GATEWAY_URL and LLM_GATEWAY_KEY) "
+            "or an Anthropic API key (ANTHROPIC_API_KEY) in backend/.env."
         )
+    if gateway.is_configured():
+        return _dedupe(_read_via_gateway(text))
     client = anthropic.Anthropic(
         api_key=settings.anthropic_api_key, timeout=_TIMEOUT_SECONDS, max_retries=1
     )
@@ -106,7 +112,37 @@ def read_guide(text: str) -> GuideReading:
     reading = getattr(response, "parsed_output", None)
     if getattr(response, "stop_reason", None) == "refusal" or reading is None:
         raise GuideUnavailableError("Claude could not read that text.")
+    return _dedupe(reading)
 
+
+def _read_via_gateway(text: str) -> GuideReading:
+    """The same reading through the gateway, in JSON mode, validated here."""
+    try:
+        result = gateway.chat(
+            [
+                {"role": "system", "content": SYSTEM_PROMPT + gateway.schema_instruction(GuideReading)},
+                {"role": "user", "content": f"<guide>\n{text[:MAX_TEXT_CHARS]}\n</guide>"},
+            ],
+            settings.llm_model,
+            response_format={"type": "json_object"},
+            temperature=0,
+            max_tokens=_MAX_TOKENS,
+            timeout=_TIMEOUT_SECONDS,
+        )
+        return GuideReading.model_validate(gateway.json_content(result))
+    except gateway.GatewayAuthError as error:
+        raise GuideUnavailableError("The LLM gateway rejected this app's key.") from error
+    except gateway.GatewayRateLimited as error:
+        raise GuideUnavailableError(f"The LLM gateway is rate limiting this app ({error}). Try again shortly.") from error
+    except gateway.GatewayError as error:
+        logger.warning("Reading a guide through the gateway failed (%s)", error)
+        raise GuideUnavailableError("Could not reach the model to read the guide. Try again.") from error
+    except (json.JSONDecodeError, ValidationError, ValueError) as error:
+        logger.warning("Guide reading did not fit the schema (%s)", error)
+        raise GuideUnavailableError("The model could not read that text.") from error
+
+
+def _dedupe(reading: GuideReading) -> GuideReading:
     seen = set()
     places = []
     for place in reading.places:

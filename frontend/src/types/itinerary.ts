@@ -220,7 +220,7 @@ export interface ItineraryMeta {
   /** "mapbox_matrix" when times are really routed, "haversine_estimate" otherwise. */
   travel_source: string;
   travel_profile: TravelMode;
-  nlu_source: 'claude' | 'mock' | 'mock_fallback' | 'none';
+  nlu_source: 'llm_gateway' | 'claude' | 'mock' | 'mock_fallback' | 'none';
   poi_source: 'local_dataset' | 'google_places' | 'provided';
   poi_city: string;
 }
@@ -435,7 +435,7 @@ export function duration(minutes: number): string {
 
 export function nluLabel(meta: ItineraryMeta): string | null {
   if (meta.nlu_source === 'mock_fallback') {
-    return "Claude couldn't be reached, so keyword rules read your request";
+    return "The language model couldn't be reached, so keyword rules read your request";
   }
   if (meta.nlu_source === 'mock') return 'Keyword rules read your request (no API key set)';
   return null;

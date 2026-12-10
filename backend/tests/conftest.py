@@ -27,6 +27,8 @@ def offline_by_default(monkeypatch):
     monkeypatch.setattr(settings, "mapbox_token", None)
     monkeypatch.setattr(settings, "anthropic_api_key", None)
     monkeypatch.setattr(settings, "google_places_api_key", None)
+    monkeypatch.setattr(settings, "llm_gateway_url", None)
+    monkeypatch.setattr(settings, "llm_gateway_key", None)
     travel.clear_cache()
     google_places.clear_cache()
     day_routes.clear_cache()

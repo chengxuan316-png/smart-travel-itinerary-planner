@@ -23,6 +23,22 @@ class Settings(BaseSettings):
     #: model is the right tool rather than a reasoning-tier one.
     anthropic_model: str = "claude-haiku-4-5"
 
+    #: The LLM gateway (the llm-gateway project): one OpenAI-compatible
+    #: endpoint in front of every model provider, with per-key auth, rate
+    #: limits, billing and failover. When set, every LLM call goes through it
+    #: and Claude is not called directly. Example: http://localhost:8080/v1
+    llm_gateway_url: Optional[str] = None
+    #: A virtual key issued by the gateway (sk-gw-...), not a provider key.
+    llm_gateway_key: Optional[str] = None
+    #: Model alias as configured in the gateway, for parsing and guides.
+    llm_model: str = "deepseek-flash"
+    #: Model for the trip assistant. It calls tools, so it must support
+    #: function calling through the gateway. Defaults to `llm_model`.
+    agent_model: Optional[str] = None
+    #: Tool-calling rounds per message before the assistant has to stop.
+    #: Bounds both latency and spend if the model loops.
+    agent_max_steps: int = 6
+
     #: Enables real walking times from the Mapbox Matrix API. Without it the
     #: planner falls back to estimating from straight-line distance.
     mapbox_token: Optional[str] = None

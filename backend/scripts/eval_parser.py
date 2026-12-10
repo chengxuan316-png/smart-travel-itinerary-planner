@@ -5,6 +5,11 @@
     python scripts/eval_parser.py --models mock       # free: the fallback parser
     python scripts/eval_parser.py --models claude-haiku-4-5,claude-opus-5-5
     python scripts/eval_parser.py --only toddler,no-museums --show-all
+    python scripts/eval_parser.py --models gateway:deepseek-flash,gateway:claude-haiku
+
+A `gateway:` prefix sends the case through the LLM gateway
+(`claude_parser.request_parse_via_gateway`: JSON mode, validated here) using
+the gateway's model alias. That needs LLM_GATEWAY_URL and LLM_GATEWAY_KEY.
 
 Every call goes through `claude_parser.request_parse` and `_to_preferences`,
 so a model is judged on the production prompt, schema, settings and
@@ -35,6 +40,7 @@ import anthropic  # noqa: E402
 
 from app.candidates.filter import _matches_any, is_must_visit  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.llm import gateway  # noqa: E402
 from app.models.poi import POI, load_pois  # noqa: E402
 from app.models.preferences import Preferences  # noqa: E402
 from app.nlu import claude_parser, mock_parser  # noqa: E402
@@ -42,6 +48,7 @@ from app.nlu import claude_parser, mock_parser  # noqa: E402
 CASES_PATH = Path(__file__).resolve().parents[1] / "evals" / "parser_cases.json"
 DEFAULT_MODELS = "claude-haiku-4-5,claude-sonnet-5-5,claude-opus-5-5"
 MOCK = "mock"
+GATEWAY_PREFIX = "gateway:"
 
 #: Production gives up after this long and falls back to the mock, so a call
 #: slower than this would have silently become a mock parse.
@@ -75,6 +82,16 @@ def _parse(model: str, case: dict, client) -> Tuple[Optional[Preferences], Outco
         prefs = mock_parser.parse_preferences(case["text"], days=days)
         outcome.seconds = time.perf_counter() - started
         return prefs, outcome
+
+    if model.startswith(GATEWAY_PREFIX):
+        try:
+            parsed = claude_parser.request_parse_via_gateway(case["text"], model[len(GATEWAY_PREFIX):])
+            outcome.seconds = time.perf_counter() - started
+            return claude_parser._to_preferences(parsed, days), outcome
+        except Exception as error:  # every failure production would fall back on
+            outcome.seconds = time.perf_counter() - started
+            outcome.error = f"{type(error).__name__}: {error}"[:200]
+            return None, outcome
 
     try:
         response = claude_parser.request_parse(client, case["text"], model)
@@ -231,7 +248,9 @@ def main() -> None:
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     client = None
-    if any(m != MOCK for m in models):
+    if any(m.startswith(GATEWAY_PREFIX) for m in models) and not gateway.is_configured():
+        sys.exit("LLM_GATEWAY_URL and LLM_GATEWAY_KEY are not set in backend/.env")
+    if any(m != MOCK and not m.startswith(GATEWAY_PREFIX) for m in models):
         if not settings.anthropic_api_key:
             sys.exit("ANTHROPIC_API_KEY is not set in backend/.env")
         # Generous timeout: this measures latency, it does not enforce it.
