@@ -195,8 +195,18 @@ def describe(before: Optional[Plan], after: Plan, names: Mapping[str, str]) -> L
     return out
 
 
-def describe_conflict(field: str, key: Any, names: Mapping[str, str]) -> str:
-    """One conflict, for the person whose change gave way."""
+def describe_conflict(
+    field: str,
+    key: Any,
+    names: Mapping[str, str],
+    kept: Optional[Plan] = None,
+    whose: str = "your change",
+) -> str:
+    """One conflict, for the side whose change gave way, with what was kept.
+
+    `kept` is the plan that was saved; `whose` names the change that lost
+    ("your change", "the assistant's change").
+    """
     name = names.get(key) if isinstance(key, str) else None
     thing = {
         "bookings": f"the booking at {name or _pretty(str(key))}",
@@ -221,7 +231,42 @@ def describe_conflict(field: str, key: Any, names: Mapping[str, str]) -> str:
         "route_days": "the one-day routes",
         "text": "the trip description",
     }.get(field, field)
-    return f"Someone else changed {thing} first, so your change to it was not applied."
+    said = f"{thing[0].upper()}{thing[1:]} changed meanwhile, so {whose} to it was not applied."
+    value = _kept_value(field, key, kept) if kept is not None else None
+    return f"{said} It stays {value}." if value else said
+
+
+def _kept_value(field: str, key: Any, plan: Plan) -> Optional[str]:
+    """What the saved plan holds for the thing in conflict, in words."""
+    if field in KEYED:
+        item = next((i for i in plan.get(field) or [] if KEYED[field](i) == key), None)
+        if field == "bookings":
+            return f"booked for day {item['day_index']} at {format_minutes(item['minute'])}" if item else "unbooked"
+        if field == "day_assignments":
+            return f"on day {item['day_index']}" if item else "free to go on any day"
+        if field == "day_hours":
+            return (
+                f"at {format_minutes(item['start_minute'])}–{format_minutes(item['end_minute'])}"
+                if item else "at the trip's hours"
+            )
+        return None
+    if field == "stay_minutes":
+        minutes = (plan.get("stay_minutes") or {}).get(key)
+        return f"at {minutes} min" if minutes else "at the planner's own length"
+    if field == "overrides":
+        value = (plan.get("overrides") or {}).get(key)
+        if value is None:
+            return None
+        if key in ("day_start_minute", "day_end_minute"):
+            return f"at {format_minutes(value)}"
+        if key == "daily_intensity_cap":
+            return f"at {value} stops a day"
+        if key == "budget_tier":
+            return f"at {value}"
+        return None
+    if field == "days":
+        return f"at {plan.get('days')} days"
+    return None
 
 
 def _gained(before: Plan, after: Plan, field: str) -> List[str]:

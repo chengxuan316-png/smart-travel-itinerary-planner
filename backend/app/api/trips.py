@@ -2,7 +2,16 @@
 
 from fastapi import APIRouter, Header, HTTPException
 
-from app.api.schemas import TripChange, TripCreate, TripCreated, TripSave, TripSaved, TripState
+from app.api.schemas import (
+    PlanMerge,
+    PlanMerged,
+    TripChange,
+    TripCreate,
+    TripCreated,
+    TripSave,
+    TripSaved,
+    TripState,
+)
 from app.trips import service
 
 router = APIRouter(prefix="/api/trips")
@@ -54,3 +63,15 @@ def save_trip(trip_id: str, body: TripSave, x_trip_key: str = Header(default="")
         theirs=[TripChange(**change) for change in saved.theirs],
         conflicts=saved.conflicts,
     )
+
+
+merge_router = APIRouter(prefix="/api/plans")
+
+
+@merge_router.post("/merge", response_model=PlanMerged)
+def merge_plans(body: PlanMerge) -> PlanMerged:
+    """The server's three-way merge, for edits the page must merge itself:
+    an assistant reply that arrives after the plan moved on, or a draft to
+    rebase onto a save that brought in others' edits."""
+    merged, conflicts = service.merge_plans(body.base, body.mine, body.theirs, body.whose)
+    return PlanMerged(plan=merged, conflicts=conflicts)

@@ -87,7 +87,7 @@ def save(trip_id: str, key: str, base_version: int, plan: ItineraryRequest, auth
             ]
 
         changes = merge.describe(current.plan, merged, names)
-        conflicts = [merge.describe_conflict(f, k, names) for f, k in clashes]
+        conflicts = [merge.describe_conflict(f, k, names, kept=merged) for f, k in clashes]
         if not changes:
             # Nothing new (the same plan saved twice, or every change lost a conflict).
             return Saved(trip.version, current.plan, base_version != trip.version, theirs, conflicts)
@@ -104,6 +104,18 @@ def changes_since(trip_id: str, key: str, version: int):
     newer = store.since(trip_id, version)
     latest = store.version(trip_id, trip.version)
     return trip, who, newer, latest
+
+
+def merge_plans(base: ItineraryRequest, mine: ItineraryRequest, theirs: ItineraryRequest, whose: str):
+    """Three-way merge for the client: an assistant's reply, or a draft to rebase.
+
+    The same merge the server applies to saves, so the page and the shared
+    trip agree on what a merge means.
+    """
+    b, m, t = _dump(base), _dump(mine), _dump(theirs)
+    merged, clashes = merge.three_way(b, m, t)
+    names = _names(t, m)
+    return merged, [merge.describe_conflict(f, k, names, kept=merged, whose=whose) for f, k in clashes]
 
 
 def _dump(plan: ItineraryRequest) -> dict:

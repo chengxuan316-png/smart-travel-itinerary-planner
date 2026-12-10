@@ -370,3 +370,68 @@ def test_updating_a_companion_keeps_what_was_not_mentioned(model):
 
     ann = response.plan.companions[0]
     assert (ann.interests, ann.must_visit, ann.stops_per_day) == (["cafe"], ["tokyo-skytree"], 3)
+
+
+# ---------------------------------------------------------------- what-ifs
+
+
+def test_a_what_if_question_comes_back_as_a_preview(model):
+    model(
+        tools(call("set_day_hours", {"day": 2, "start": "10:00", "end": "19:00"}), call("plan", {}, "c2")),
+        answer("如果第二天 10:00 出门，……"),
+    )
+
+    response = ask("如果第二天晚一小时出门，会错过什么？")
+
+    assert response.preview is True
+    assert response.changed is True
+    assert response.plan.day_hours[0].start_minute == 600  # the proposal, for the client to apply or not
+    assert any(line.startswith("Day 2 runs 10:00") for line in response.impact)
+
+
+def test_a_request_is_applied_directly(model):
+    model(
+        tools(call("set_day_hours", {"day": 2, "start": "10:00", "end": "19:00"}), call("plan", {}, "c2")),
+        answer("第二天改成 10:00 出门了。"),
+    )
+
+    response = ask("把第二天推迟一小时出门")
+
+    assert response.preview is False and response.changed is True
+
+
+def test_the_model_can_mark_a_what_if_the_wording_did_not_show(model):
+    model(
+        tools(call("show_as_preview", {}), call("remove_places", {"poi_ids": ["meiji-shrine"]}, "c2"),
+              call("plan", {}, "c3")),
+        answer("Without Meiji Shrine, day 1 ..."),
+    )
+
+    response = ask("Is day 1 better without Meiji Shrine?")
+
+    assert response.preview is True
+    assert any("Meiji Shrine drops out" in line for line in response.impact)
+
+
+def test_the_preview_says_whether_bookings_hold(model):
+    from app.api.schemas import Booking
+
+    model(tools(call("set_day_hours", {"day": 2, "start": "16:00", "end": "19:00"}), call("plan", {}, "c2")),
+          answer("ok"))
+
+    response = assistant.run(AgentRequest(
+        message="What if day 2 started at 4pm?",
+        plan=ItineraryRequest(days=2, city="Tokyo", bookings=[Booking(poi_id="tokyo-skytree", day_index=2, minute=900)]),
+    ))
+
+    assert response.preview
+    assert any(line.startswith("The booking at Tokyo Skytree, day 2 at 15:00") for line in response.impact)
+
+
+def test_preview_mode_can_be_asked_for_outright(model):
+    model(tools(call("remove_places", {"poi_ids": ["senso-ji"]})), answer("ok"))
+
+    response = assistant.run(AgentRequest(message="drop Senso-ji", mode="preview",
+                                          plan=ItineraryRequest(days=2, city="Tokyo")))
+
+    assert response.preview is True

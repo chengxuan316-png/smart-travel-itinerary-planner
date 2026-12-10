@@ -122,6 +122,8 @@ class TripSession:
 
     def __init__(self, plan: ItineraryRequest):
         self.request = plan.model_copy(deep=True)
+        #: Show the result as a what-if instead of applying it.
+        self.preview = False
         self.itinerary: Optional[ItineraryResponse] = None
         #: Edited since the last solve: the final answer must be re-solved.
         self.dirty = False
@@ -320,6 +322,10 @@ class TripSession:
         place = self.place(args.poi_id)
         self._edit(stay_minutes={**self.request.stay_minutes, place.poi_id: args.minutes})
         return {"ok": True, "stay": f"{place.name}: {args.minutes} min"}
+
+    def show_as_preview(self, _: NoArgs) -> Dict[str, Any]:
+        self.preview = True
+        return {"ok": True, "note": "These changes will be shown as a what-if, not applied."}
 
     def plan(self, _: NoArgs) -> Dict[str, Any]:
         try:
@@ -540,6 +546,10 @@ TOOL_SPECS: List[Dict[str, Any]] = [
     _fn("set_stay", "Set how long to stay at one place, in minutes.",
         {"poi_id": {"type": "string"}, "minutes": {"type": "integer", "minimum": 15, "maximum": 600}},
         ["poi_id", "minutes"]),
+    _fn("show_as_preview",
+        "Mark this turn's changes as a what-if: the traveller sees the result and decides whether "
+        "to use it. Call it when they ask what would happen ('what if', 'would we miss', "
+        "'如果…会…'), not when they ask you to make a change.", {}, []),
     _fn("plan", "Run the planner on the trip as it now stands and see the days it builds, with "
                 "times and anything that could not fit. Call it after changing things and before "
                 "describing the result.", {}, []),
@@ -557,6 +567,7 @@ TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
     "book": (BookArgs, TripSession.book),
     "set_day_hours": (DayHoursArgs, TripSession.set_day_hours),
     "set_stay": (StayArgs, TripSession.set_stay),
+    "show_as_preview": (NoArgs, TripSession.show_as_preview),
     "plan": (NoArgs, TripSession.plan),
 }
 

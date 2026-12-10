@@ -14,8 +14,10 @@ recent turns and its plan request with every message.
 
 import json
 import logging
+import re
 from typing import Any, Dict, List
 
+from app.agent.impact import impact
 from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
 from app.api.schemas import AgentRequest, AgentResponse, AgentStep
 from app.config import settings
@@ -55,6 +57,10 @@ not ask about.
 - When the traveller mentions someone coming along and what they like, can or cannot do, \
 record it with `set_companion` rather than changing the whole trip's settings. In the plan, \
 "[for Ann]" marks whom a stop is for; when you describe a group plan, say who gets what.
+- A question about what would happen ("what if we left an hour later", "如果第二天晚一小时出门会错过什么") \
+is a what-if, not a request: make the change, call `show_as_preview`, call `plan`, and describe \
+the result conditionally ("If you start at 10:00, ..."). The traveller then chooses whether to \
+use it. A request ("start day 2 an hour later") is applied directly.
 - After changing anything, call `plan` once before you answer.
 - If the request is unclear, or names a place you cannot find, ask one short question \
 instead of guessing.
@@ -73,6 +79,12 @@ def run(request: AgentRequest) -> AgentResponse:
     model = settings.agent_model or settings.llm_model
     session = TripSession(request.plan)
     current_plan = _initial_plan(session)
+    before = session.itinerary
+    # A what-if must never be applied by mistake, so a plainly hypothetical
+    # question is a preview whatever the model decides; the model can also
+    # mark a preview itself (show_as_preview) for phrasings this misses.
+    forced_preview = request.mode == "preview" or is_hypothetical(request.message)
+    session.preview = forced_preview
 
     messages: List[Dict[str, Any]] = [
         {
@@ -86,6 +98,11 @@ def run(request: AgentRequest) -> AgentResponse:
     for turn in request.history[-MAX_HISTORY_TURNS:]:
         messages.append({"role": turn.role, "content": turn.content})
     messages.append({"role": "user", "content": request.message})
+    if forced_preview:
+        messages[0]["content"] += (
+            "\n\nThis message is a what-if. Whatever you change is shown to the traveller as a "
+            "preview and applied only if they choose; describe the result conditionally."
+        )
 
     steps: List[AgentStep] = []
     request_ids: List[str] = []
@@ -148,6 +165,8 @@ def run(request: AgentRequest) -> AgentResponse:
         reply = _fallback_reply(request.message, session.changed)
 
     return AgentResponse(
+        preview=session.preview and session.changed,
+        impact=impact(before, session.itinerary, session.request) if session.changed else [],
         reply=reply,
         plan=session.request,
         itinerary=session.itinerary,
@@ -248,6 +267,8 @@ def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
         days = result.get("days", [])
         skipped = sum(len(d.get("could_not_fit", [])) for d in days)
         return f"Planned {len(days)} days" + (f", {skipped} could not fit" if skipped else "")
+    if "note" in result and "what-if" in str(result.get("note")):
+        return "Shown as a what-if, not applied"
     if "companion" in result:
         return f"Group: {', '.join(result['group'])}"
     if "removed_companion" in result:
@@ -263,3 +284,17 @@ def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
     if "hours" in result:
         return f"Day {result['day']}: {result['hours']}"
     return "Updated the trip"
+
+
+#: Plain markers of a hypothetical question. A false positive costs one click
+#: (the traveller applies the preview); a false negative would change a shared
+#: trip nobody asked to change, so the list leans towards catching.
+_HYPOTHETICAL = re.compile(
+    r"(如果|假如|要是|假设|万一|会不会|会错过|会怎样|会怎么样|行不行|可不可以先看"
+    r"|\bwhat if\b|\bwhat would\b|\bwould (?:we|i|it|that)\b|\bif we\b|\bif i\b|\bsuppose\b|\bhypothetically\b)",
+    re.IGNORECASE,
+)
+
+
+def is_hypothetical(message: str) -> bool:
+    return bool(_HYPOTHETICAL.search(message))

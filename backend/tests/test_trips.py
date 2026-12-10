@@ -168,7 +168,9 @@ def test_a_real_conflict_is_reported_not_overwritten(client):
 
     saved = bo.json()
     assert saved["plan"]["day_hours"][0]["start_minute"] == 480  # Ann saved first
-    assert saved["conflicts"] == ["Someone else changed day 1's hours first, so your change to it was not applied."]
+    assert saved["conflicts"] == [
+        "Day 1's hours changed meanwhile, so your change to it was not applied. It stays at 08:00–20:00."
+    ]
     assert saved["version"] == 2  # Bo's save changed nothing else, so no new version
 
 
@@ -217,3 +219,35 @@ def test_concurrent_saves_from_threads_all_land(client):
     state = client.get(f"/api/trips/{trip['trip_id']}", headers={"X-Trip-Key": trip["edit_key"]}).json()
     assert sorted(state["plan"]["added"]) == sorted(places)
     assert state["version"] == 7
+
+
+
+def test_a_booking_conflict_says_which_time_was_kept(client):
+    trip = create(client)
+    key = trip["edit_key"]
+    put(client, trip, key, 1, "Ann", bookings=[{"poi_id": "tokyo-skytree", "day_index": 2, "minute": 600}])
+
+    saved = put(client, trip, key, 1, "Bo", bookings=[{"poi_id": "tokyo-skytree", "day_index": 2, "minute": 900}]).json()
+
+    assert saved["conflicts"] == [
+        "The booking at Tokyo Skytree changed meanwhile, so your change to it was not applied. "
+        "It stays booked for day 2 at 10:00."
+    ]
+
+
+def test_the_merge_endpoint_merges_an_assistant_reply_into_the_current_draft(client):
+    base = plan()
+    assistant = plan(days=3, bookings=[{"poi_id": "tokyo-skytree", "day_index": 2, "minute": 900}])
+    draft = plan(added=["senso-ji"], bookings=[{"poi_id": "tokyo-skytree", "day_index": 2, "minute": 600}])
+
+    merged = client.post("/api/plans/merge", json={
+        "base": base, "mine": assistant, "theirs": draft, "whose": "the assistant's change",
+    }).json()
+
+    assert merged["plan"]["days"] == 3                       # the assistant's change landed
+    assert merged["plan"]["added"] == ["senso-ji"]           # the teammate's place stayed
+    assert merged["plan"]["bookings"][0]["minute"] == 600    # the earlier booking won
+    assert merged["conflicts"] == [
+        "The booking at Tokyo Skytree changed meanwhile, so the assistant's change to it was not applied. "
+        "It stays booked for day 2 at 10:00."
+    ]

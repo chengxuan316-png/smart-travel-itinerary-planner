@@ -495,6 +495,9 @@ class AgentRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     plan: ItineraryRequest
     history: List[AgentTurn] = Field(default_factory=list, max_length=20)
+    #: "preview" always answers with a what-if the client applies only on
+    #: the traveller's say-so; "auto" lets the message decide.
+    mode: Literal["auto", "preview"] = "auto"
 
 
 class AgentStep(BaseModel):
@@ -515,6 +518,11 @@ class AgentResponse(BaseModel):
     itinerary: Optional[ItineraryResponse] = None
     steps: List[AgentStep] = Field(default_factory=list)
     changed: bool = False
+    #: A what-if: `plan` and `itinerary` show the change, but the client does
+    #: not apply it until the traveller chooses to.
+    preview: bool = False
+    #: What the change does to the days, line by line.
+    impact: List[str] = Field(default_factory=list)
     #: "answered", or "step_limit" when it ran out of tool rounds.
     stop_reason: str = "answered"
     model: str
@@ -576,4 +584,20 @@ class TripSaved(BaseModel):
     #: Other people's edits that landed while this one was being made.
     theirs: List[TripChange] = Field(default_factory=list)
     #: This edit's changes that gave way to an earlier save of the same thing.
+    conflicts: List[str] = Field(default_factory=list)
+
+
+class PlanMerge(BaseModel):
+    """Merge `mine` (made on `base`) into `theirs`, the way saves are merged."""
+
+    base: ItineraryRequest
+    mine: ItineraryRequest
+    theirs: ItineraryRequest
+    #: Who made `mine`, for the conflict messages.
+    whose: Literal["your change", "the assistant's change"] = "your change"
+
+
+class PlanMerged(BaseModel):
+    plan: ItineraryRequest
+    #: Things `mine` changed that `theirs` had changed differently; `theirs` kept.
     conflicts: List[str] = Field(default_factory=list)
