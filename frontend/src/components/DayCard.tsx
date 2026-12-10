@@ -4,6 +4,7 @@ import type { DayHours, DayPlan, Leg, PlaceSummary, Stop } from '../types/itiner
 import { LEG_LABELS, ROUTE_KIND_LABELS, clock, dayColor, duration, stayPresets, toMinutes } from '../types/itinerary';
 import DayTimeline from './DayTimeline';
 import { PhotoCredit, StopThumb } from './StopPhoto';
+import TravellerBadge from './TravellerBadge';
 import TransitDetails from './TransitDetails';
 import { ModeIcon } from './SearchBar';
 
@@ -466,6 +467,13 @@ export default function DayCard({
                   <p className="stop-name">
                     {stop.name}
                     {stop.meal && <span className="stop-chip is-meal">{stop.meal === 'lunch' ? 'Lunch' : 'Dinner'}</span>}
+                    {(stop.for_travellers ?? []).length > 0 && (
+                      <span className="stop-for" title={`For ${(stop.for_travellers ?? []).join(', ')}`}>
+                        {(stop.for_travellers ?? []).map((name) => (
+                          <TravellerBadge key={name} name={name} />
+                        ))}
+                      </span>
+                    )}
                     {stop.booked && <span className="stop-chip is-booked">Booked {stop.arrival_time}</span>}
                     {stop.pinned && (
                       <button

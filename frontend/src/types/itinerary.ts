@@ -18,6 +18,8 @@ export type Budget = 'free' | 'low' | 'medium' | 'high';
 export type TravelMode = 'walking' | 'driving' | 'cycling';
 
 export interface Stop {
+  /** Who in the group this stop is for; empty when travelling alone. */
+  for_travellers?: string[];
   poi_id: string;
   name: string;
   lat: number;
@@ -82,6 +84,8 @@ export interface PlanRequest {
   bookings: Booking[];
   /** Stops put on a given day at no set time (set by the trip assistant). */
   day_assignments?: DayAssignment[];
+  /** The people travelling with the planner. */
+  companions?: Companion[];
   day_hours: DayHours[];
   hotel: Hotel | null;
   meals: Meals | null;
@@ -239,6 +243,39 @@ export interface ItineraryResponse {
   preferences: Preferences;
   day_plans: DayPlan[];
   meta: ItineraryMeta;
+  /** One row per traveller when there are companions. */
+  travellers?: TravellerTally[];
+  /** What the group's preferences decided: pace, must-see conflicts. */
+  group_notes?: string[];
+}
+
+/** Someone travelling with the planner, with their own say over the trip. */
+export interface Companion {
+  name: string;
+  interests: string[];
+  /** Their pace in stops per day; the group goes at its slowest. */
+  stops_per_day: number | null;
+  must_visit: string[];
+  avoid: string[];
+}
+
+export interface TravellerTally {
+  name: string;
+  is_you: boolean;
+  stops_for_them: number;
+  must_visit_total: number;
+  must_visit_placed: number;
+  missing: string[];
+}
+
+const TRAVELLER_COLORS = ['#7a4fb5', '#c0497a', '#1f7f8c', '#a8661a', '#3f7a4c', '#4f5fb0', '#9a3d3d', '#5a6b2a'];
+
+/** A traveller's own colour, the same for their name everywhere. */
+export function travellerColor(name: string): string {
+  if (name === 'You') return '#17202a';
+  let hash = 0;
+  for (const ch of name.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return TRAVELLER_COLORS[hash % TRAVELLER_COLORS.length];
 }
 
 export interface PlaceSummary {

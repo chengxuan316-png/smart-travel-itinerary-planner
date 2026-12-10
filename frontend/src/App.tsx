@@ -24,6 +24,7 @@ import { FEATURED, placeQuery } from './data/locations';
 import type { Place } from './data/locations';
 import type {
   Choices,
+  Companion,
   DayEdit,
   DayRoute,
   Stop,
@@ -102,6 +103,7 @@ export default function App() {
   const [focusedDay, setFocusedDay] = useState<number | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [chat, setChat] = useState<ChatEntry[]>([]);
+  const [companions, setCompanions] = useState<Companion[]>([]);
   const [isAsking, setIsAsking] = useState(false);
   const [assistantError, setAssistantError] = useState<string | null>(null);
 
@@ -217,6 +219,8 @@ export default function App() {
     setRouteDays([]);
     setChat([]);
     setAssistantError(null);
+    // The same people come along; their places belonged to the old city.
+    setCompanions((group) => group.map((c) => ({ ...c, must_visit: [], avoid: [] })));
     // Stays, bookings, hours and the hotel belong to the old city; meal times carry over.
     setControls((c) => ({ ...DEFAULT_CONTROLS, meals: c.meals }));
     setPreview(null);
@@ -241,7 +245,14 @@ export default function App() {
       extra_places: ownPlaces,
       route_days: routeDays.slice(0, trip.days),
       ...controlsRequest(controls),
+      companions,
     });
+  }
+
+  /** Who is coming: a changed group re-plans the trip for everyone. */
+  function changeCompanions(next: Companion[]) {
+    setCompanions(next);
+    if (itinerary) resolveWith((r) => ({ ...r, companions: next }));
   }
 
   /**
@@ -279,6 +290,7 @@ export default function App() {
         setHearted(new Set(plan.added));
         setOwnPlaces(plan.extra_places);
         setRouteDays(plan.route_days);
+        setCompanions(plan.companions ?? []);
         setNotice(null);
       }
     } catch (caught) {
@@ -567,6 +579,8 @@ export default function App() {
           <div className="results-list">
             {stage === 'plan' && itinerary ? (
               <ItineraryPanel
+                companions={companions}
+                onCompanions={changeCompanions}
                 assistant={
                   <AssistantPanel
                     itinerary={itinerary}

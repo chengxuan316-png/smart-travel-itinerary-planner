@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import type { DayHours, ItineraryResponse, PlaceSummary, PlanControls } from '../types/itinerary';
+import type { Companion, DayHours, ItineraryResponse, PlaceSummary, PlanControls } from '../types/itinerary';
 import { TRAVEL_MODES, isRoutedTravel, nluLabel } from '../types/itinerary';
 import DayCard from './DayCard';
 import PlanSettings from './PlanSettings';
+import CompanionsPanel from './CompanionsPanel';
 
 interface Props {
   itinerary: ItineraryResponse;
@@ -30,6 +31,8 @@ interface Props {
   city: string;
   /** The trip assistant, shown under the plan's title. */
   assistant?: ReactNode;
+  companions: Companion[];
+  onCompanions: (next: Companion[]) => void;
 }
 
 export default function ItineraryPanel({
@@ -53,6 +56,8 @@ export default function ItineraryPanel({
   onControls,
   city,
   assistant,
+  companions,
+  onCompanions,
 }: Props) {
   const setStay = (poiId: string, minutes: number | null) =>
     onControls((c) => {
@@ -129,6 +134,15 @@ export default function ItineraryPanel({
           </p>
         )}
       </div>
+
+      <CompanionsPanel
+        companions={companions}
+        tallies={itinerary.travellers ?? []}
+        notes={itinerary.group_notes ?? []}
+        places={places}
+        isBusy={isPlanning}
+        onChange={onCompanions}
+      />
 
       <PlanSettings
         city={city}

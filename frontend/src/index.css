@@ -4251,3 +4251,234 @@ button.chip:hover:not(:disabled),
 .map-credits a {
   color: inherit;
 }
+
+/* ---- travelling with ------------------------------------------------------ */
+
+.companions {
+  margin-top: 14px;
+}
+
+.companions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.companions-label {
+  margin-right: 4px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.companions-none {
+  color: var(--slate);
+  font-size: 0.9rem;
+}
+
+.companion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.companion-chip:hover,
+.companion-chip.is-open {
+  border-color: var(--ink);
+}
+
+.companion-tally {
+  color: var(--slate);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.companion-tally.is-short {
+  color: var(--warn);
+}
+
+.companions-you {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.traveller-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.stop-for {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.stop-for .traveller-badge {
+  min-width: 18px;
+  height: 18px;
+  font-size: 0.6rem;
+}
+
+.companions-notes {
+  margin: 10px 0 0;
+  padding: 10px 14px 10px 30px;
+  border-radius: var(--r-small);
+  background: var(--mist);
+  color: var(--slate);
+  font-size: 0.85rem;
+}
+
+.companion-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-small);
+}
+
+.companion-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 0.88rem;
+}
+
+.companion-field > span,
+.companion-field legend {
+  margin-bottom: 2px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.companion-field input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.companion-interests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.companion-interests .chip.is-on {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.companion-pace {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.companion-pace button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+}
+
+.companion-pace button.is-selected {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.companion-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.companion-places li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--mist);
+}
+
+.companion-places button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.companion-places svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.companion-matches {
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.companion-matches button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.companion-matches button:hover {
+  background: var(--mist);
+}
+
+.companion-matches span {
+  color: var(--slate);
+  font-size: 0.8rem;
+}
+
+.companion-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.companion-remove {
+  margin-left: auto;
+  color: var(--warn);
+}

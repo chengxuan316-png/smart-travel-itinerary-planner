@@ -92,6 +92,16 @@ the original architecture: every layer is what it was meant to be.
 - **Everything runs without any token**: the itinerary is solved server-side either way,
   and the map area explains how to add one.
 
+### Travelling as a group
+- **Companions blend into one solve** (`candidates/group.py`, `ItineraryRequest.companions`).
+  The planner's own settings are the traveller "You". Each traveller's interests are
+  scaled to the same total (`PER_TRAVELLER_WEIGHT`) before averaging, so ticking eight
+  interests does not outvote ticking one. Every must-see is planned; a place someone
+  would rather skip is removed unless anyone named it as a must-see (noted in
+  `group_notes`); days run at the slowest pace. Stops carry `for_travellers` and the
+  response a `TravellerTally` per person, so an unfair plan is visible, not hidden.
+- Alone (no companions) nothing changes: no blending, empty tallies.
+
 ### The LLM gateway and the trip assistant
 - **All model calls go through the LLM gateway when it is configured**
   (`llm/gateway.py`, `LLM_GATEWAY_URL` + `LLM_GATEWAY_KEY`): plain httpx to its
