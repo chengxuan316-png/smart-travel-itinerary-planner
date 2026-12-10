@@ -257,3 +257,84 @@ def test_route_returns_the_new_plan_and_its_solve(model):
     assert body["plan"]["removed"] == ["senso-ji"]
     assert body["itinerary"]["day_plans"]
     assert body["steps"][0]["summary"] == "Removed Senso-ji Temple"
+
+
+# ---------------------------------------------------------------- days and replies
+
+
+def test_putting_a_place_on_a_day_without_a_time(model):
+    # The request that first failed against the real model: "第二天想去涩谷".
+    model(
+        tools(call("find_places", {"query": "Shibuya"})),
+        tools(call("move_to_day", {"poi_ids": ["shibuya-crossing"], "day": 2}), call("plan", {}, "c2")),
+        answer("涩谷十字路口放到第二天了。"),
+    )
+
+    response = ask("第二天想去涩谷")
+
+    assert "shibuya-crossing" in stops(response, 2)
+    assert "shibuya-crossing" not in stops(response, 1)
+    assert response.steps[1].summary == "Moved Shibuya Crossing to day 2"
+
+
+def test_a_booking_wins_over_a_day_assignment():
+    from app.api.planning import solve_request
+    from app.api.schemas import Booking, DayAssignment
+
+    plan = solve_request(ItineraryRequest(
+        days=2, city="Tokyo",
+        bookings=[Booking(poi_id="senso-ji", day_index=1, minute=600)],
+        day_assignments=[DayAssignment(poi_id="senso-ji", day_index=2)],
+    ))
+
+    day1 = {s.poi_id: s for s in plan.day_plans[0].stops}
+    assert day1["senso-ji"].booked and day1["senso-ji"].arrival_time == "10:00"
+
+
+def test_moving_a_booked_place_lets_its_booking_go(model):
+    model(
+        tools(call("book", {"poi_id": "senso-ji", "day": 1, "time": "10:00"})),
+        tools(call("move_to_day", {"poi_ids": ["senso-ji"], "day": 2}, "c2")),
+        answer("Moved."),
+    )
+
+    response = ask("Actually do Senso-ji on day 2, any time")
+
+    assert response.plan.bookings == []
+    assert "senso-ji" in stops(response, 2)
+
+
+def test_a_reply_cut_off_by_the_token_limit_is_asked_to_finish(model):
+    cut = gateway.ChatResult(message={"role": "assistant", "content": ""}, finish_reason="length",
+                             usage={}, request_id="req-cut")
+    scripted = model(cut, answer("Here is what I changed."))
+
+    response = ask("Make day 1 lighter")
+
+    assert response.reply == "Here is what I changed."
+    assert len(scripted.calls) == 2
+    assert "cut off" in scripted.calls[1]["messages"][-1]["content"]
+
+
+def test_reasoning_content_goes_back_with_the_tool_turn(model):
+    thinking = gateway.ChatResult(
+        message={"role": "assistant", "content": None, "reasoning_content": "The traveller wants...",
+                 "tool_calls": [call("find_places", {"query": "Shibuya"})]},
+        finish_reason="tool_calls", usage={}, request_id="r1",
+    )
+    scripted = model(thinking, answer("ok"))
+
+    ask("第二天想去涩谷")
+
+    echoed = [m for m in scripted.calls[1]["messages"] if m["role"] == "assistant"][0]
+    assert echoed["reasoning_content"] == "The traveller wants..."
+    assert echoed["tool_calls"][0]["function"]["name"] == "find_places"
+
+
+def test_an_empty_reply_gets_an_honest_fallback_in_the_travellers_language(model):
+    model(answer(""))
+
+    response = ask("第二天想去涩谷")
+
+    assert response.reply == "这次没能改动行程。能换个说法，或者说得更具体一点吗？"
+    assert response.reply != "Done."

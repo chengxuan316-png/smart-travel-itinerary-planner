@@ -42,6 +42,17 @@ class Booking(BaseModel):
     minute: int = Field(ge=0, le=1439)
 
 
+class DayAssignment(BaseModel):
+    """A stop the traveller wants on a given day, at whatever time fits.
+
+    Like a booking without the clock: the stop is moved onto that day and
+    kept there, and the day's solve decides when.
+    """
+
+    poi_id: str = Field(max_length=200)
+    day_index: int = Field(ge=1, le=14)
+
+
 class DayHours(BaseModel):
     """One day's own start and end, when it differs from the trip's."""
 
@@ -122,6 +133,7 @@ class ItineraryRequest(BaseModel):
     #: holding one may run past its end rather than lose a stop.
     stay_minutes: Dict[str, int] = Field(default_factory=dict, max_length=100)
     bookings: List[Booking] = Field(default_factory=list, max_length=20)
+    day_assignments: List[DayAssignment] = Field(default_factory=list, max_length=30)
     day_hours: List[DayHours] = Field(default_factory=list, max_length=14)
     hotel: Optional[Hotel] = None
     meals: Optional[Meals] = None

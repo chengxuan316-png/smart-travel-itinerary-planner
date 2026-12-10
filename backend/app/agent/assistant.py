@@ -25,7 +25,12 @@ logger = logging.getLogger(__name__)
 
 #: Turns of history sent to the model; older ones only cost tokens.
 MAX_HISTORY_TURNS = 8
-_MAX_TOKENS = 1200
+#: Generous on purpose: reasoning models (DeepSeek's default mode) spend
+#: output tokens thinking before they write, and a reply cut off by this
+#: limit arrives empty.
+_MAX_TOKENS = 4096
+#: Times a cut-off reply is asked to finish before giving up on it.
+_MAX_CONTINUATIONS = 1
 #: A little variety helps phrasing; tool choice should stay stable.
 _TEMPERATURE = 0.2
 _TIMEOUT_SECONDS = 45.0
@@ -40,7 +45,10 @@ How the planner works, and your part in it:
 - Only state times, days and orders that `plan` returned. If something could not fit, say \
 why, using the reason the planner gave, and offer a change that would help.
 - Use poi_ids exactly as returned by `find_places` or shown in the plan. Never make one up.
-- Search with `find_places` in English, since place names are in English.
+- Search with `find_places` in English, since place names are in English. An area name \
+("Shibuya", "Asakusa") finds the places in that area.
+- For "on day N" without a time, use `move_to_day`; for a set time (tickets, reservations), \
+use `book`. `add_places` lets the planner choose the day.
 - Make the smallest change that does what the traveller asked. Do not change things they did \
 not ask about.
 - After changing anything, call `plan` once before you answer.
@@ -81,12 +89,29 @@ def run(request: AgentRequest) -> AgentResponse:
     reply = ""
     stop_reason = "answered"
 
+    continuations = 0
     for _ in range(settings.agent_max_steps):
         result = _call(messages, model, usage, request_ids, tool_choice="auto")
         message = result.message
         calls = message.get("tool_calls") or []
         if not calls:
             reply = (message.get("content") or "").strip()
+            # No tool calls is not the same as finished. A reply cut off by
+            # the token limit ends the same way, often empty when a reasoning
+            # model spent the budget thinking. Ask it to finish once.
+            if result.finish_reason == "length" and continuations < _MAX_CONTINUATIONS:
+                continuations += 1
+                logger.warning("assistant reply cut off by max_tokens (%d chars); asking it to finish", len(reply))
+                messages.append({"role": "assistant", "content": reply})
+                messages.append({"role": "user", "content": "(System: your reply was cut off. "
+                                 "Continue: call the tools you need, or answer in a few sentences.)"})
+                reply = ""
+                continue
+            if not reply:
+                logger.warning(
+                    "assistant returned no text (finish_reason=%s, fields=%s, gateway id=%s)",
+                    result.finish_reason, sorted(message), result.request_id,
+                )
             break
         messages.append(_assistant_turn(message, calls))
         for call in calls:
@@ -115,8 +140,11 @@ def run(request: AgentRequest) -> AgentResponse:
             if not reply:
                 reply = str(error)
 
+    if not reply:
+        reply = _fallback_reply(request.message, session.changed)
+
     return AgentResponse(
-        reply=reply or "Done.",
+        reply=reply,
         plan=session.request,
         itinerary=session.itinerary,
         steps=steps,
@@ -152,14 +180,37 @@ def _call(messages, model, usage, request_ids, tool_choice):
     )
     if result.request_id:
         request_ids.append(result.request_id)
+    logger.info(
+        "assistant step: finish_reason=%s tool_calls=%d content_chars=%d gateway id=%s",
+        result.finish_reason, len(result.message.get("tool_calls") or []),
+        len(result.message.get("content") or ""), result.request_id,
+    )
     usage["prompt_tokens"] += int(result.usage.get("prompt_tokens") or 0)
     usage["completion_tokens"] += int(result.usage.get("completion_tokens") or 0)
     return result
 
 
 def _assistant_turn(message: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """The model's tool-calling turn, echoed back as the API requires."""
-    return {"role": "assistant", "content": message.get("content") or "", "tool_calls": calls}
+    """The model's tool-calling turn, echoed back as the API requires.
+
+    Provider-specific fields are kept, `reasoning_content` above all: DeepSeek's
+    thinking mode expects its own reasoning back within a tool-calling turn,
+    and without it the model loses the thread between steps.
+    """
+    turn = {key: value for key, value in message.items() if value is not None}
+    turn["role"] = "assistant"
+    turn["content"] = message.get("content") or ""
+    turn["tool_calls"] = calls
+    return turn
+
+
+def _fallback_reply(message: str, changed: bool) -> str:
+    """Said when the model gave no text, in the traveller's script at least."""
+    chinese = any("\u4e00" <= ch <= "\u9fff" for ch in message)
+    if changed:
+        return "行程已经按你说的改好了，看看下面的安排。" if chinese else "I've updated the plan; have a look below."
+    return ("这次没能改动行程。能换个说法，或者说得更具体一点吗？" if chinese
+            else "I couldn't make a change from that. Could you say it another way, or more specifically?")
 
 
 def _execute(session: TripSession, call: Dict[str, Any]):
@@ -193,6 +244,8 @@ def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
         days = result.get("days", [])
         skipped = sum(len(d.get("could_not_fit", [])) for d in days)
         return f"Planned {len(days)} days" + (f", {skipped} could not fit" if skipped else "")
+    if "moved" in result:
+        return f"Moved {', '.join(result['moved'])} to day {result['day']}"
     for key in ("added", "removed"):
         if key in result:
             return f"{key.capitalize()} {', '.join(result[key])}"

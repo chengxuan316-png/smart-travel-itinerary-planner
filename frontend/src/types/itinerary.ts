@@ -80,6 +80,8 @@ export interface PlanRequest {
   /** How long to stay at a stop, in minutes, by poi id. */
   stay_minutes: Record<string, number>;
   bookings: Booking[];
+  /** Stops put on a given day at no set time (set by the trip assistant). */
+  day_assignments?: DayAssignment[];
   day_hours: DayHours[];
   hotel: Hotel | null;
   meals: Meals | null;
@@ -90,6 +92,12 @@ export interface Booking {
   poi_id: string;
   day_index: number;
   minute: number;
+}
+
+/** A stop kept on a given day; the planner picks the time. */
+export interface DayAssignment {
+  poi_id: string;
+  day_index: number;
 }
 
 /** One day's own start and end, in minutes from midnight. */

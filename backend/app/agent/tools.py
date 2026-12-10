@@ -21,6 +21,7 @@ from typing_extensions import Literal
 from app.api.planning import PlanRequestError, place_summary, solve_request
 from app.api.schemas import (
     Booking,
+    DayAssignment,
     DayHours,
     ItineraryRequest,
     ItineraryResponse,
@@ -68,6 +69,11 @@ class UpdateTripArgs(BaseModel):
 
 class PlaceIdsArgs(BaseModel):
     poi_ids: List[str] = Field(min_length=1, max_length=10)
+
+
+class MoveToDayArgs(BaseModel):
+    poi_ids: List[str] = Field(min_length=1, max_length=10)
+    day: int = Field(ge=1, le=MAX_DAYS)
 
 
 class BookArgs(BaseModel):
@@ -207,6 +213,7 @@ class TripSession:
             removed=list(dict.fromkeys([*self.request.removed, *args.poi_ids])),
             added=[poi_id for poi_id in self.request.added if poi_id not in ids],
             bookings=[b for b in self.request.bookings if b.poi_id not in ids],
+            day_assignments=[a for a in self.request.day_assignments if a.poi_id not in ids],
             stay_minutes={k: v for k, v in self.request.stay_minutes.items() if k not in ids},
             day_edits=[
                 edit.model_copy(update={
@@ -218,6 +225,25 @@ class TripSession:
         )
         return {"ok": True, "removed": names}
 
+    def move_to_day(self, args: MoveToDayArgs) -> Dict[str, Any]:
+        if args.day > self.request.days:
+            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.")
+        places = [self.place(poi_id) for poi_id in args.poi_ids]
+        for place in places:
+            self._keep_extra(place)
+        ids = {p.poi_id for p in places}
+        assignments = [a for a in self.request.day_assignments if a.poi_id not in ids]
+        assignments += [DayAssignment(poi_id=p.poi_id, day_index=args.day) for p in places]
+        self._edit(
+            day_assignments=assignments,
+            # A booking would pin it to its old day and time; moving it means the
+            # traveller let that time go.
+            bookings=[b for b in self.request.bookings if b.poi_id not in ids],
+            added=list(dict.fromkeys([*self.request.added, *ids])),
+            removed=[p for p in self.request.removed if p not in ids],
+        )
+        return {"ok": True, "moved": [p.name for p in places], "day": args.day}
+
     def book(self, args: BookArgs) -> Dict[str, Any]:
         place = self.place(args.poi_id)
         if args.day > self.request.days:
@@ -228,6 +254,7 @@ class TripSession:
         bookings.append(Booking(poi_id=place.poi_id, day_index=args.day, minute=minute))
         added = list(dict.fromkeys([*self.request.added, place.poi_id]))
         self._edit(bookings=bookings, added=added,
+                   day_assignments=[a for a in self.request.day_assignments if a.poi_id != place.poi_id],
                    removed=[p for p in self.request.removed if p != place.poi_id])
         return {"ok": True, "booked": f"{place.name}, day {args.day} at {format_minutes(minute)}"}
 
@@ -290,6 +317,9 @@ class TripSession:
             "bookings": [
                 f"{self._name(b.poi_id)} ({b.poi_id}): day {b.day_index} at {format_minutes(b.minute)}"
                 for b in r.bookings
+            ],
+            "on_days": [
+                f"{self._name(a.poi_id)} ({a.poi_id}): day {a.day_index}" for a in r.day_assignments
             ],
             "day_hours": [
                 f"day {h.day_index}: {format_minutes(h.start_minute)}-{format_minutes(h.end_minute)}"
@@ -418,6 +448,9 @@ TOOL_SPECS: List[Dict[str, Any]] = [
     _fn("add_places", "Make sure these places are in the trip. The planner picks the day and time.",
         {"poi_ids": _IDS}, ["poi_ids"]),
     _fn("remove_places", "Take these places out of the trip.", {"poi_ids": _IDS}, ["poi_ids"]),
+    _fn("move_to_day", "Put places on a given day, at whatever time the planner finds. Use this "
+                       "when the traveller wants something on a particular day but gave no time.",
+        {"poi_ids": _IDS, "day": {"type": "integer", "minimum": 1}}, ["poi_ids", "day"]),
     _fn("book", "Hold a place on a given day at a set arrival time (a ticket or reservation). "
                 "The rest of that day is planned around it.",
         {"poi_id": {"type": "string"}, "day": {"type": "integer", "minimum": 1}, "time": _TIME},
@@ -439,6 +472,7 @@ TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
     "update_trip": (UpdateTripArgs, TripSession.update_trip),
     "add_places": (PlaceIdsArgs, TripSession.add_places),
     "remove_places": (PlaceIdsArgs, TripSession.remove_places),
+    "move_to_day": (MoveToDayArgs, TripSession.move_to_day),
     "book": (BookArgs, TripSession.book),
     "set_day_hours": (DayHoursArgs, TripSession.set_day_hours),
     "set_stay": (StayArgs, TripSession.set_stay),

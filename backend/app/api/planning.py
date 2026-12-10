@@ -39,6 +39,7 @@ def solve_request(request: ItineraryRequest) -> ItineraryResponse:
         route_days=route_days,
         stay_minutes=request.stay_minutes,
         bookings=request.bookings,
+        day_assignments=request.day_assignments,
         day_hours=request.day_hours,
         hotel=request.hotel,
         meals=request.meals,

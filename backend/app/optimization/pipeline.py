@@ -13,6 +13,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from app.api.schemas import (
     Booking,
+    DayAssignment,
     DayEdit,
     DayHours,
     Hotel,
@@ -159,6 +160,33 @@ def _place_bookings(
         clustered.setdefault(booking.day_index, []).append(poi)
         booked.setdefault(booking.day_index, {})[poi.id] = booking.minute
     return booked
+
+
+def _place_assignments(
+    clustered: Dict[int, List[POI]],
+    assignments: Sequence[DayAssignment],
+    by_id: Mapping[str, POI],
+    planned_days: int,
+    booked: set,
+) -> Dict[int, frozenset]:
+    """Move each stop the traveller put on a day onto that day.
+
+    Returns the ids kept on each day: they are not dropped while any schedule
+    can hold them. A booked stop stays where its booking puts it; a stop no
+    longer in the trip, or put on a route day, is let go.
+    """
+    kept: Dict[int, set] = {}
+    for assignment in assignments:
+        poi = by_id.get(assignment.poi_id)
+        if poi is None or poi.id in booked or assignment.day_index > planned_days:
+            continue
+        for day_pois in clustered.values():
+            day_pois[:] = [p for p in day_pois if p.id != poi.id]
+        for day_kept in kept.values():
+            day_kept.discard(poi.id)
+        clustered.setdefault(assignment.day_index, []).append(poi)
+        kept.setdefault(assignment.day_index, set()).add(poi.id)
+    return {day: frozenset(ids) for day, ids in kept.items()}
 
 
 def _open_for(poi: POI, earliest: int, latest: int) -> bool:
@@ -530,6 +558,7 @@ def build_itinerary(
     route_days: Sequence[DayPlan] = (),
     stay_minutes: Optional[Mapping[str, int]] = None,
     bookings: Sequence[Booking] = (),
+    day_assignments: Sequence[DayAssignment] = (),
     day_hours: Sequence[DayHours] = (),
     hotel: Optional[Hotel] = None,
     meals: Optional[Meals] = None,
@@ -554,7 +583,9 @@ def build_itinerary(
     """
     stay_minutes = dict(stay_minutes or {})
     parsed, nlu_source = parse_with_source(text, days=days)
-    added = list(dict.fromkeys([*added, *(b.poi_id for b in bookings)]))
+    added = list(dict.fromkeys(
+        [*added, *(b.poi_id for b in bookings), *(a.poi_id for a in day_assignments)]
+    ))
     preferences = _apply_overrides(parsed, city, overrides, added)
 
     # The city decides the dataset: the curated one for its own city, live
@@ -609,6 +640,10 @@ def build_itinerary(
     }
     by_id = {poi.id: poi for poi in dataset}
     booked_by_day = _place_bookings(clustered, bookings, by_id, planned_days)
+    assigned_by_day = _place_assignments(
+        clustered, day_assignments, by_id, planned_days,
+        {poi_id for day in booked_by_day.values() for poi_id in day},
+    )
     meals_by_day: Dict[int, Dict[str, Tuple[str, int, int]]] = {}
     meal_notes: Dict[int, List[str]] = {}
     if meals is not None and (meals.lunch_minute is not None or meals.dinner_minute is not None):
@@ -669,7 +704,7 @@ def build_itinerary(
         rules = DayRules(
             booked=booked_by_day.get(day_index, {}),
             meals={poi_id: (lo, hi) for poi_id, (_, lo, hi) in day_meals.items()},
-            keep=lengthened,
+            keep=lengthened | assigned_by_day.get(day_index, frozenset()),
             may_run_late=bool(lengthened),
             hotel_index=len(day_pois) if hotel is not None else None,
         )
