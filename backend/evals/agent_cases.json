@@ -1,5 +1,8 @@
 {
   "_about": "Cases for scripts/eval_agent.py. Each case sends one message to the trip assistant with a starting plan (merged over {city: Tokyo}) and judges the result it returns: where places end up in the solved itinerary, what changed in the plan request, whether it was a preview, which tools ran. Wording of the reply is not judged except where noted (asks_back, reply_mentions_any). Default plans: 2 days = day 1 yoyogi-park, meiji-shrine, takeshita-street, shibuya-crossing; day 2 sumida-park, asakusa-riverside-cafe, senso-ji, nakamise-street. 3 days = same day 1; day 2 hamarikyu-gardens, kabuki-za, ginza-crossing, mori-art-museum; day 3 the Asakusa four. touches_only lists the plan request fields that may change; any other field changing is collateral damage.",
+  "_changes": [
+    "2026-12-11 interest-food: was {interest: food}, now {more_food: true}. Both models answered by adding food places (Ameyoko, Omoide Yokocho) instead of setting food as an interest, which serves the request just as well; the case only accepted one of two reasonable answers. Changed after seeing the first results, so recorded here."
+  ],
   "cases": [
     {"id": "move-zh", "category": "move", "message": "把浅草寺移到第二天", "plan": {"days": 3},
      "expect": {"on_day": {"senso-ji": 2}, "tools": ["move_to_day"], "touches_only": ["day_assignments", "added", "removed", "bookings"]}},
@@ -60,7 +63,7 @@
     {"id": "budget", "category": "preferences", "message": "预算有限，尽量去免费的地方", "plan": {"days": 2},
      "expect": {"budget_in": ["free", "low"]}},
     {"id": "interest-food", "category": "preferences", "message": "多安排点吃的", "plan": {"days": 2},
-     "expect": {"interest": "food"}},
+     "expect": {"more_food": true}},
 
     {"id": "whatif-move", "category": "what-if", "message": "如果把浅草寺放到第一天会怎么样？", "plan": {"days": 3},
      "expect": {"preview": true, "on_day": {"senso-ji": 1}}},

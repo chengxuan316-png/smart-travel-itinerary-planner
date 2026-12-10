@@ -435,3 +435,31 @@ def test_preview_mode_can_be_asked_for_outright(model):
                                           plan=ItineraryRequest(days=2, city="Tokyo")))
 
     assert response.preview is True
+
+
+def test_a_search_that_finds_nothing_says_what_can_be_found(model):
+    scripted = model(tools(call("find_places", {"query": "ramen"})), answer("No ramen here."))
+    ask("Add a ramen place")
+    result = scripted.tool_results(1)[0]
+    assert result["places"] == []
+    assert "shrine_temple" in result["hint"] and "food" in result["hint"]
+
+
+def test_changing_the_days_leaves_overrides_alone(model):
+    model(tools(call("update_trip", {"days": 3})), answer("Three days now."))
+    response = ask("Make it three days")
+    assert response.plan.days == 3
+    assert response.plan.overrides is None
+
+
+def test_at_the_step_limit_the_model_is_told_the_trip_is_already_replanned(model, monkeypatch):
+    monkeypatch.setattr(settings, "agent_max_steps", 1)
+    scripted = model(
+        tools(call("move_to_day", {"poi_ids": ["senso-ji"], "day": 1})),
+        answer("Moved Senso-ji to day 1."),
+    )
+    response = ask("Senso-ji on day 1, and then something else")
+    assert response.stop_reason == "step_limit"
+    final_instruction = scripted.calls[-1]["messages"][-1]["content"]
+    assert "has been re-planned" in final_instruction and "senso-ji" in final_instruction.lower()
+    assert any("senso-ji" in [s.poi_id for s in d.stops] for d in response.itinerary.day_plans if d.day_index == 1)

@@ -62,6 +62,9 @@ is a what-if, not a request: make the change, call `show_as_preview`, call `plan
 the result conditionally ("If you start at 10:00, ..."). The traveller then chooses whether to \
 use it. A request ("start day 2 an hour later") is applied directly.
 - After changing anything, call `plan` once before you answer.
+- A stated time limit or start ("back at the hotel by 8pm", "we only leave at 10") is enough \
+to act on: set it with `set_day_hours` (one day) or `update_trip` (every day). Do not ask for \
+details the change does not need, such as which hotel.
 - If the request is unclear, or names a place you cannot find, ask one short question \
 instead of guessing.
 - Answer in the traveller's language, in at most five short sentences. No markdown tables.
@@ -143,10 +146,20 @@ def run(request: AgentRequest) -> AgentResponse:
         # Out of rounds: one last call with tools switched off, so the model
         # has to say where it got to instead of starting another change.
         stop_reason = "step_limit"
+        # Re-plan now rather than after the reply: the traveller gets a fresh
+        # solve either way, and a model that does not know that tells them
+        # "I still need to re-plan, shall I go on?" about a plan that is done.
+        final_plan = ""
+        if session.dirty:
+            try:
+                final_plan = "\n\nThe trip has been re-planned with every change so far:\n" + json.dumps(
+                    session.plan(None), ensure_ascii=False)
+            except ToolError as error:
+                final_plan = f"\n\nThe changes so far could not be planned: {error}"
         messages.append({
             "role": "user",
             "content": "(System: no more tool calls are possible this turn. Tell the traveller "
-                       "briefly what you changed and what is still to do.)",
+                       "briefly what you changed and what is still to do." + final_plan + ")",
         })
         result = _call(messages, model, usage, request_ids, tool_choice="none")
         reply = (result.message.get("content") or "").strip()

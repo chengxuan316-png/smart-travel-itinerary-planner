@@ -195,3 +195,19 @@ def test_the_report_counts_failure_kinds():
     assert "Passed 1/2 (50%)" in report
     assert "| wrong_result | 1 |" in report
     assert "| move | 1/2 |" in report
+
+
+def test_more_food_accepts_either_reasonable_answer(scripted):
+    as_interest = scripted("interest-food", tools(call("update_trip", {"interests": ["food"]})), answer("好的。"))
+    assert as_interest.passed, as_interest.failures
+    as_places = scripted("interest-food", tools(call("add_places", {"poi_ids": ["ameyoko-market"]})),
+                         answer("加了阿美横丁。"))
+    assert as_places.passed, as_places.failures
+    unrelated = scripted("interest-food", tools(call("add_places", {"poi_ids": ["tokyo-national-museum"]})),
+                         answer("加了博物馆。"))
+    assert unrelated.labels == ["wrong_result"]
+
+
+def test_changing_only_the_days_is_not_collateral(scripted):
+    attempt = scripted("more-days", tools(call("update_trip", {"days": 3})), answer("改成三天了。"))
+    assert attempt.passed, attempt.failures

@@ -200,6 +200,21 @@ def _interest(ctx, tag: str):
     return weights.get(tag, 0) > 0, f"interests {sorted(weights)}"
 
 
+def _is_food(poi: str) -> bool:
+    place = POIS.get(poi)
+    return bool(place) and ("food" in place.tags or place.category in ("cafe", "market"))
+
+
+@check("more_food", "wrong_result")
+def _more_food(ctx, want: bool):
+    """Either way of "more food" counts: food as an interest, or food places the plan did not have."""
+    weights = (ctx.plan.overrides.tag_weights if ctx.plan.overrides else None) or {}
+    before = {p for ids in ctx.baseline_days.values() for p in ids if _is_food(p)}
+    added = sorted(p for p in ctx.all_stops() if _is_food(p) and p not in before)
+    ok = weights.get("food", 0) > 0 or bool(added)
+    return ok == want, f"food interest={weights.get('food', 0) > 0}, food places added {added}"
+
+
 @check("companion", "wrong_result")
 def _companion(ctx, want: Dict[str, Any]):
     person = next((c for c in ctx.plan.companions if c.name == want["name"]), None)

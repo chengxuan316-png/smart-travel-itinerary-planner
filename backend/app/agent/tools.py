@@ -180,13 +180,25 @@ class TripSession:
             matches = [self._found[poi.id] for poi in found][: args.limit]
             source = "google"
         scheduled = self._scheduled_days()
-        return {
+        result: Dict[str, Any] = {
             "source": source,
             "places": [_brief(place, scheduled.get(place.poi_id)) for place in matches],
         }
+        if not matches:
+            # An empty list alone sends a model off trying synonyms one search at a
+            # time (the agent eval saw ten in a row). Say what can be found instead.
+            places = candidates.values()
+            result["hint"] = (
+                f"Nothing here matches {args.query!r}. Search by one of this city's categories "
+                f"({', '.join(sorted({p.category for p in places}))}) or tags "
+                f"({', '.join(sorted({t for p in places for t in p.tags}))}), an area, or a place name. "
+                "If the traveller wants something the city's list does not have, say so rather than searching on."
+            )
+        return result
 
     def update_trip(self, args: UpdateTripArgs) -> Dict[str, Any]:
-        overrides = (self.request.overrides or PreferenceOverrides()).model_copy()
+        before = self.request.overrides or PreferenceOverrides()
+        overrides = before.model_copy()
         changes: Dict[str, Any] = {}
         if args.days is not None:
             changes["days"] = args.days
@@ -208,7 +220,11 @@ class TripSession:
                 raise ToolError(f"Unknown interests {unknown}. Use only: {', '.join(KNOWN_TAGS)}")
             # Weight 2, the same as an interest picked in the filter row.
             overrides.tag_weights = {tag: 2.0 for tag in args.interests}
-        self._edit(overrides=overrides, **changes)
+        # Only touch overrides when something in them changed: "make it 3 days"
+        # must not turn an unset overrides into an explicit, empty one.
+        if overrides != before:
+            changes["overrides"] = overrides
+        self._edit(**changes)
         return {"ok": True, "trip": self.state()}
 
     def add_places(self, args: PlaceIdsArgs) -> Dict[str, Any]:
