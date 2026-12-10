@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { AgentStep } from '../types/itinerary';
+import { assistantPrompts } from '../data/assistant';
+import type { AgentStep, ItineraryResponse, PlaceSummary } from '../types/itinerary';
 
 /** One entry in the conversation, with what the assistant did for it. */
 export interface ChatEntry {
@@ -12,24 +13,21 @@ export interface ChatEntry {
 }
 
 interface Props {
+  itinerary: ItineraryResponse;
+  places: PlaceSummary[];
   entries: ChatEntry[];
   isAsking: boolean;
   error: string | null;
   onAsk: (message: string) => void;
 }
 
-const SUGGESTIONS = [
-  'Make day 1 lighter',
-  'We have tickets for Skytree at 15:00 on day 2',
-  'Start every day at 10:00',
-];
-
 /**
  * Ask for changes in words. The assistant edits the same plan the buttons
  * edit (places, bookings, hours, pace) and the planner re-solves it, so a
  * reply never describes days the planner did not build.
  */
-export default function AssistantPanel({ entries, isAsking, error, onAsk }: Props) {
+export default function AssistantPanel({ itinerary, places, entries, isAsking, error, onAsk }: Props) {
+  const prompts = useMemo(() => assistantPrompts(itinerary, places), [itinerary, places]);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(entries.length > 0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -67,7 +65,7 @@ export default function AssistantPanel({ entries, isAsking, error, onAsk }: Prop
       <div className="assistant-log" ref={listRef} aria-live="polite">
         {entries.length === 0 && (
           <div className="assistant-suggestions">
-            {SUGGESTIONS.map((text) => (
+            {prompts.chips.map((text) => (
               <button key={text} type="button" className="chip" onClick={() => onAsk(text)} disabled={isAsking}>
                 {text}
               </button>
@@ -103,7 +101,7 @@ export default function AssistantPanel({ entries, isAsking, error, onAsk }: Prop
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="e.g. 第二天轻松点，晚上想去涩谷"
+          placeholder={prompts.placeholder}
           maxLength={1000}
           disabled={isAsking}
           aria-label="Message to the trip assistant"

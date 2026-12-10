@@ -433,7 +433,8 @@ _TIME = {"type": "string", "description": "24-hour time, HH:MM"}
 TOOL_SPECS: List[Dict[str, Any]] = [
     _fn("find_places",
         "Search the trip city's places by name, kind or area. Search in English (place names "
-        "are in English), e.g. 'ramen', 'Shibuya', 'teamLab'. Returns poi_ids to use with other tools.",
+        "are in English): a kind of place ('ramen', 'museum', 'beach'), an area or neighbourhood, or a "
+        "place's name. Returns poi_ids to use with other tools.",
         {"query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 15}},
         ["query"]),
     _fn("update_trip",

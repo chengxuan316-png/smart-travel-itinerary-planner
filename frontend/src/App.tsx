@@ -568,6 +568,8 @@ export default function App() {
             {stage === 'plan' && itinerary ? (
               <>
               <AssistantPanel
+                itinerary={itinerary}
+                places={places ? [...ownPlaces, ...places] : ownPlaces}
                 entries={chat}
                 isAsking={isAsking}
                 error={assistantError}
