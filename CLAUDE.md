@@ -102,6 +102,25 @@ the original architecture: every layer is what it was meant to be.
   response a `TravellerTally` per person, so an unfair plan is visible, not hidden.
 - Alone (no companions) nothing changes: no blending, empty tallies.
 
+### Shared trips (`trips/`, `/api/trips`)
+- **The only state the server keeps.** Planning stays stateless; a shared trip is a stored
+  `ItineraryRequest` with a version number, in SQLite (`trips_db_path`, gitignored). Every
+  version is kept: merging an edit needs the version it was made on as its base.
+- **Saves are compare-and-set** (`store.save_if_current`, read and write inside one
+  `BEGIN IMMEDIATE`). A save that loses the race re-reads and re-merges, up to
+  `SAVE_ATTEMPTS`. Do not replace this with read-then-write outside a transaction: two
+  saves would both win and one would vanish.
+- **An edit on an old version is merged, not refused** (`merge.three_way`): per field, and
+  per keyed item in lists (bookings and day assignments by place, day hours and day edits
+  by day, companions by name). Edits to different things both land. The same thing
+  changed two ways keeps the earlier save and tells the later one (`conflicts`). 409 is
+  only for a base version that does not exist.
+- **Keys, not accounts.** Edit key and view key; a wrong key reads as 404, so keys cannot
+  be probed. Editors get the view key to share; viewers get none.
+- The frontend saves 0.7 s after the last local edit, polls every 4 s for others' versions
+  (skipping while it has unsaved edits, which merge when they save), and never saves a
+  plan it received (`applyingRemote`), so edits do not echo.
+
 ### The LLM gateway and the trip assistant
 - **All model calls go through the LLM gateway when it is configured**
   (`llm/gateway.py`, `LLM_GATEWAY_URL` + `LLM_GATEWAY_KEY`): plain httpx to its

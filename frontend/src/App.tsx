@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
 import AssistantPanel from './components/AssistantPanel';
+import SharedTripBar from './components/SharedTripBar';
+import type { Share, SyncNotice } from './components/SharedTripBar';
+import { readAuthor, writeAuthor } from './data/author';
 import type { ChatEntry } from './components/AssistantPanel';
 import ExplorePanel from './components/ExplorePanel';
 import { interestCounts, mapPlaces, shownPlaces } from './data/explore';
@@ -12,6 +15,9 @@ import type { Trip } from './components/SearchBar';
 import {
   ItineraryError,
   askAssistant,
+  createTrip,
+  openTrip,
+  saveTrip,
   fetchCityPhoto,
   fetchItinerary,
   fetchPlaces,
@@ -20,7 +26,7 @@ import {
 import RoutePanel from './components/RoutePanel';
 import GuideImportDialog from './components/GuideImportDialog';
 import PlacePhoto from './components/PlacePhoto';
-import { FEATURED, placeQuery } from './data/locations';
+import { FEATURED, placeFromQuery, placeQuery } from './data/locations';
 import type { Place } from './data/locations';
 import type {
   Choices,
@@ -104,6 +110,21 @@ export default function App() {
   const [isAdding, setIsAdding] = useState(false);
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [companions, setCompanions] = useState<Companion[]>([]);
+
+  // A shared trip: the link's key, the version this browser has, and whether
+  // the plan on screen has edits not yet saved. Refs, because the solve and
+  // the poll read them from callbacks that are bound once.
+  const share = useRef<Share | null>(null);
+  const [shareState, setShareState] = useState<Share | null>(null);
+  const [author, setAuthor] = useState(readAuthor);
+  const authorRef = useRef(author);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [syncNotices, setSyncNotices] = useState<SyncNotice[]>([]);
+  const dirty = useRef(false);
+  const saving = useRef(false);
+  const applyingRemote = useRef(false);
+  const saveTimer = useRef<number | null>(null);
+  const noticeId = useRef(0);
   const [isAsking, setIsAsking] = useState(false);
   const [assistantError, setAssistantError] = useState<string | null>(null);
 
@@ -186,6 +207,9 @@ export default function App() {
         request.current = { ...next, day_edits: withoutReleased(next.day_edits, response) };
       }
       setItinerary(response);
+      // A local edit to a shared trip is saved; one that came from the
+      // shared trip is not sent back.
+      if (!applyingRemote.current) scheduleSave();
       const added = pendingAdd.current;
       pendingAdd.current = null;
       setNotice(added ? describeAdd(added.places, added.before, added.stops, response) : null);
@@ -199,7 +223,127 @@ export default function App() {
     } finally {
       if (controller.current === abort) setIsPlanning(false);
     }
+    // scheduleSave reads only refs and setters, so the first one is as good as any.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function publishShare(next: Share | null) {
+    share.current = next;
+    setShareState(next ? { ...next } : null);
+  }
+
+  function addNotices(entries: { author: string | null; text: string; kind: SyncNotice['kind'] }[]) {
+    if (entries.length === 0) return;
+    setSyncNotices((all) =>
+      [...all, ...entries.map((entry) => ({ ...entry, id: ++noticeId.current }))].slice(-6),
+    );
+  }
+
+  /** Others' saved changes, as notices; this browser's own name is left out. */
+  function noticeChanges(changes: { author: string; changes: string[] }[]) {
+    addNotices(
+      changes
+        .filter((change) => change.author !== authorRef.current)
+        .map((change) => ({ author: change.author, text: change.changes.join(', '), kind: 'theirs' as const })),
+    );
+  }
+
+  /** Save soon: edits in quick succession (a drag, then a stay) go as one. */
+  function scheduleSave() {
+    const current = share.current;
+    if (!current || current.role !== 'edit') return;
+    dirty.current = true;
+    setSyncStatus('saving');
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void flushSave(), 700);
+  }
+
+  async function flushSave() {
+    saveTimer.current = null;
+    const current = share.current;
+    const plan = request.current;
+    if (!current || !plan || saving.current) return;
+    saving.current = true;
+    dirty.current = false;
+    try {
+      const saved = await saveTrip(current.tripId, current.key, plan, current.version, authorRef.current || 'Someone');
+      publishShare({ ...current, version: saved.version });
+      setSyncStatus('saved');
+      noticeChanges(saved.theirs);
+      addNotices(saved.conflicts.map((text) => ({ author: null, text, kind: 'conflict' as const })));
+      // Merged with someone else's edits: show the trip as saved, unless
+      // this browser has edited again meanwhile (that edit saves next).
+      if (saved.merged && !dirty.current) await adoptRemote(saved.plan);
+    } catch {
+      dirty.current = true;
+      setSyncStatus('error');
+      saveTimer.current = window.setTimeout(() => void flushSave(), 3000);
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  /** Put a plan request on screen as if it had been set here: the filters,
+   *  controls, saved places and group all follow it. */
+  function adoptRequest(plan: PlanRequest) {
+    setTrip((t) => ({ ...t, place: placeFromQuery(plan.city), days: plan.days, mode: plan.travel_mode }));
+    setChoices((c) => choicesFromRequest(plan, c));
+    setControls((c) => controlsFromRequest(plan, c));
+    setHearted(new Set(plan.added));
+    setOwnPlaces(plan.extra_places);
+    setRouteDays(plan.route_days);
+    setCompanions(plan.companions ?? []);
+  }
+
+  /** A plan that came from the shared trip: shown and solved, not saved back. */
+  async function adoptRemote(plan: PlanRequest) {
+    adoptRequest(plan);
+    applyingRemote.current = true;
+    try {
+      await solve(plan);
+    } finally {
+      applyingRemote.current = false;
+    }
+  }
+
+  async function startSharing() {
+    const plan = request.current;
+    if (!plan) return;
+    try {
+      const created = await createTrip(plan, authorRef.current || 'Someone');
+      publishShare({
+        tripId: created.trip_id,
+        key: created.edit_key,
+        role: 'edit',
+        viewKey: created.view_key,
+        version: created.version,
+      });
+      setSyncStatus('saved');
+      const url = new URL(window.location.href);
+      url.searchParams.set('trip', created.trip_id);
+      url.searchParams.set('key', created.edit_key);
+      window.history.replaceState(null, '', url);
+    } catch (caught) {
+      setError(caught instanceof ItineraryError ? caught.message : 'Could not share the trip. Try again.');
+    }
+  }
+
+  function stopSharing() {
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    publishShare(null);
+    setSyncNotices([]);
+    setSyncStatus('idle');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('trip');
+    url.searchParams.delete('key');
+    window.history.replaceState(null, '', url);
+  }
+
+  function changeAuthor(name: string) {
+    setAuthor(name);
+    authorRef.current = name;
+    writeAuthor(name);
+  }
 
   const resolveWith = useCallback(
     (change: (current: PlanRequest) => PlanRequest) => {
@@ -207,6 +351,51 @@ export default function App() {
     },
     [solve],
   );
+
+  // Opened from a shared link: load the trip and plan it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tripId = params.get('trip');
+    const key = params.get('key');
+    if (!tripId || !key) return;
+    let live = true;
+    openTrip(tripId, key)
+      .then((state) => {
+        if (!live) return;
+        publishShare({ tripId, key, role: state.role, viewKey: state.view_key, version: state.version });
+        setSyncStatus('saved');
+        void adoptRemote(state.plan);
+      })
+      .catch((caught) => {
+        if (live) setError(caught instanceof ItineraryError ? caught.message : 'Could not open the shared trip.');
+      });
+    return () => {
+      live = false;
+    };
+    // Once, on arrival; the helpers read only refs and setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // While a trip is shared, look for others' saves every few seconds.
+  useEffect(() => {
+    if (!shareState) return;
+    const timer = window.setInterval(() => {
+      const current = share.current;
+      // Unsaved edits here are merged when they save; no need to pull first.
+      if (!current || dirty.current || saving.current || applyingRemote.current) return;
+      openTrip(current.tripId, current.key, current.version)
+        .then((state) => {
+          const now = share.current;
+          if (!now || state.version <= now.version || dirty.current || saving.current) return;
+          publishShare({ ...now, version: state.version });
+          noticeChanges(state.changes);
+          void adoptRemote(state.plan);
+        })
+        .catch(() => undefined); // a missed poll is retried by the next
+    }, 4000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shareState?.tripId, shareState?.key]);
 
   function pickPlace(place: Place) {
     // A new city starts over: its places, saves and plan are its own.
@@ -219,6 +408,8 @@ export default function App() {
     setRouteDays([]);
     setChat([]);
     setAssistantError(null);
+    // Another city is another trip: this browser leaves the shared one.
+    if (share.current) stopSharing();
     // The same people come along; their places belonged to the old city.
     setCompanions((group) => group.map((c) => ({ ...c, must_visit: [], avoid: [] })));
     // Stays, bookings, hours and the hotel belong to the old city; meal times carry over.
@@ -284,14 +475,9 @@ export default function App() {
         const plan = response.plan;
         request.current = { ...plan, day_edits: withoutReleased(plan.day_edits, response.itinerary) };
         setItinerary(response.itinerary);
-        setTrip((t) => ({ ...t, days: plan.days }));
-        setChoices((c) => choicesFromRequest(plan, c));
-        setControls((c) => controlsFromRequest(plan, c));
-        setHearted(new Set(plan.added));
-        setOwnPlaces(plan.extra_places);
-        setRouteDays(plan.route_days);
-        setCompanions(plan.companions ?? []);
+        adoptRequest(plan);
         setNotice(null);
+        scheduleSave(); // the assistant's change is a local edit like any other
       }
     } catch (caught) {
       setAssistantError(
@@ -579,6 +765,18 @@ export default function App() {
           <div className="results-list">
             {stage === 'plan' && itinerary ? (
               <ItineraryPanel
+                share={
+                  <SharedTripBar
+                    share={shareState}
+                    author={author}
+                    status={syncStatus}
+                    notices={syncNotices}
+                    isBusy={isPlanning}
+                    onAuthor={changeAuthor}
+                    onShare={() => void startSharing()}
+                    onDismiss={() => setSyncNotices([])}
+                  />
+                }
                 companions={companions}
                 onCompanions={changeCompanions}
                 assistant={

@@ -104,3 +104,16 @@ export const FEATURED: Place[] = [
   { continent: 'North America', country: 'United States', city: 'New York' },
   { continent: 'Oceania', country: 'Australia', city: 'Sydney' },
 ];
+
+/** The place a shared trip's "City, Country" names, from the menus if it is there. */
+export function placeFromQuery(query: string): Place {
+  const [city, country] = query.split(',').map((part) => part.trim());
+  for (const continent of CONTINENTS) {
+    for (const each of continent.countries) {
+      if (each.cities.includes(city) && (!country || each.name === country)) {
+        return { continent: continent.name, country: each.name, city };
+      }
+    }
+  }
+  return { continent: '', country: country || city, city };
+}

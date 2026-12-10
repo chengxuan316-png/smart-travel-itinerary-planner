@@ -588,3 +588,36 @@ export function controlsFromRequest(request: PlanRequest, current: PlanControls)
     meals: request.meals ?? current.meals,
   };
 }
+
+// ---------------------------------------------------------------- shared trips
+
+export interface TripCreated {
+  trip_id: string;
+  edit_key: string;
+  view_key: string;
+  version: number;
+}
+
+export interface TripChange {
+  version: number;
+  author: string;
+  changes: string[];
+}
+
+export interface TripState {
+  trip_id: string;
+  version: number;
+  role: 'edit' | 'view';
+  /** The view-only key, sent to editors so they can share it. */
+  view_key: string | null;
+  plan: PlanRequest;
+  changes: TripChange[];
+}
+
+export interface TripSaved {
+  version: number;
+  plan: PlanRequest;
+  merged: boolean;
+  theirs: TripChange[];
+  conflicts: string[];
+}

@@ -31,6 +31,7 @@ def open_trip(trip_id: str, since: int = 0, x_trip_key: str = Header(default="")
         trip_id=trip.id,
         version=trip.version,
         role=role,
+        view_key=trip.view_key if role == service.EDIT else None,
         plan=latest.plan,
         changes=[TripChange(version=v.version, author=v.author, changes=v.changes) for v in newer],
     )

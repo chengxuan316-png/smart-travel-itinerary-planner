@@ -553,6 +553,8 @@ class TripState(BaseModel):
     trip_id: str
     version: int
     role: Literal["edit", "view"]
+    #: The view-only key, for editors to share; None for viewers.
+    view_key: Optional[str] = None
     plan: ItineraryRequest
     #: Versions after the one asked about (all of them when opening).
     changes: List[TripChange] = Field(default_factory=list)

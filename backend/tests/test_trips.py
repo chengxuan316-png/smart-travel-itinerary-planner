@@ -122,8 +122,10 @@ def test_keys_decide_who_may_edit(client):
     trip = create(client)
     url = f"/api/trips/{trip['trip_id']}"
 
-    assert client.get(url, headers={"X-Trip-Key": trip["edit_key"]}).json()["role"] == "edit"
-    assert client.get(url, headers={"X-Trip-Key": trip["view_key"]}).json()["role"] == "view"
+    as_editor = client.get(url, headers={"X-Trip-Key": trip["edit_key"]}).json()
+    as_viewer = client.get(url, headers={"X-Trip-Key": trip["view_key"]}).json()
+    assert (as_editor["role"], as_editor["view_key"]) == ("edit", trip["view_key"])  # editors can share a view link
+    assert (as_viewer["role"], as_viewer["view_key"]) == ("view", None)  # viewers learn no keys
     assert client.get(url, headers={"X-Trip-Key": "guess"}).status_code == 404
     assert client.get("/api/trips/nope", headers={"X-Trip-Key": trip["edit_key"]}).status_code == 404
     assert put(client, trip, trip["view_key"], 1, "Ann", added=["senso-ji"]).status_code == 403

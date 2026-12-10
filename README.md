@@ -103,6 +103,20 @@ The flow follows a booking site: **pick a place first, explore it, then plan.**
    Skipped places say what blocked them, e.g. "closes at 18:00, so a 2 h 15 min visit has
    to start by 15:45 ... A shorter stay may fit it".
 
+## Planning together
+
+**Travelling with** adds companions, each with their own interests, pace, must-sees and
+places to skip. The planner blends them into one trip: each person's interests count the
+same however many they tick, every must-see is planned, a place someone would rather skip
+is left out unless someone else named it, and days run at the slowest pace. Each stop
+shows whom it is for, and each person how many stops and must-sees they got.
+
+**Share this trip** gives an edit link and a view link. Everyone with the trip open sees
+the others' edits within a few seconds, with who made them. Two people editing at once
+do not overwrite each other: the server keeps every version, and an edit made on an older
+one is three-way merged into the current trip. Edits to different things both land; if
+both changed the same thing, the first save stays and the second person is told.
+
 ## The trip assistant, through the LLM gateway
 
 A chat panel above the plan takes changes in words ("make day 1 lighter", "we have
@@ -284,7 +298,7 @@ python scripts/run_schedule.py --district Shinjuku --text "Tokyo, early nights"
 cd backend && python -m pytest
 ```
 
-About 360 tests. They cover the dataset, both parsers (the Claude parser against a
+About 400 tests. They cover the dataset, both parsers (the Claude parser against a
 stubbed client — the suite clears API keys so it never makes a paid call), filters,
 distance and mode choice, clustering (including the per-day cap and redistribution), TSP
 against brute-force optimal, time-window scheduling with pins, and the API end to end.

@@ -4482,3 +4482,102 @@ button.chip:hover:not(:disabled),
   margin-left: auto;
   color: var(--warn);
 }
+
+/* ---- sharing a trip ------------------------------------------------------ */
+
+.share {
+  margin-top: 14px;
+}
+
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.share-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.share-name input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+.share-hint {
+  margin: 6px 0 0;
+  color: var(--slate);
+  font-size: 0.82rem;
+}
+
+.share.is-shared {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: var(--r-small);
+  background: var(--accent-wash);
+}
+
+.share-state {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.share-status {
+  color: var(--slate);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.share-status.is-error {
+  color: var(--warn);
+}
+
+.share-links {
+  display: flex;
+  gap: 6px;
+}
+
+.share-notices {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+}
+
+.share-notices ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+.share-notices li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.share-notices li.is-conflict {
+  color: var(--warn);
+}

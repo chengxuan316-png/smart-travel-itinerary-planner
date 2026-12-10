@@ -31,6 +31,8 @@ interface Props {
   city: string;
   /** The trip assistant, shown under the plan's title. */
   assistant?: ReactNode;
+  /** Sharing the trip, shown first under the title. */
+  share?: ReactNode;
   companions: Companion[];
   onCompanions: (next: Companion[]) => void;
 }
@@ -56,6 +58,7 @@ export default function ItineraryPanel({
   onControls,
   city,
   assistant,
+  share,
   companions,
   onCompanions,
 }: Props) {
@@ -113,6 +116,8 @@ export default function ItineraryPanel({
           </div>
         </div>
       </header>
+
+      {share}
 
       {assistant}
 

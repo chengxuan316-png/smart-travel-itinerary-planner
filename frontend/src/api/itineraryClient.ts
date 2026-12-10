@@ -1,4 +1,7 @@
 import type {
+  TripCreated,
+  TripSaved,
+  TripState,
   AgentResponse,
   AgentTurn,
   ItineraryResponse,
@@ -136,5 +139,36 @@ export function askAssistant(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, plan, history }),
     signal,
+  });
+}
+
+// ---------------------------------------------------------------- shared trips
+
+export function createTrip(plan: PlanRequest, author: string): Promise<TripCreated> {
+  return call<TripCreated>('/api/trips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan, author }),
+  });
+}
+
+/** The trip now, and the versions after `since` (0 for all of them). */
+export function openTrip(tripId: string, key: string, since = 0): Promise<TripState> {
+  return call<TripState>(`/api/trips/${encodeURIComponent(tripId)}?since=${since}`, {
+    headers: { 'X-Trip-Key': key },
+  });
+}
+
+export function saveTrip(
+  tripId: string,
+  key: string,
+  plan: PlanRequest,
+  baseVersion: number,
+  author: string,
+): Promise<TripSaved> {
+  return call<TripSaved>(`/api/trips/${encodeURIComponent(tripId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Trip-Key': key },
+    body: JSON.stringify({ plan, base_version: baseVersion, author }),
   });
 }
