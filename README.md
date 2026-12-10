@@ -197,6 +197,7 @@ it is not.
 ```
 backend/     FastAPI app — NLU, filtering, clustering, routing, scheduling, pipeline
 frontend/    React + Vite + Mapbox GL JS
+e2e/         checks that run the assistant against a real LLM gateway
 data/        tokyo_pois.json — 35 POIs across 8 districts (the curated Tokyo dataset)
 ```
 
@@ -302,3 +303,22 @@ About 400 tests. They cover the dataset, both parsers (the Claude parser against
 stubbed client — the suite clears API keys so it never makes a paid call), filters,
 distance and mode choice, clustering (including the per-day cap and redistribution), TSP
 against brute-force optimal, time-window scheduling with pins, and the API end to end.
+
+### Against the real gateway
+
+`e2e/gateway_failover.py` runs the assistant through a live LLM gateway. It sends the fixed
+request "把浅草寺移到第二天" to the gateway's `mock-gpt-ha` model and plays both of its upstreams.
+The primary answers its first call with 503, and a scripted model asks for find_places, then
+move_to_day, then plan, then a reply. Then, following the gateway request ids the assistant
+returns, it checks:
+
+- that only the first round failed over, and to the backup;
+- that `move_to_day` was requested and run exactly once;
+- that Senso-ji ends up on day 2;
+- that each round has exactly one usage row in the gateway (provider and attempt count included).
+
+```bash
+# in llm-gateway: docker compose up -d mysql redis
+#                 GATEWAY_ADMIN_TOKEN=e2e-admin java -jar target/llm-gateway-*.jar
+cd backend && GATEWAY_ADMIN_TOKEN=e2e-admin .venv/bin/python ../e2e/gateway_failover.py
+```
