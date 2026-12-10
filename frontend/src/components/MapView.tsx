@@ -7,14 +7,15 @@ import type { ExpressionSpecification, GeoJSONSource } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { DayPlan, Hotel, PlaceSummary } from '../types/itinerary';
 import { DAY_COLORS, dayColor } from '../types/itinerary';
-import { CATEGORIES, FALLBACK_CATEGORY } from '../data/categories';
+import { CATEGORIES, FALLBACK_CATEGORY, categoryStyle } from '../data/categories';
+import { stopPhoto } from '../data/photos';
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 /** A full street map, like a booking site's: parks, water, streets and their names. */
 const MAP_STYLE = 'mapbox://styles/mapbox/streets-v12';
 const START_CENTER: [number, number] = [139.7671, 35.6812];
-const ACCENT = '#e2365b';
-const INK = '#1f2326';
+const ACCENT = '#23408e';
+const INK = '#17202a';
 const FONT = ['DIN Pro Medium', 'Arial Unicode MS Regular'];
 const FONT_BOLD = ['DIN Pro Bold', 'Arial Unicode MS Bold'];
 
@@ -238,6 +239,13 @@ export default function MapView({
   // Latest props for map event handlers, which are bound once.
   const latest = useRef({ places, lookup, itinerary, hearted, onHover, onToggleHeart });
   latest.current = { places, lookup, itinerary, hearted, onHover, onToggleHeart };
+  const openPopupRef = useRef<((id: string) => void) | null>(null);
+  // Stops are drawn as DOM markers (a photo each), not symbol layers: there
+  // are a dozen or two of them, and a photo cannot be a layer icon without
+  // loading every image into the map style first.
+  const stopMarkers = useRef<{ element: HTMLElement; day: number; id: string }[]>([]);
+  // Who took each photo on the map, by place id: Google requires the credit.
+  const [credits, setCredits] = useState<Record<string, { day: number; name: string; uri: string | null }>>({});
 
   // The hotel: a marker of its own, outside the place layers.
   useEffect(() => {
@@ -427,6 +435,12 @@ export default function MapView({
         paint: { 'text-color': '#ffffff' },
       });
 
+      // The stops' photo markers replace these two; their source still feeds
+      // the hover pill and the fitting of the view.
+      instance.setLayoutProperty('stop-dots', 'visibility', 'none');
+      instance.setLayoutProperty('stop-pills', 'visibility', 'none');
+      openPopupRef.current = (id: string) => openPopup(instance, id);
+
       const interactive = ['place-dots', 'place-pills', 'stop-dots', 'stop-pills'];
       for (const layer of interactive) {
         instance.on('mousemove', layer, (event) => {
@@ -578,6 +592,86 @@ export default function MapView({
     (instance.getSource('stops') as GeoJSONSource).setData({ type: 'FeatureCollection', features: stops });
   }, [ready, itinerary]);
 
+  // The stops: a round photo in the day's colour, numbered in its order.
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    let live = true;
+    const markers: mapboxgl.Marker[] = [];
+    const placed: { element: HTMLElement; day: number; id: string }[] = [];
+    setCredits({});
+    for (const day of itinerary?.day_plans ?? []) {
+      const color = dayColor(day.day_index);
+      day.stops.forEach((stop, i) => {
+        const style = categoryStyle(stop.category);
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = 'stop-marker';
+        element.style.setProperty('--day', color);
+        element.style.setProperty('--tile', style.tint);
+        element.setAttribute('aria-label', `${i + 1}. ${stop.name}, day ${day.day_index}`);
+        const photo = document.createElement('span');
+        photo.className = 'stop-marker-photo';
+        const number = document.createElement('span');
+        number.className = 'stop-marker-num';
+        number.textContent = String(i + 1);
+        const label = document.createElement('span');
+        label.className = 'stop-marker-name';
+        label.textContent = shortName(stop.name);
+        element.append(photo, number, label);
+        element.addEventListener('mouseenter', () => latest.current.onHover(stop.poi_id));
+        element.addEventListener('mouseleave', () => latest.current.onHover(null));
+        element.addEventListener('click', (event) => {
+          event.stopPropagation();
+          openPopupRef.current?.(stop.poi_id);
+        });
+
+        const placeId =
+          stop.google_place_id ?? latest.current.lookup?.find((p) => p.poi_id === stop.poi_id)?.google_place_id;
+        if (placeId) {
+          void stopPhoto(placeId).then((found) => {
+            if (!live || !found) return;
+            const img = document.createElement('img');
+            img.src = found.photo_uri;
+            img.alt = '';
+            photo.appendChild(img);
+            if (found.author_name) {
+              setCredits((all) => ({
+                ...all,
+                [placeId]: { day: day.day_index, name: found.author_name ?? '', uri: found.author_uri },
+              }));
+            }
+          });
+        }
+        markers.push(
+          new mapboxgl.Marker({ element, anchor: 'center' }).setLngLat([stop.lng, stop.lat]).addTo(instance),
+        );
+        placed.push({ element, day: day.day_index, id: stop.poi_id });
+      });
+    }
+    stopMarkers.current = placed;
+    return () => {
+      live = false;
+      markers.forEach((marker) => marker.remove());
+      stopMarkers.current = [];
+    };
+  }, [ready, itinerary]);
+
+  // One day in focus: its stops named, the others faded back.
+  useEffect(() => {
+    for (const { element, day } of stopMarkers.current) {
+      element.classList.toggle('is-dim', focusedDay !== null && day !== focusedDay);
+      element.classList.toggle('is-named', focusedDay !== null && day === focusedDay);
+    }
+  }, [focusedDay, itinerary, ready]);
+
+  // The stop hovered in the list lifts on the map.
+  useEffect(() => {
+    for (const { element, id } of stopMarkers.current) {
+      element.classList.toggle('is-hovered', id === hoveredId);
+    }
+  }, [hoveredId, itinerary, ready]);
+
   // Refit only when the set of places changes, not its order or hearts.
   const placesKey = (places ?? []).map((p) => p.poi_id).sort().join('|');
 
@@ -635,7 +729,8 @@ export default function MapView({
     const stop = itinerary?.day_plans.flatMap((d) => d.stops).find((s) => s.poi_id === hoveredId);
     const place =
       places?.find((p) => p.poi_id === hoveredId) ?? lookup?.find((p) => p.poi_id === hoveredId);
-    const target = stop ?? place;
+    // A stop names itself on its photo marker; the dark pill is for other places.
+    const target = stop ? null : place;
     const features: Point[] = target
       ? [
           {
@@ -659,6 +754,11 @@ export default function MapView({
     );
   }
 
+  // Each photographer once, for the stops on show.
+  const shownCredits = Object.values(credits)
+    .filter((credit) => focusedDay === null || credit.day === focusedDay)
+    .filter((credit, i, all) => all.findIndex((c) => c.name === credit.name) === i);
+
   // A key to the colours, for the kinds of place on the map right now.
   const kinds = [
     ...new Set((places ?? []).map((p) => (p.category in CATEGORIES ? p.category : FALLBACK_CATEGORY))),
@@ -676,6 +776,23 @@ export default function MapView({
         >
           {showOthers ? 'Hide other places' : 'Show other places'}
         </button>
+      )}
+      {shownCredits.length > 0 && (
+        <p className="map-credits">
+          Photos from Google Maps by{' '}
+          {shownCredits.map((credit, i) => (
+            <span key={credit.name + i}>
+              {i > 0 && ', '}
+              {credit.uri ? (
+                <a href={credit.uri} target="_blank" rel="noopener noreferrer">
+                  {credit.name}
+                </a>
+              ) : (
+                credit.name
+              )}
+            </span>
+          ))}
+        </p>
       )}
       {othersVisible && kinds.length > 1 && (
         <ul className="map-key" aria-label="Map key">

@@ -1,12 +1,9 @@
 import { Fragment, useState } from 'react';
-import type React from 'react';
-import { fetchPhoto } from '../api/itineraryClient';
 import { categoryStyle } from '../data/categories';
 import type { DayHours, DayPlan, Leg, PlaceSummary, Stop } from '../types/itinerary';
 import { LEG_LABELS, ROUTE_KIND_LABELS, clock, dayColor, duration, stayPresets, toMinutes } from '../types/itinerary';
 import DayTimeline from './DayTimeline';
-import PlacePhoto from './PlacePhoto';
-import { CategoryIcon } from './PlaceCard';
+import { PhotoCredit, StopThumb } from './StopPhoto';
 import TransitDetails from './TransitDetails';
 import { ModeIcon } from './SearchBar';
 
@@ -275,6 +272,16 @@ export default function DayCard({
   const hotelLegs = day.hotel_legs ?? [];
   const lengthened = day.stops.filter((stop) => stop.stay_set);
   const color = dayColor(day.day_index);
+  const placeIdOf = (stop: Stop) => stop.google_place_id ?? lookup.get(stop.poi_id)?.google_place_id;
+  // The day at a glance: its best-known stops, and how it gets between them.
+  const highlights = [...day.stops]
+    .filter((stop) => !stop.meal)
+    .sort((a, b) => (lookup.get(b.poi_id)?.rating_count ?? 0) - (lookup.get(a.poi_id)?.rating_count ?? 0))
+    .slice(0, 3);
+  const walkKm = day.legs.filter((leg) => leg.mode === 'walk').reduce((sum, leg) => sum + leg.km, 0);
+  const rideMinutes = day.legs
+    .filter((leg) => leg.mode !== 'walk')
+    .reduce((sum, leg) => sum + leg.minutes, 0);
   const order = day.stops.map((stop) => stop.poi_id);
 
   function place(from: number, to: number) {
@@ -294,7 +301,7 @@ export default function DayCard({
       style={{ ['--day' as string]: color }}
       aria-labelledby={`day-${day.day_index}-title`}
     >
-      <header className="day-head">
+      <header className="day-head day-overview">
         <button
           type="button"
           className="day-title"
@@ -302,24 +309,20 @@ export default function DayCard({
           aria-pressed={isFocused}
           title={isFocused ? 'Show every day on the map' : 'Show this day on the map'}
         >
-          <span className="day-num">{day.day_index}</span>
-          <span>
+          <span className="day-big" aria-hidden="true">
+            {day.day_index}
+          </span>
+          <span className="day-title-text">
             <span id={`day-${day.day_index}-title`} className="day-name">
               Day {day.day_index}
-              <span className="day-area">{day.route_title ?? day.district_label}</span>
               {day.route_kind && <span className="day-route-kind">{ROUTE_KIND_LABELS[day.route_kind]}</span>}
             </span>
-            <span className="day-facts">
-              {day.starts_at && day.ends_at && (
-                <span className={lateBy > 0 ? 'is-late' : ''}>
-                  {day.starts_at}–{day.ends_at}
-                </span>
-              )}
-              <span>
-                {day.stops.length} {day.stops.length === 1 ? 'stop' : 'stops'}
+            <span className="day-area">{day.route_title ?? day.district_label}</span>
+            {day.starts_at && day.ends_at && (
+              <span className={`day-span ${lateBy > 0 ? 'is-late' : ''}`}>
+                {day.starts_at} to {day.ends_at}
               </span>
-              <span>{day.total_distance_km} km</span>
-            </span>
+            )}
           </span>
         </button>
         {!routeId && (
@@ -348,6 +351,39 @@ export default function DayCard({
             Remove route
           </button>
         )}
+        {highlights.length > 0 && (
+          <div className="day-highlights">
+            <span className="day-faces" aria-hidden="true">
+              {highlights.map((stop) => (
+                <StopThumb
+                  key={stop.poi_id}
+                  className="day-face"
+                  placeId={placeIdOf(stop)}
+                  category={stop.category}
+                  name={stop.name}
+                />
+              ))}
+            </span>
+            <span className="day-highlight-names">
+              {highlights.map((stop) => stop.name).join(', ')}
+            </span>
+          </div>
+        )}
+        <p className="day-stats">
+          <span>
+            <strong>{day.stops.length}</strong> {day.stops.length === 1 ? 'stop' : 'stops'}
+          </span>
+          {walkKm > 0 && (
+            <span>
+              <strong>{walkKm.toFixed(1)} km</strong> on foot
+            </span>
+          )}
+          {rideMinutes > 0 && (
+            <span>
+              <strong>{duration(rideMinutes)}</strong> riding
+            </span>
+          )}
+        </p>
       </header>
 
       {editingHours && (
@@ -378,31 +414,6 @@ export default function DayCard({
           {note}
         </p>
       ))}
-
-      {day.stops.length > 0 && (
-        <ul className="day-strip" aria-hidden="true">
-          {day.stops.slice(0, 5).map((stop) => {
-            const placeId = stop.google_place_id ?? lookup.get(stop.poi_id)?.google_place_id;
-            const style = categoryStyle(stop.category);
-            return (
-              <li
-                key={stop.poi_id}
-                className="day-strip-tile place-tile"
-                style={{ '--tile': style.tint, '--tile-ink': style.color } as React.CSSProperties}
-              >
-                <CategoryIcon category={stop.category} />
-                {placeId && (
-                  <PlacePhoto
-                    lookupKey={placeId}
-                    load={() => fetchPhoto(placeId, 800)}
-                    name={stop.name}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
 
       {day.stops.length > 0 && (
         <DayTimeline
@@ -447,8 +458,9 @@ export default function DayCard({
                 }}
               >
                 <time className="stop-time">{stop.arrival_time}</time>
-                <span className="stop-num" aria-hidden="true">
-                  {index + 1}
+                <span className="stop-station" aria-hidden="true">
+                  <StopThumb placeId={placeIdOf(stop)} category={stop.category} name={stop.name} />
+                  <span className="stop-num">{index + 1}</span>
                 </span>
                 <div className="stop-body">
                   <p className="stop-name">
@@ -497,6 +509,7 @@ export default function DayCard({
                         </svg>
                       </button>
                     )}
+                    <PhotoCredit placeId={placeIdOf(stop)} />
                   </p>
                   {tips[stop.poi_id] && <p className="stop-tip">{tips[stop.poi_id]}</p>}
                   {editing === stop.poi_id && (

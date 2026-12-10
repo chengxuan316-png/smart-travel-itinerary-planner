@@ -1,20 +1,22 @@
 /* Itinerary Planner
  *
- * White canvas, one accent, hairlines instead of boxes. The floating search
- * pill is the one loud element; shadows belong only to things that float
- * (the pill, its panels, popovers, the dialog). Day colours mark routes and
- * are kept apart from the accent so a route never reads as a button.
+ * A trip drawn like a rail line. Each day is a line in its own colour and
+ * each stop a station on it, with its photo for a sign. The day colours are
+ * the loud part; everything around them stays quiet: white paper, one deep
+ * indigo for actions, hairlines instead of boxes. Overpass, cut from road
+ * and transit signage, sets titles, day numbers and clock times; Figtree
+ * carries everything else.
  */
 
 :root {
   --paper: #ffffff;
-  --mist: #f7f7f7;
-  --ink: #1f2326;
-  --slate: #6b7176;
-  --line: #e4e4e4;
-  --accent: #e2365b;
-  --accent-ink: #b71f43;
-  --accent-wash: #fdeef1;
+  --mist: #f3f5f6;
+  --ink: #17202a;
+  --slate: #5b6570;
+  --line: #e1e5e8;
+  --accent: #23408e;
+  --accent-ink: #182e68;
+  --accent-wash: #ebf0fa;
   --warn: #b5541a;
   --warn-wash: #fdf3ec;
 
@@ -25,6 +27,8 @@
   --r-panel: 24px;
   --r-map: 16px;
   --r-small: 10px;
+
+  --font-display: 'Overpass', 'Figtree', -apple-system, BlinkMacSystemFont, sans-serif;
 
   --topbar: 96px;
 
@@ -3900,4 +3904,350 @@ button.chip:hover:not(:disabled),
   position: absolute;
   top: 12px;
   right: 16px;
+}
+
+/* ---- display type: titles, day numbers, clock times --------------------- */
+
+.plan-city,
+.city-hero-name,
+.route-title,
+.section-title,
+.day-name,
+.day-big,
+.stop-time,
+.timeline-scale {
+  font-family: var(--font-display);
+}
+
+.plan-city {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.stop-time {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* ---- a day at a glance -------------------------------------------------- */
+
+/* The one loud element: each day opens on its line colour, and the rail it
+   starts runs on down through the stops. */
+.day-head.day-overview,
+.day-head.day-overview:has(.day-hours) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 16px 18px 16px 18px;
+  border-left: 6px solid var(--day);
+  border-radius: 4px 16px 16px 4px;
+  background: color-mix(in srgb, var(--day) 8%, var(--paper));
+}
+
+.day-overview .day-title {
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.day-big {
+  min-width: 1ch;
+  color: var(--day);
+  font-size: 3.4rem;
+  font-weight: 900;
+  line-height: 0.82;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-title-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.day-overview .day-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--day) 70%, var(--ink));
+  letter-spacing: 0.01em;
+}
+
+.day-overview .day-area {
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.day-span {
+  color: var(--slate);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-span.is-late {
+  color: var(--warn);
+}
+
+.day-overview .day-hours {
+  background: var(--paper);
+}
+
+.day-highlights,
+.day-stats {
+  grid-column: 1 / -1;
+}
+
+.day-highlights {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.day-faces {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.day-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: -10px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--tile);
+  color: var(--tile-ink);
+}
+
+.day-face:first-child {
+  margin-left: 0;
+}
+
+.day-face .category-icon,
+.stop-thumb .category-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.day-face img,
+.stop-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.day-highlight-names {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  color: var(--slate);
+  font-size: 0.88rem;
+}
+
+.day-stats strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- stops as stations on the day's line ------------------------------- */
+
+.stop {
+  grid-template-columns: 52px 44px 1fr auto;
+}
+
+.stop-station {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+.stop-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--day);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--tile);
+  color: var(--tile-ink);
+}
+
+.stop-station .stop-num {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--paper);
+  background: var(--day);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.stop.is-pinned .stop-thumb {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--day);
+}
+
+.stop-time {
+  padding-top: 11px;
+}
+
+/* The rail between stations: dotted on foot, solid on a train or bus. */
+.leg {
+  margin-left: 85px;
+  padding-left: 30px;
+  border-left: 3px dotted var(--day);
+}
+
+.leg-transit {
+  border-left-style: solid;
+}
+
+.stop-credit {
+  font-size: 0.75rem;
+  color: var(--slate);
+}
+
+.stop-credit a {
+  color: inherit;
+}
+
+/* ---- stops on the map: round photos on the day's line ------------------ */
+
+.stop-marker {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.stop-marker-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 3px solid var(--day);
+  border-radius: 50%;
+  background: var(--tile);
+  box-shadow: 0 0 0 2px var(--paper), 0 3px 10px rgb(23 32 42 / 0.25);
+}
+
+.stop-marker-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stop-marker-num {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border: 2px solid var(--paper);
+  border-radius: 999px;
+  background: var(--day);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Names appear for the day in focus, and for a stop under the pointer. */
+.stop-marker-name {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  display: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--day);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  box-shadow: 0 2px 6px rgb(23 32 42 / 0.2);
+  pointer-events: none;
+}
+
+.stop-marker.is-named .stop-marker-name,
+.stop-marker:hover .stop-marker-name,
+.stop-marker.is-hovered .stop-marker-name {
+  display: block;
+}
+
+.stop-marker:hover,
+.stop-marker.is-hovered {
+  z-index: 3;
+  transform: scale(1.18);
+}
+
+.stop-marker.is-dim {
+  opacity: 0.25;
+}
+
+.stop-marker:focus-visible {
+  outline: none;
+}
+
+.stop-marker:focus-visible .stop-marker-photo {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stop-marker {
+    transition: none;
+  }
+}
+
+.map-credits {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  z-index: 2;
+  max-width: min(60%, 520px);
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.85);
+  color: var(--slate);
+  font-size: 0.66rem;
+  line-height: 1.35;
+}
+
+.map-credits a {
+  color: inherit;
 }

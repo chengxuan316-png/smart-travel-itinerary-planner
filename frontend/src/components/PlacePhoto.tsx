@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { cachedPhoto } from '../data/photos';
 import type { PhotoResponse } from '../types/itinerary';
-
-/** One lookup per photo per session; the server never stores photos. A failed
- *  lookup is kept as null too, so a card does not retry on every render. */
-const lookups = new Map<string, Promise<PhotoResponse | null>>();
 
 interface Props {
   /** Identifies the photo for the session cache, e.g. a place id. */
@@ -30,8 +27,7 @@ export default function PlacePhoto({ lookupKey, load, name }: Props) {
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        if (!lookups.has(lookupKey)) lookups.set(lookupKey, load());
-        void lookups.get(lookupKey)?.then((result) => {
+        void cachedPhoto(lookupKey, load).then((result) => {
           if (!cancelled) setPhoto(result);
         });
       },

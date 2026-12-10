@@ -278,6 +278,15 @@ not a cleanup.
   canvas-drawn pill to each name and Mapbox's collision detection hides overlaps, leaving
   the dot layer underneath. DOM markers would overlap freely and cost a node per place.
   The candidate list's order is the label priority (`symbol-sort-key`).
+- **Planned stops are DOM markers, candidates are symbol layers.** A stop's marker is its
+  round photo in the day's colour, which a symbol layer cannot draw without loading every
+  image into the style; there are only a dozen or two. The hundreds of candidate places
+  stay a symbol layer for collision handling. The stop-dots / stop-pills layers remain,
+  hidden, because the hover pill and view fitting read their source.
+- **Every Google photo shown is credited where it shows.** Stop thumbnails carry
+  "Photo: author" in the stop's meta line; photos on the map are credited in the strip at
+  the map's bottom-left ("Photos from Google Maps by ..."). A new place a photo appears
+  needs its credit too.
 - **Photos go through place ids and are never stored.** Google lets place ids be kept
   indefinitely but says photo names expire and may not be cached, so `/api/photos/{id}`
   asks Place Details (`photos`, IDs-only tier) and Place Photo (`skipHttpRedirect`) on
