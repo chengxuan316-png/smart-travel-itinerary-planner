@@ -288,6 +288,11 @@ def _slug(text: str) -> str:
     return slug or "place"
 
 
+#: A Japanese ward as Google names it: "Shibuya City", "Higashiyama Ward",
+#: "Kita-ku". The first group is the name travellers use.
+_JAPANESE_WARD = re.compile(r"^(.+?)(?:\s+(?:City|Ward)|-ku)$")
+
+
 def _district(components: Sequence[dict]) -> Optional[str]:
     """The most specific neighbourhood name, preferring one in Latin script.
 
@@ -295,12 +300,32 @@ def _district(components: Sequence[dict]) -> Optional[str]:
     `languageCode=en` ("右京区" for Ukyo Ward). A coarser English name, or
     failing that the city itself (the caller's fallback), labels a day
     better than a name the traveller may not be able to read.
+
+    Japan is the exception to "most specific": there the neighbourhood types
+    hold the town (Higashiikebukuro, Naitomachi, Yoyogikamizonocho), which
+    few visitors know, and the ward (Toshima, Shinjuku, Shibuya) is the
+    locality. Japanese places are labelled by their ward.
     """
+    if _country(components) == "JP":
+        for component in components:
+            types = component.get("types", [])
+            name = component.get("longText") or component.get("shortText") or ""
+            if ("locality" in types or "sublocality_level_1" in types) and _readable_district(name):
+                ward = _JAPANESE_WARD.match(name.strip())
+                if ward:
+                    return ward.group(1)
     for wanted in _DISTRICT_TYPES:
         for component in components:
             name = component.get("longText") or component.get("shortText")
             if wanted in component.get("types", []) and name and _readable_district(name):
                 return name
+    return None
+
+
+def _country(components: Sequence[dict]) -> Optional[str]:
+    for component in components:
+        if "country" in component.get("types", []):
+            return component.get("shortText")
     return None
 
 

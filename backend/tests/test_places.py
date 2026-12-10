@@ -463,3 +463,46 @@ def test_a_searched_museum_joins_the_main_museum_category_not_the_art_one():
     assert google_places.category_for({"types": ["museum"]}).query.startswith("museums")
     assert google_places.category_for({"types": ["sushi_restaurant"]}).name == "restaurant"
     assert google_places.category_for({"types": ["aquarium"]}).name == "family"
+
+
+def test_japanese_places_are_labelled_by_ward_not_town():
+    # Live Tokyo days read "Higashiikebukuro / Naitomachi": the towns Google
+    # files as neighbourhoods. Visitors know the wards.
+    from app.places.google_places import _district
+
+    def comp(text, *kinds, short=None):
+        return {"longText": text, "shortText": short or text, "types": list(kinds)}
+
+    tokyo = [
+        comp("Higashiikebukuro", "sublocality_level_1", "sublocality", "political"),
+        comp("Toshima City", "locality", "political"),
+        comp("Tokyo", "administrative_area_level_1", "political"),
+        comp("Japan", "country", "political", short="JP"),
+    ]
+    assert _district(tokyo) == "Toshima"
+
+    kyoto = [
+        comp("Gionmachi Minamigawa", "sublocality_level_2"),
+        comp("Higashiyama Ward", "sublocality_level_1"),
+        comp("Kyoto", "locality"),
+        comp("Japan", "country", short="JP"),
+    ]
+    assert _district(kyoto) == "Higashiyama"
+
+    no_ward = [comp("Hakone", "locality"), comp("Japan", "country", short="JP")]
+    assert _district(no_ward) == "Hakone"  # falls back to the usual order
+
+
+def test_other_countries_keep_the_most_specific_neighbourhood():
+    from app.places.google_places import _district
+
+    def comp(text, *kinds, short=None):
+        return {"longText": text, "shortText": short or text, "types": list(kinds)}
+
+    new_york = [
+        comp("Midtown", "neighborhood"),
+        comp("Manhattan", "sublocality_level_1"),
+        comp("New York", "locality"),
+        comp("United States", "country", short="US"),
+    ]
+    assert _district(new_york) == "Manhattan"
