@@ -117,6 +117,55 @@ function addBadge(map: mapboxgl.Map, name: string, color: string, path: string) 
   map.addImage(name, ctx.getImageData(0, 0, size, size), { pixelRatio: ratio });
 }
 
+/** A white chevron pointing along the line, repeated on routes to show direction. */
+function addArrow(map: mapboxgl.Map) {
+  if (map.hasImage('route-arrow')) return;
+  const ratio = 2;
+  const size = 14 * ratio;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.lineWidth = 2.2 * ratio;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(size * 0.35, size * 0.22);
+  ctx.lineTo(size * 0.68, size * 0.5);
+  ctx.lineTo(size * 0.35, size * 0.78);
+  ctx.stroke();
+  map.addImage('route-arrow', ctx.getImageData(0, 0, size, size), { pixelRatio: ratio });
+}
+
+/**
+ * A gentle curve from a to b ([lng, lat]), bowed to the right of the
+ * direction of travel. Used for hops with no street line (transit, or no
+ * routing token): a straight line would read as "walk this way", and
+ * bowing every hop to its own right keeps a there-and-back pair apart
+ * instead of drawing one line over the other.
+ */
+function arc(a: number[], b: number[], bow = 0.18, steps = 24): number[][] {
+  const k = Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180)); // shrink longitude to metres-ish
+  const ax = a[0] * k;
+  const bx = b[0] * k;
+  const dx = bx - ax;
+  const dy = b[1] - a[1];
+  // Right-hand normal of (dx, dy) is (dy, -dx).
+  const cx = (ax + bx) / 2 + dy * bow;
+  const cy = (a[1] + b[1]) / 2 - dx * bow;
+  const points: number[][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    const x = u * u * ax + 2 * u * t * cx + t * t * bx;
+    const y = u * u * a[1] + 2 * u * t * cy + t * t * b[1];
+    points.push([x / k, y]);
+  }
+  return points;
+}
+
 /** Dot colour by category, for places whose pill gave way. */
 const CATEGORY_COLOR: ExpressionSpecification = [
   'match',
@@ -250,12 +299,51 @@ export default function MapView({
         instance.addSource(id, { type: 'geojson', data: empty() });
       }
 
+      addArrow(instance);
+      // A white casing under every route keeps it readable over busy streets.
+      instance.addLayer({
+        id: 'routes-casing',
+        type: 'line',
+        source: 'routes',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 },
+      });
+      // Walks: solid, along the streets when the backend found the way.
       instance.addLayer({
         id: 'routes',
         type: 'line',
         source: 'routes',
+        filter: ['!=', ['get', 'kind'], 'transit'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.85 },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.9 },
+      });
+      // Transit hops: dashed arcs, since the real line under the city is not known.
+      instance.addLayer({
+        id: 'routes-transit',
+        type: 'line',
+        source: 'routes',
+        filter: ['==', ['get', 'kind'], 'transit'],
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': 3.5,
+          'line-opacity': 0.9,
+          'line-dasharray': [1.6, 1.4],
+        },
+      });
+      instance.addLayer({
+        id: 'route-arrows',
+        type: 'symbol',
+        source: 'routes',
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': 70,
+          'icon-image': 'route-arrow',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'icon-rotation-alignment': 'map',
+        },
+        paint: { 'icon-opacity': 0.95 },
       });
       instance.addLayer({
         id: 'place-dots',
@@ -442,12 +530,34 @@ export default function MapView({
     for (const day of itinerary?.day_plans ?? []) {
       const color = dayColor(day.day_index);
       const colorIndex = ((day.day_index - 1) % DAY_COLORS.length) + 1;
-      if (day.route_geojson) {
+      if (day.route_id && day.route_geojson) {
+        // A chosen one-day route is drawn as its source describes it.
+        const walked = day.legs.every((leg) => leg.mode === 'walk');
         routes.push({
           type: 'Feature',
           geometry: day.route_geojson,
-          properties: { day: day.day_index, color },
+          properties: { day: day.day_index, color, kind: walked ? 'walk' : 'transit' },
         });
+      } else {
+        const at = new Map(day.stops.map((stop) => [stop.poi_id, [stop.lng, stop.lat]]));
+        for (const leg of day.legs) {
+          const from = at.get(leg.from_poi_id);
+          const to = at.get(leg.to_poi_id);
+          if (!from || !to) continue;
+          const street = leg.path && leg.path.length > 1 ? leg.path : null;
+          routes.push({
+            type: 'Feature',
+            geometry: {
+              type: 'LineString',
+              coordinates: (street ?? arc(from, to)) as [number, number][],
+            },
+            properties: {
+              day: day.day_index,
+              color,
+              kind: leg.mode === 'walk' ? 'walk' : 'transit',
+            },
+          });
+        }
       }
       day.stops.forEach((stop, i) => {
         stops.push({
@@ -501,7 +611,10 @@ export default function MapView({
     if (!ready || !instance) return;
     const dim = (on: number, off: number): number | ExpressionSpecification =>
       focusedDay === null ? on : ['case', ['==', ['get', 'day'], focusedDay], on, off];
-    instance.setPaintProperty('routes', 'line-opacity', dim(0.85, 0.12));
+    instance.setPaintProperty('routes', 'line-opacity', dim(0.9, 0.12));
+    instance.setPaintProperty('routes-transit', 'line-opacity', dim(0.9, 0.12));
+    instance.setPaintProperty('routes-casing', 'line-opacity', dim(0.9, 0));
+    instance.setPaintProperty('route-arrows', 'icon-opacity', dim(0.95, 0));
     instance.setPaintProperty('stop-dots', 'circle-opacity', dim(1, 0.2));
     instance.setPaintProperty('stop-dots', 'circle-stroke-opacity', dim(1, 0.2));
     // Other days' names go entirely: faded pills still collide with the

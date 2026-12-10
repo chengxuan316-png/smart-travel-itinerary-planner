@@ -182,6 +182,8 @@ export interface Leg {
   km: number;
   /** How to make this hop, when a route says ("Enoden from Kamakura to Hase"). */
   note?: string | null;
+  /** A walk's line along the streets, [lng, lat] pairs; absent for transit. */
+  path?: number[][] | null;
 }
 
 /** GeoJSON LineString. Coordinates are [lng, lat] — the reverse of Stop. */
