@@ -304,6 +304,25 @@ stubbed client — the suite clears API keys so it never makes a paid call), fil
 distance and mode choice, clustering (including the per-day cap and redistribution), TSP
 against brute-force optimal, time-window scheduling with pins, and the API end to end.
 
+### How well the assistant follows instructions
+
+`backend/scripts/eval_agent.py` runs 42 fixed requests through the real assistant, solver and gateway. It covers
+moving, adding and removing places, bookings and day hours, preferences, what-ifs, messages that must
+not change anything (small talk, out of scope, an unclear "it"), multi-step edits and companions.
+Each case is judged on the result, not the wording. Checks cover where places end up, whether anything
+not asked for changed, whether a what-if came back as a preview, and which tools ran. Every failure is
+labelled by kind, so a run reads as "which mistakes, how often" across models.
+
+```bash
+cd backend
+.venv/bin/python scripts/eval_agent.py --model deepseek-flash --repeat 3
+.venv/bin/python scripts/eval_agent.py --model gpt --repeat 3
+```
+
+Google Places and Mapbox are off during a run: only the curated Tokyo dataset is used, so results repeat and
+only the model calls cost money. Reports go to `backend/evals/results/`. The judge itself is tested
+(`tests/test_eval_agent.py`): right answers must pass and each kind of wrong answer must fail under its label.
+
 ### Against the real gateway
 
 `e2e/gateway_failover.py` runs the assistant through a live LLM gateway. It sends the fixed
