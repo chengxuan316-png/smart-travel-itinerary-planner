@@ -21,6 +21,7 @@ import httpx
 from ..api.schemas import DayPlan, DayRoute, Leg, RouteGeometry, Stop
 from ..config import REPO_ROOT, settings
 from ..models.hours import format_minutes
+from ..optimization import travel
 from ..optimization.distance import haversine_km
 from ..places import google_places
 
@@ -97,36 +98,8 @@ def _resolve(route: dict, city: str) -> Optional[Dict[str, dict]]:
         return found
 
 
-_DIRECTIONS_URL = "https://api.mapbox.com/directions/v5/mapbox/walking"
-
-
-def walking_path(points: Sequence[Tuple[float, float]]) -> List[List[float]]:
-    """The line a walker follows through the stops, [lng, lat] pairs.
-
-    Mapbox walking directions follow footpaths and tracks, so a cliff walk
-    is drawn along the cliff rather than across the town behind it. Without
-    a token, or if the request fails, the stops are joined with straight
-    lines: right in order, rough in shape.
-    """
-    straight = [[lng, lat] for lat, lng in points]
-    if not settings.mapbox_token or len(points) < 2 or len(points) > 25:
-        return straight
-    coordinates = ";".join(f"{lng},{lat}" for lat, lng in points)
-    try:
-        response = httpx.get(
-            f"{_DIRECTIONS_URL}/{coordinates}",
-            params={"geometries": "geojson", "overview": "full", "access_token": settings.mapbox_token},
-            timeout=8.0,
-        )
-        if response.status_code != 200:
-            logger.warning("Mapbox walking directions answered %s", response.status_code)
-            return straight
-        routes = response.json().get("routes") or []
-        line = routes[0]["geometry"]["coordinates"] if routes else None
-    except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
-        logger.warning("Could not fetch a walking path (%s)", error)
-        return straight
-    return line or straight
+# Kept under this name: the routes have always drawn walks with it.
+walking_path = travel.walking_path
 
 
 #: How far one stop may be from the middle of its route's others.

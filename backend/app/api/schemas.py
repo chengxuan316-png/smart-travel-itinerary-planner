@@ -232,6 +232,10 @@ class Leg(BaseModel):
     km: float
     #: How to make this hop, when a route says ("Enoden from Kamakura to Hase").
     note: Optional[str] = None
+    #: The line to draw for a walking hop, along the streets ([lng, lat] pairs).
+    #: None when there is no routing token, and for transit, whose real line
+    #: is unknown: the map draws those hops as plain arcs.
+    path: Optional[List[List[float]]] = None
 
 
 class DayPlan(BaseModel):

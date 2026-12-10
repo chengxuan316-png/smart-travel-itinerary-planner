@@ -43,6 +43,7 @@ from app.optimization.travel import (
     build_travel_matrices,
     leg_mode,
     path_totals,
+    street_paths,
 )
 from app.optimization.schedule import (
     EMPTY_ARRANGEMENT,
@@ -523,6 +524,25 @@ def _legs(day_stops, position: Dict[str, int], matrix, profile: str) -> List[Leg
     return legs
 
 
+def _draw_walks(day_plans: List[DayPlan], travel_mode: str) -> None:
+    """Give each walking leg its line along the streets, all days at once.
+
+    Only walks: a leg costed as transit gets no path, because a walking line
+    is not where the train goes, and the map draws it as an arc instead.
+    """
+    if travel_mode != "walking":
+        return
+    walks = []
+    for day in day_plans:
+        where = {stop.poi_id: (stop.lat, stop.lng) for stop in day.stops}
+        for leg in day.legs:
+            if leg.mode == "walk" and leg.from_poi_id in where and leg.to_poi_id in where:
+                walks.append((leg, (where[leg.from_poi_id], where[leg.to_poi_id])))
+    paths = street_paths([hop for _, hop in walks], "walking")
+    for (leg, _), path in zip(walks, paths):
+        leg.path = path
+
+
 def _hotel_legs(day_stops, position: Dict[str, int], matrix, profile: str, hotel: int) -> List[Leg]:
     """The trip out from the hotel to the first stop, and back from the last."""
     if not day_stops:
@@ -774,6 +794,8 @@ def build_itinerary(
                 ),
             )
         )
+
+    _draw_walks(day_plans, travel_mode)
 
     # Must-visits the days had no room for at all: said, not silently lost.
     placed = {poi.id for pois in clustered.values() for poi in pois}

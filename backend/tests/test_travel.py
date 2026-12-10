@@ -219,3 +219,63 @@ def test_repeat_requests_are_served_from_cache(monkeypatch):
     build_travel_matrix(POINTS, token="tok")
 
     assert len(calls) == 1
+
+
+# --- lines on the map ------------------------------------------------------------
+
+
+def test_walking_legs_are_drawn_along_streets_and_transit_legs_are_not(monkeypatch):
+    """Each walk gets Mapbox's street line; a transit hop gets none (the map
+    draws an arc), since a walking line is not where the train goes."""
+    from app.optimization import pipeline
+
+    # No token is set (conftest), so matrices are estimated offline; only the
+    # street lines are faked.
+    asked = []
+
+    def fake_street_paths(hops, profile):
+        asked.extend(hops)
+        return [[[b[1], b[0]], [round((a[1] + b[1]) / 2, 6), a[0]], [b[1], b[0]]] for a, b in hops]
+
+    monkeypatch.setattr(pipeline, "street_paths", fake_street_paths)
+
+    plan = pipeline.build_itinerary("", 2, city="Tokyo")
+
+    legs = [leg for day in plan.day_plans for leg in day.legs]
+    walks = [leg for leg in legs if leg.mode == "walk"]
+    transit = [leg for leg in legs if leg.mode == "transit"]
+    assert walks and all(leg.path for leg in walks)
+    assert all(leg.path is None for leg in transit)
+    assert len(asked) == len(walks)  # one request per walk, none for transit
+
+
+def test_no_token_means_no_street_lines():
+    from app.optimization import pipeline
+
+    plan = pipeline.build_itinerary("", 2, city="Tokyo")
+
+    assert all(leg.path is None for day in plan.day_plans for leg in day.legs)
+
+
+def test_street_path_is_cached_per_hop(monkeypatch):
+    from app.config import settings
+    from app.optimization import travel
+
+    monkeypatch.setattr(settings, "mapbox_token", "pk.test")
+    calls = []
+
+    class Answer:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"routes": [{"geometry": {"coordinates": [[139.7, 35.6], [139.71, 35.61]]}}]}
+
+    monkeypatch.setattr(travel.httpx, "get", lambda *a, **k: calls.append(a) or Answer())
+    hop = ((35.6, 139.7), (35.61, 139.71))
+
+    first = travel.street_paths([hop, hop], "walking")
+    travel.street_paths([hop], "walking")
+
+    assert first[0] == [[139.7, 35.6], [139.71, 35.61]]
+    assert len(calls) == 1

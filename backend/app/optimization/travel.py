@@ -232,6 +232,72 @@ def build_travel_matrices(
         )
 
 
+# --- the lines drawn on the map --------------------------------------------
+
+_DIRECTIONS_URL = "https://api.mapbox.com/directions/v5/mapbox"
+
+
+@lru_cache(maxsize=1024)
+def _fetch_path(
+    points: Tuple[Tuple[float, float], ...], token: str, profile: str
+) -> Optional[Tuple[Tuple[float, float], ...]]:
+    """Mapbox directions through the points, as [lng, lat] pairs, or None.
+
+    Cached like the matrices: a replan re-draws the same hops between the
+    same places, and the street between them does not move.
+    """
+    coordinates = ";".join(f"{lng},{lat}" for lat, lng in points)
+    try:
+        response = httpx.get(
+            f"{_DIRECTIONS_URL}/{profile}/{coordinates}",
+            params={"geometries": "geojson", "overview": "full", "access_token": token},
+            timeout=8.0,
+        )
+        if response.status_code != 200:
+            logger.warning("Mapbox directions answered %s", response.status_code)
+            return None
+        routes = response.json().get("routes") or []
+        line = routes[0]["geometry"]["coordinates"] if routes else None
+    except (httpx.HTTPError, ValueError, KeyError, IndexError) as error:
+        logger.warning("Could not fetch a path (%s)", error)
+        return None
+    if not line:
+        return None
+    return tuple((float(lng), float(lat)) for lng, lat in line)
+
+
+def street_path(
+    points: Sequence[Tuple[float, float]], profile: str = "walking", token: Optional[str] = None
+) -> Optional[List[List[float]]]:
+    """The line along the streets through (lat, lng) points, or None without
+    a token, for fewer than two or more than 25 points, or on any failure."""
+    token = token if token is not None else settings.mapbox_token
+    if not token or len(points) < 2 or len(points) > 25:
+        return None
+    found = _fetch_path(tuple((round(lat, 6), round(lng, 6)) for lat, lng in points), token, profile)
+    return [list(pair) for pair in found] if found else None
+
+
+def walking_path(points: Sequence[Tuple[float, float]]) -> List[List[float]]:
+    """A walking line through the points, or straight lines between them."""
+    return street_path(points, "walking") or [[lng, lat] for lat, lng in points]
+
+
+def street_paths(
+    hops: Sequence[Tuple[Tuple[float, float], Tuple[float, float]]], profile: str = "walking"
+) -> List[Optional[List[List[float]]]]:
+    """A street line for each (from, to) hop, fetched concurrently.
+
+    Each hop is its own request so a plan's walking legs can be drawn along
+    the streets while its transit legs are not: no walking path is the line
+    a train takes.
+    """
+    if not hops or not settings.mapbox_token:
+        return [None] * len(hops)
+    with ThreadPoolExecutor(max_workers=min(len(hops), 8)) as pool:
+        return list(pool.map(lambda hop: street_path(hop, profile), hops))
+
+
 _PROFILE_MODES = {"driving": "drive", "cycling": "cycle"}
 
 
@@ -267,3 +333,4 @@ def path_totals(
 def clear_cache() -> None:
     """Drop cached matrices. Used by tests; also useful if a profile changes."""
     _fetch_mapbox_matrix.cache_clear()
+    _fetch_path.cache_clear()
