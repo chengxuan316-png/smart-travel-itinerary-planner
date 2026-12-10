@@ -13,7 +13,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 from sklearn.cluster import KMeans
 
-from app.candidates.filter import is_must_visit, score_poi
+from app.candidates.filter import is_must_visit, rank_key, score_poi
 from app.models.poi import POI
 from app.models.preferences import Preferences
 from app.optimization.distance import haversine_km
@@ -63,7 +63,7 @@ def _apply_cap(
         return (caps or {}).get(day_index, cap)
 
     for day_index, day_pois in grouped.items():
-        ranked = sorted(day_pois, key=lambda poi: -score_poi(poi, preferences))
+        ranked = sorted(day_pois, key=lambda poi: rank_key(poi, preferences))
         kept[day_index] = ranked[: room(day_index)]
         overflow.extend(ranked[room(day_index):])
 
@@ -79,7 +79,7 @@ def _apply_cap(
     }
 
     # Best matches get first choice of the remaining room.
-    overflow.sort(key=lambda poi: -score_poi(poi, preferences))
+    overflow.sort(key=lambda poi: rank_key(poi, preferences))
     for poi in overflow:
         must = is_must_visit(poi, preferences)
         candidates = [
@@ -121,7 +121,9 @@ def _displace_for(
     for day in by_distance:
         optional = [p for p in kept[day] if not is_must_visit(p, preferences)]
         if optional:
-            weakest = min(optional, key=lambda p: score_poi(p, preferences))
+            # Lowest score, and among equals the least reviewed (rank_key's
+            # last place).
+            weakest = max(optional, key=lambda p: rank_key(p, preferences))
             kept[day].remove(weakest)
             kept[day].append(poi)
             return

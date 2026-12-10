@@ -169,3 +169,18 @@ def test_dominant_district_labels_a_day():
     ]
     assert dominant_district(pois) == "Ginza / Ueno"
     assert dominant_district([]) == "Unassigned"
+
+
+def test_a_full_day_keeps_its_most_reviewed_places_when_nothing_else_differs():
+    from app.models.preferences import Preferences
+    from app.optimization.clustering import cluster_by_day
+    from tests.conftest import make_poi
+
+    # Six places in one spot, room for three: no interests to tell them apart.
+    counts = {"a": 10, "b": 50_000, "c": 300, "d": 80_000, "e": 5, "f": 20_000}
+    pois = [make_poi(name, 35.68 + i * 0.001, 139.70, rating_count=n) for i, (name, n) in enumerate(counts.items())]
+    prefs = Preferences(city="Tokyo", days=1, daily_intensity_cap=3)
+
+    days = cluster_by_day(pois, 1, prefs)
+
+    assert {p.id for p in days[1]} == {"b", "d", "f"}

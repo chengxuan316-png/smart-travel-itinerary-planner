@@ -201,6 +201,11 @@ not a cleanup.
   reason. Never silently omit them — the traveller asked for those places. Windows that
   cannot fit under any ordering are filtered *before* the model is built, because an
   impossible range makes the whole solve infeasible instead of costing one stop.
+- **Ties in match score break on review count** (`filter.rank_key`), in the candidate
+  order, the per-day cap and which stop a full day gives up. With no interests every
+  place scores 0, and the default trip used to follow the data file's or Google's
+  result order instead of the must-sees the explore page shows. Review count only
+  breaks ties: an interest match always outranks popularity.
 - **Drop penalties scale with match score**, so the worst match goes first and must-visit
   POIs are effectively undroppable. A must-visit that genuinely cannot fit is still
   skipped — with an explanation.

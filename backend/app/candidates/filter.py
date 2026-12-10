@@ -9,7 +9,7 @@ Both functions are pure: same inputs, same output, no global state.
 """
 
 import re
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from app.models.poi import POI
 from app.models.preferences import PRICE_TIER_RANK, Preferences
@@ -91,6 +91,19 @@ def score_poi(poi: POI, preferences: Preferences) -> float:
     return score
 
 
+def rank_key(poi: POI, preferences: Preferences) -> Tuple[float, int]:
+    """Sort key, best first: match score, then how many people reviewed it.
+
+    The review count only breaks ties. Without it, places that match equally
+    (every place, when no interests are picked) kept the order of the data
+    file or of Google's search results, so the default trip skipped the
+    city's best-known sights that the explore page puts first. Review count
+    is the same measure as the explore page's must-sees, so the two agree.
+    Places with no count (the curated dataset) keep their file order.
+    """
+    return (-score_poi(poi, preferences), -(poi.rating_count or 0))
+
+
 def within_budget(poi: POI, budget_tier: str) -> bool:
     """A POI is affordable if it is no more expensive than the stated tier."""
     budget_rank = PRICE_TIER_RANK.get(budget_tier)
@@ -116,6 +129,6 @@ def filter_pois(pois: List[POI], preferences: Preferences) -> List[POI]:
             continue
         eligible.append(poi)
 
-    # Stable sort on a negated score keeps dataset order for equal scores,
-    # so results are deterministic.
-    return sorted(eligible, key=lambda poi: -score_poi(poi, preferences))
+    # Stable sort: places equal on score and reviews keep dataset order, so
+    # results are deterministic.
+    return sorted(eligible, key=lambda poi: rank_key(poi, preferences))

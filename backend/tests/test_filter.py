@@ -103,3 +103,35 @@ def test_words_ending_in_ss_are_left_alone():
     glass = make_poi("glass-museum", 35.6, 139.7, name="Glass Museum")
     assert not is_must_visit(make_poi("gla", 35.6, 139.7), prefs(must_visit=["glass"]))
     assert is_must_visit(glass, prefs(must_visit=["glass"]))
+
+
+def test_equal_matches_rank_by_review_count():
+    # With no interests every place scores 0; the default trip should then
+    # lead with the city's best-known places, as the explore page does.
+    from app.candidates.filter import filter_pois
+    from app.models.preferences import Preferences
+    from tests.conftest import make_poi
+
+    pois = [
+        make_poi("quiet", 35.0, 139.0, rating_count=40),
+        make_poi("famous", 35.0, 139.0, rating_count=90_000),
+        make_poi("unrated", 35.0, 139.0),
+        make_poi("known", 35.0, 139.0, rating_count=5_000),
+    ]
+    prefs = Preferences(city="Tokyo", days=1, daily_intensity_cap=4)
+
+    assert [p.id for p in filter_pois(pois, prefs)] == ["famous", "known", "quiet", "unrated"]
+
+
+def test_interest_still_beats_reviews():
+    from app.candidates.filter import filter_pois
+    from app.models.preferences import Preferences
+    from tests.conftest import make_poi
+
+    pois = [
+        make_poi("famous-tower", 35.0, 139.0, rating_count=90_000),
+        make_poi("small-cafe", 35.0, 139.0, category="cafe", tags=["cafe"], rating_count=200),
+    ]
+    prefs = Preferences(city="Tokyo", days=1, daily_intensity_cap=4, tag_weights={"cafe": 2.0})
+
+    assert [p.id for p in filter_pois(pois, prefs)] == ["small-cafe", "famous-tower"]
