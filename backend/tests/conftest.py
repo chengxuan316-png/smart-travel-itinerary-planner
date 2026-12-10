@@ -10,6 +10,12 @@ from app.places import google_places
 
 
 @pytest.fixture(autouse=True)
+def trips_in_a_temp_file(monkeypatch, tmp_path):
+    """Each test gets its own empty trips database, never the real one."""
+    monkeypatch.setattr(settings, "trips_db_path", tmp_path / "trips.sqlite3")
+
+
+@pytest.fixture(autouse=True)
 def offline_by_default(monkeypatch):
     """Keep the suite off the network.
 

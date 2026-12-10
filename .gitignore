@@ -20,3 +20,6 @@ frontend/dist/
 
 # Google coordinates may be kept 30 days at most: refreshed, never committed.
 data/curated_route_places.json
+
+# Shared trips (SQLite, created on first share)
+data/trips.sqlite3*

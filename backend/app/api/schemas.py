@@ -522,3 +522,56 @@ class AgentResponse(BaseModel):
     gateway_request_ids: List[str] = Field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
+
+
+# ---------------------------------------------------------------- shared trips
+
+
+class TripCreate(BaseModel):
+    plan: ItineraryRequest
+    #: The name the creator goes by in the trip's history.
+    author: str = Field(min_length=1, max_length=40)
+
+
+class TripCreated(BaseModel):
+    trip_id: str
+    #: Whoever has this key can edit; the view key can only look.
+    edit_key: str
+    view_key: str
+    version: int
+
+
+class TripChange(BaseModel):
+    """One saved version: who saved it and what it changed."""
+
+    version: int
+    author: str
+    changes: List[str]
+
+
+class TripState(BaseModel):
+    trip_id: str
+    version: int
+    role: Literal["edit", "view"]
+    plan: ItineraryRequest
+    #: Versions after the one asked about (all of them when opening).
+    changes: List[TripChange] = Field(default_factory=list)
+
+
+class TripSave(BaseModel):
+    plan: ItineraryRequest
+    #: The version this edit was made on. Older than the current one is fine:
+    #: the edit is merged in.
+    base_version: int = Field(ge=1)
+    author: str = Field(min_length=1, max_length=40)
+
+
+class TripSaved(BaseModel):
+    version: int
+    #: The trip as saved: the client adopts it, merged edits included.
+    plan: ItineraryRequest
+    merged: bool = False
+    #: Other people's edits that landed while this one was being made.
+    theirs: List[TripChange] = Field(default_factory=list)
+    #: This edit's changes that gave way to an earlier save of the same thing.
+    conflicts: List[str] = Field(default_factory=list)

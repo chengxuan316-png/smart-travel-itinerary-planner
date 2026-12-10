@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     #: Place ids are the Places data Google allows to be stored indefinitely.
     city_place_ids_path: Path = REPO_ROOT / "data" / "city_place_ids.json"
     cors_origins: List[str] = ["http://localhost:5173"]
+    #: Shared trips: one SQLite file holding every saved version.
+    trips_db_path: Path = REPO_ROOT / "data" / "trips.sqlite3"
     anthropic_api_key: Optional[str] = None
     #: Model for the NLU parse. A one-line extraction, so the small fast
     #: model is the right tool rather than a reasoning-tier one.
