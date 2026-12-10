@@ -566,16 +566,17 @@ export default function App() {
         <main className="results">
           <div className="results-list">
             {stage === 'plan' && itinerary ? (
-              <>
-              <AssistantPanel
-                itinerary={itinerary}
-                places={places ? [...ownPlaces, ...places] : ownPlaces}
-                entries={chat}
-                isAsking={isAsking}
-                error={assistantError}
-                onAsk={(message) => void ask(message)}
-              />
               <ItineraryPanel
+                assistant={
+                  <AssistantPanel
+                    itinerary={itinerary}
+                    places={places ? [...ownPlaces, ...places] : ownPlaces}
+                    entries={chat}
+                    isAsking={isAsking}
+                    error={assistantError}
+                    onAsk={(message) => void ask(message)}
+                  />
+                }
                 controls={controls}
                 onControls={changeControls}
                 city={city ?? ''}
@@ -607,7 +608,6 @@ export default function App() {
                   setFocusedDay(null);
                 }}
               />
-              </>
             ) : (
               preview ? (
                 <RoutePanel

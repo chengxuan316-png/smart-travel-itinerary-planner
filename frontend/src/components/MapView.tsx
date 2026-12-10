@@ -147,6 +147,16 @@ function featureId(features: unknown): string | null {
   return typeof id === 'string' ? id : null;
 }
 
+/**
+ * A stop's name short enough for a map pill: what follows " (" or " - " is
+ * usually a branch or building ("... DiverCity Tokyo Plaza (F...)"), and a
+ * long name wraps into a block that covers its neighbours.
+ */
+function shortName(name: string, max = 26): string {
+  const cut = name.split(/ \(| - | – /)[0].trim() || name;
+  return cut.length <= max ? cut : `${cut.slice(0, max - 1).trimEnd()}…`;
+}
+
 const PILL_LAYOUT = {
   'icon-text-fit': 'both' as const,
   'icon-text-fit-padding': [2, 4, 2, 4] as [number, number, number, number],
@@ -170,6 +180,11 @@ export default function MapView({
   const map = useRef<mapboxgl.Map | null>(null);
   const popup = useRef<mapboxgl.Popup | null>(null);
   const [ready, setReady] = useState(false);
+  // With a plan, the city's other places are hidden until asked for: the
+  // trip is what the map is for now, and hundreds of dots drown its routes.
+  const [showOthers, setShowOthers] = useState(false);
+  const planning = Boolean(itinerary);
+  const othersVisible = !planning || showOthers;
 
   // Latest props for map event handlers, which are bound once.
   const latest = useRef({ places, lookup, itinerary, hearted, onHover, onToggleHeart });
@@ -415,7 +430,8 @@ export default function MapView({
       }));
     (instance.getSource('places') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
     instance.setLayoutProperty('place-pills', 'visibility', itinerary ? 'none' : 'visible');
-  }, [ready, places, hearted, itinerary]);
+    instance.setLayoutProperty('place-dots', 'visibility', othersVisible ? 'visible' : 'none');
+  }, [ready, places, hearted, itinerary, othersVisible]);
 
   // The plan: day-coloured routes and numbered pills.
   useEffect(() => {
@@ -437,7 +453,14 @@ export default function MapView({
         stops.push({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [stop.lng, stop.lat] },
-          properties: { id: stop.poi_id, name: stop.name, n: i + 1, day: day.day_index, color, colorIndex },
+          properties: {
+            id: stop.poi_id,
+            name: shortName(stop.name),
+            n: i + 1,
+            day: day.day_index,
+            color,
+            colorIndex,
+          },
         });
       });
     }
@@ -481,8 +504,15 @@ export default function MapView({
     instance.setPaintProperty('routes', 'line-opacity', dim(0.85, 0.12));
     instance.setPaintProperty('stop-dots', 'circle-opacity', dim(1, 0.2));
     instance.setPaintProperty('stop-dots', 'circle-stroke-opacity', dim(1, 0.2));
-    instance.setPaintProperty('stop-pills', 'icon-opacity', dim(1, 0.2));
-    instance.setPaintProperty('stop-pills', 'text-opacity', dim(1, 0.2));
+    // Other days' names go entirely: faded pills still collide with the
+    // focused day's and hide some of them.
+    instance.setPaintProperty('stop-pills', 'icon-opacity', dim(1, 0));
+    instance.setPaintProperty('stop-pills', 'text-opacity', dim(1, 0));
+    instance.setLayoutProperty(
+      'stop-pills',
+      'symbol-sort-key',
+      focusedDay === null ? ['get', 'n'] : ['case', ['==', ['get', 'day'], focusedDay], ['get', 'n'], 1000],
+    );
   }, [ready, focusedDay]);
 
   // The hovered place, wherever it is, as a dark pill on top of everything.
@@ -524,7 +554,17 @@ export default function MapView({
   return (
     <>
       <div className="map-canvas" ref={container} />
-      {kinds.length > 1 && (
+      {planning && (places ?? []).length > 0 && (
+        <button
+          type="button"
+          className={`map-toggle${showOthers ? ' is-on' : ''}`}
+          aria-pressed={showOthers}
+          onClick={() => setShowOthers((on) => !on)}
+        >
+          {showOthers ? 'Hide other places' : 'Show other places'}
+        </button>
+      )}
+      {othersVisible && kinds.length > 1 && (
         <ul className="map-key" aria-label="Map key">
           {kinds.map((kind) => (
             <li key={kind}>

@@ -24,9 +24,30 @@ function range(from: number, to: number, step = 30): number[] {
 /** Where the days start and end, and when to eat: settings for the whole trip. */
 export default function PlanSettings({ city, hotel, meals, isBusy, onHotel, onMeals }: Props) {
   const [isChoosing, setIsChoosing] = useState(false);
+  // Folded to one line: these are set once per trip, and open they pushed
+  // the first day below the fold.
+  const [isOpen, setIsOpen] = useState(false);
+
+  const summary = [
+    hotel ? `Staying at ${hotel.name}` : 'No hotel set',
+    meals.lunch_minute === null ? 'no lunch' : `lunch ~${clock(meals.lunch_minute)}`,
+    meals.dinner_minute === null ? 'no dinner' : `dinner ~${clock(meals.dinner_minute)}`,
+  ].join(' · ');
+
+  if (!isOpen) {
+    return (
+      <button type="button" className="plan-settings-summary" onClick={() => setIsOpen(true)}>
+        <span>{summary}</span>
+        <span className="plan-settings-edit">Hotel & meals</span>
+      </button>
+    );
+  }
 
   return (
     <section className="plan-settings" aria-label="Trip settings">
+      <button type="button" className="link plan-settings-close" onClick={() => setIsOpen(false)}>
+        Done
+      </button>
       <div className="setting">
         <span className="setting-name">Hotel</span>
         {hotel && !isChoosing ? (

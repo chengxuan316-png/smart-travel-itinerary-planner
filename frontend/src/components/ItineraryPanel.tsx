@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { ReactNode } from 'react';
 import type { DayHours, ItineraryResponse, PlaceSummary, PlanControls } from '../types/itinerary';
 import { TRAVEL_MODES, isRoutedTravel, nluLabel } from '../types/itinerary';
 import DayCard from './DayCard';
@@ -27,6 +28,8 @@ interface Props {
   controls: PlanControls;
   onControls: (change: (current: PlanControls) => PlanControls) => void;
   city: string;
+  /** The trip assistant, shown under the plan's title. */
+  assistant?: ReactNode;
 }
 
 export default function ItineraryPanel({
@@ -49,6 +52,7 @@ export default function ItineraryPanel({
   controls,
   onControls,
   city,
+  assistant,
 }: Props) {
   const setStay = (poiId: string, minutes: number | null) =>
     onControls((c) => {
@@ -85,25 +89,27 @@ export default function ItineraryPanel({
       </button>
 
       <header className="plan-head">
-        <div>
-          <h1 className="plan-city">Your {dayPlans.length}-day plan</h1>
+        <h1 className="plan-city">Your {dayPlans.length}-day plan</h1>
+        <div className="plan-head-row">
           <p className="plan-facts">
             <span>{meta.num_scheduled_pois} stops</span>
             <span>{mode.label}</span>
           </p>
-        </div>
-        <div className="plan-head-actions">
-          <button type="button" className="btn-secondary" onClick={onImportGuide} disabled={isPlanning}>
-            Import a guide
-          </button>
-          <button type="button" className="btn-secondary" onClick={onAddPlace} disabled={isPlanning}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 3v10M3 8h10" />
-            </svg>
-            Add a place
-          </button>
+          <div className="plan-head-actions">
+            <button type="button" className="btn-small" onClick={onAddPlace} disabled={isPlanning}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 3v10M3 8h10" />
+              </svg>
+              Add a place
+            </button>
+            <button type="button" className="btn-small" onClick={onImportGuide} disabled={isPlanning}>
+              Import a guide
+            </button>
+          </div>
         </div>
       </header>
+
+      {assistant}
 
       <div className="plan-notes">
         {parserNote && (
@@ -162,8 +168,8 @@ export default function ItineraryPanel({
       <p className="plan-foot">
         Drag a stop or use the arrows to place it yourself; the rest of the day is re-planned
         around it. Click a stop's stay to change how long you spend there or book a time, and a
-        day's hours to start late or finish early. Grey dots on the map are other places: click
-        one to add it.
+        day's hours to start late or finish early. To add a place from the map, turn on Show other
+        places there and click one.
       </p>
     </div>
   );
