@@ -21,6 +21,7 @@ from typing_extensions import Literal
 from app.api.planning import PlanRequestError, place_summary, solve_request
 from app.api.schemas import (
     Booking,
+    Companion,
     DayAssignment,
     DayHours,
     ItineraryRequest,
@@ -74,6 +75,18 @@ class PlaceIdsArgs(BaseModel):
 class MoveToDayArgs(BaseModel):
     poi_ids: List[str] = Field(min_length=1, max_length=10)
     day: int = Field(ge=1, le=MAX_DAYS)
+
+
+class CompanionArgs(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    interests: Optional[List[str]] = None
+    stops_per_day: Optional[int] = Field(default=None, ge=1, le=12)
+    must_visit: Optional[List[str]] = None
+    avoid: Optional[List[str]] = None
+
+
+class CompanionNameArgs(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
 
 
 class BookArgs(BaseModel):
@@ -244,6 +257,40 @@ class TripSession:
         )
         return {"ok": True, "moved": [p.name for p in places], "day": args.day}
 
+    def set_companion(self, args: CompanionArgs) -> Dict[str, Any]:
+        """Add someone to the group, or update them: only the fields sent change."""
+        existing = next((c for c in self.request.companions if c.name.lower() == args.name.lower()), None)
+        if args.interests is not None:
+            unknown = [tag for tag in args.interests if tag not in KNOWN_TAGS]
+            if unknown:
+                raise ToolError(f"Unknown interests {unknown}. Use only: {', '.join(KNOWN_TAGS)}")
+        for poi_id in [*(args.must_visit or []), *(args.avoid or [])]:
+            self._keep_extra(self.place(poi_id))
+        base = existing or Companion(name=args.name)
+        updated = base.model_copy(update={
+            key: value
+            for key, value in {
+                "interests": args.interests,
+                "stops_per_day": args.stops_per_day,
+                "must_visit": args.must_visit,
+                "avoid": args.avoid,
+            }.items()
+            if value is not None
+        })
+        if existing is None and len(self.request.companions) >= 8:
+            raise ToolError("A group can have at most 8 companions.")
+        companions = [c for c in self.request.companions if c is not existing] + [updated]
+        self._edit(companions=companions)
+        return {"ok": True, "companion": updated.name, "group": [c.name for c in companions]}
+
+    def remove_companion(self, args: CompanionNameArgs) -> Dict[str, Any]:
+        kept = [c for c in self.request.companions if c.name.lower() != args.name.lower()]
+        if len(kept) == len(self.request.companions):
+            names = ", ".join(c.name for c in self.request.companions) or "none"
+            raise ToolError(f"No companion named {args.name!r}. Companions: {names}")
+        self._edit(companions=kept)
+        return {"ok": True, "removed_companion": args.name}
+
     def book(self, args: BookArgs) -> Dict[str, Any]:
         place = self.place(args.poi_id)
         if args.day > self.request.days:
@@ -327,6 +374,16 @@ class TripSession:
             ],
             "stays": {self._name(k): v for k, v in r.stay_minutes.items()},
             "hotel": r.hotel.name if r.hotel else None,
+            "companions": [
+                {
+                    "name": c.name,
+                    "interests": c.interests,
+                    "stops_per_day": c.stops_per_day,
+                    "must_visit": [self._name(p) for p in c.must_visit],
+                    "avoid": [self._name(p) for p in c.avoid],
+                }
+                for c in r.companions
+            ],
         }
 
     def _name(self, poi_id: str) -> str:
@@ -352,6 +409,7 @@ def plan_summary(itinerary: ItineraryResponse) -> Dict[str, Any]:
                 f"{s.arrival_time}-{s.departure_time} {s.name} ({s.poi_id})"
                 + (" [booked]" if s.booked else "")
                 + (f" [{s.meal}]" if s.meal else "")
+                + (f" [for {', '.join(s.for_travellers)}]" if s.for_travellers else "")
                 for s in day.stops
             ],
         }
@@ -364,7 +422,17 @@ def plan_summary(itinerary: ItineraryResponse) -> Dict[str, Any]:
         if day.notes:
             entry["notes"] = day.notes
         days.append(entry)
-    return {"days": days, "travel_times": itinerary.meta.travel_source}
+    summary: Dict[str, Any] = {"days": days, "travel_times": itinerary.meta.travel_source}
+    if itinerary.travellers:
+        summary["travellers"] = [
+            f"{t.name}: {t.stops_for_them} stops for them, "
+            f"{t.must_visit_placed}/{t.must_visit_total} must-sees placed"
+            + (f" (missing {', '.join(t.missing)})" if t.missing else "")
+            for t in itinerary.travellers
+        ]
+    if itinerary.group_notes:
+        summary["group_notes"] = itinerary.group_notes
+    return summary
 
 
 def _brief(place: PlaceSummary, day: Optional[int]) -> Dict[str, Any]:
@@ -452,6 +520,16 @@ TOOL_SPECS: List[Dict[str, Any]] = [
     _fn("move_to_day", "Put places on a given day, at whatever time the planner finds. Use this "
                        "when the traveller wants something on a particular day but gave no time.",
         {"poi_ids": _IDS, "day": {"type": "integer", "minimum": 1}}, ["poi_ids", "day"]),
+    _fn("set_companion",
+        "Add someone travelling with the traveller, or update them (only the fields you send "
+        "change). Their interests, pace, must-sees and places to skip are planned for alongside "
+        "everyone else's; the group goes at its slowest pace.",
+        {"name": {"type": "string"},
+         "interests": {"type": "array", "items": {"type": "string", "enum": list(KNOWN_TAGS)}},
+         "stops_per_day": {"type": "integer", "minimum": 1, "maximum": 12},
+         "must_visit": _IDS, "avoid": _IDS},
+        ["name"]),
+    _fn("remove_companion", "Take a companion out of the group.", {"name": {"type": "string"}}, ["name"]),
     _fn("book", "Hold a place on a given day at a set arrival time (a ticket or reservation). "
                 "The rest of that day is planned around it.",
         {"poi_id": {"type": "string"}, "day": {"type": "integer", "minimum": 1}, "time": _TIME},
@@ -474,6 +552,8 @@ TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
     "add_places": (PlaceIdsArgs, TripSession.add_places),
     "remove_places": (PlaceIdsArgs, TripSession.remove_places),
     "move_to_day": (MoveToDayArgs, TripSession.move_to_day),
+    "set_companion": (CompanionArgs, TripSession.set_companion),
+    "remove_companion": (CompanionNameArgs, TripSession.remove_companion),
     "book": (BookArgs, TripSession.book),
     "set_day_hours": (DayHoursArgs, TripSession.set_day_hours),
     "set_stay": (StayArgs, TripSession.set_stay),

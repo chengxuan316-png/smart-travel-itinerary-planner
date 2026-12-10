@@ -132,6 +132,8 @@ def test_routed_travel_is_used_and_reported_when_available(monkeypatch, tokyo_po
 
     monkeypatch.setattr(settings, "mapbox_token", "tok")
     monkeypatch.setattr("app.optimization.pipeline.build_travel_matrices", fake_matrices)
+    # With a token set, walking legs would fetch their street lines for real.
+    monkeypatch.setattr("app.optimization.pipeline.street_paths", lambda hops, profile: [None] * len(hops))
 
     result = build_itinerary(REFERENCE, 3, pois=tokyo_pois)
 

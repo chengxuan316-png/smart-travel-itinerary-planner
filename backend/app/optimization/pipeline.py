@@ -8,11 +8,13 @@ independently testable, and the HTTP layer stays a thin adapter.
 """
 
 import math
+import re
 import statistics
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from app.api.schemas import (
     Booking,
+    Companion,
     DayAssignment,
     DayEdit,
     DayHours,
@@ -26,10 +28,12 @@ from app.api.schemas import (
     ItineraryResponse,
     ReleasedPin,
     RouteGeometry,
+    TravellerTally,
     SkippedStop,
     Stop,
 )
 from app.candidates.filter import _matches_any, filter_pois, is_must_visit, within_budget
+from app.candidates.group import YOU, Traveller, blend, fans_of, tally
 from app.optimization.distance import haversine_km
 from app.models.hours import format_minutes
 from app.models.poi import POI
@@ -579,6 +583,7 @@ def build_itinerary(
     stay_minutes: Optional[Mapping[str, int]] = None,
     bookings: Sequence[Booking] = (),
     day_assignments: Sequence[DayAssignment] = (),
+    companions: Sequence[Companion] = (),
     day_hours: Sequence[DayHours] = (),
     hotel: Optional[Hotel] = None,
     meals: Optional[Meals] = None,
@@ -602,6 +607,37 @@ def build_itinerary(
     and `meals` places lunch and dinner.
     """
     stay_minutes = dict(stay_minutes or {})
+    travellers: List[Traveller] = []
+    group_notes: List[str] = []
+    if companions:
+        # The planner's own settings are one traveller among the group.
+        you = Traveller(
+            name=YOU,
+            interests=dict((overrides.tag_weights if overrides else None) or {}),
+            must_visit=list(added),
+            stops_per_day=overrides.daily_intensity_cap if overrides else None,
+            is_you=True,
+        )
+        travellers = [you] + [
+            Traveller(
+                name=c.name,
+                interests={tag: 2.0 for tag in c.interests},
+                must_visit=list(c.must_visit),
+                avoid=list(c.avoid),
+                stops_per_day=c.stops_per_day,
+            )
+            for c in companions
+        ]
+        group = blend(travellers)
+        group_notes = group.notes
+        base = overrides or PreferenceOverrides()
+        overrides = base.model_copy(update={
+            "tag_weights": group.tag_weights or base.tag_weights,
+            "daily_intensity_cap": group.stops_per_day or base.daily_intensity_cap,
+        })
+        added = list(dict.fromkeys([*added, *group.must_visit]))
+        # A companion's must-see outranks a place the planner took out.
+        removed = [poi for poi in [*removed, *group.avoid] if poi not in group.must_visit]
     parsed, nlu_source = parse_with_source(text, days=days)
     added = list(dict.fromkeys(
         [*added, *(b.poi_id for b in bookings), *(a.poi_id for a in day_assignments)]
@@ -829,7 +865,26 @@ def build_itinerary(
         day_plans.append(route_day.model_copy(update={"day_index": next_index + offset}))
         scheduled += len(route_day.stops)
 
+    tallies: List[TravellerTally] = []
+    if travellers:
+        by_id_all = {poi.id: poi for poi in dataset}
+        planned: List[POI] = []
+        for day_plan in day_plans:
+            for stop in day_plan.stops:
+                poi = by_id_all.get(stop.poi_id)
+                if poi is not None:
+                    stop.for_travellers = fans_of(poi, travellers)
+                    planned.append(poi)
+        names = {poi.id: poi.name for poi in dataset}
+        tallies = [TravellerTally(**row) for row in tally(travellers, planned, names)]
+        group_notes = [
+            re.sub(r"\{([^{}]+)\}", lambda m: names.get(m.group(1), m.group(1)), note)
+            for note in group_notes
+        ]
+
     return ItineraryResponse(
+        travellers=tallies,
+        group_notes=group_notes,
         preferences=preferences,
         day_plans=day_plans,
         meta=ItineraryMeta(

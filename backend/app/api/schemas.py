@@ -42,6 +42,25 @@ class Booking(BaseModel):
     minute: int = Field(ge=0, le=1439)
 
 
+class Companion(BaseModel):
+    """Someone travelling with the planner, with their own say over the trip.
+
+    The planner's own interests, pace and saved places are the trip's
+    settings as before; each companion adds theirs, and the trip is solved
+    for everyone at once.
+    """
+
+    name: str = Field(min_length=1, max_length=40)
+    #: Interest tags, like the filter row's.
+    interests: List[str] = Field(default_factory=list, max_length=12)
+    #: Their own pace in stops per day; the group goes at its slowest.
+    stops_per_day: Optional[int] = Field(default=None, ge=1, le=12)
+    #: Places they want to see, by poi id.
+    must_visit: List[str] = Field(default_factory=list, max_length=10)
+    #: Places they would rather skip, by poi id.
+    avoid: List[str] = Field(default_factory=list, max_length=20)
+
+
 class DayAssignment(BaseModel):
     """A stop the traveller wants on a given day, at whatever time fits.
 
@@ -134,6 +153,7 @@ class ItineraryRequest(BaseModel):
     stay_minutes: Dict[str, int] = Field(default_factory=dict, max_length=100)
     bookings: List[Booking] = Field(default_factory=list, max_length=20)
     day_assignments: List[DayAssignment] = Field(default_factory=list, max_length=30)
+    companions: List[Companion] = Field(default_factory=list, max_length=8)
     day_hours: List[DayHours] = Field(default_factory=list, max_length=14)
     hotel: Optional[Hotel] = None
     meals: Optional[Meals] = None
@@ -179,6 +199,9 @@ class Stop(BaseModel):
     booked: bool = False
     #: "lunch" or "dinner" when this stop is the day's meal.
     meal: Optional[Literal["lunch", "dinner"]] = None
+    #: Who in the group this stop is for: travellers who named it or share
+    #: its interests. Empty when travelling alone.
+    for_travellers: List[str] = Field(default_factory=list)
 
 
 class RouteGeometry(BaseModel):
@@ -398,10 +421,27 @@ class TransitRoute(BaseModel):
     steps: List[TransitStep]
 
 
+class TravellerTally(BaseModel):
+    """How the plan treats one traveller, so an unfair plan shows."""
+
+    name: str
+    is_you: bool = False
+    #: Stops that match their interests or that they named.
+    stops_for_them: int
+    must_visit_total: int
+    must_visit_placed: int
+    #: Names of their must-sees the plan could not fit.
+    missing: List[str] = Field(default_factory=list)
+
+
 class ItineraryResponse(BaseModel):
     preferences: Preferences
     day_plans: List[DayPlan]
     meta: ItineraryMeta
+    #: One row per traveller when there are companions; empty otherwise.
+    travellers: List[TravellerTally] = Field(default_factory=list)
+    #: What the group's preferences decided: pace, must-see conflicts.
+    group_notes: List[str] = Field(default_factory=list)
 
 
 ItineraryRequest.model_rebuild()

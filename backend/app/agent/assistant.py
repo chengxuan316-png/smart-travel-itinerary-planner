@@ -52,6 +52,9 @@ name all work; translate the traveller's words first (涩谷 -> Shibuya, 卢浮�
 use `book`. `add_places` lets the planner choose the day.
 - Make the smallest change that does what the traveller asked. Do not change things they did \
 not ask about.
+- When the traveller mentions someone coming along and what they like, can or cannot do, \
+record it with `set_companion` rather than changing the whole trip's settings. In the plan, \
+"[for Ann]" marks whom a stop is for; when you describe a group plan, say who gets what.
 - After changing anything, call `plan` once before you answer.
 - If the request is unclear, or names a place you cannot find, ask one short question \
 instead of guessing.
@@ -245,6 +248,10 @@ def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
         days = result.get("days", [])
         skipped = sum(len(d.get("could_not_fit", [])) for d in days)
         return f"Planned {len(days)} days" + (f", {skipped} could not fit" if skipped else "")
+    if "companion" in result:
+        return f"Group: {', '.join(result['group'])}"
+    if "removed_companion" in result:
+        return f"Removed {result['removed_companion']} from the group"
     if "moved" in result:
         return f"Moved {', '.join(result['moved'])} to day {result['day']}"
     for key in ("added", "removed"):

@@ -338,3 +338,35 @@ def test_an_empty_reply_gets_an_honest_fallback_in_the_travellers_language(model
 
     assert response.reply == "这次没能改动行程。能换个说法，或者说得更具体一点吗？"
     assert response.reply != "Done."
+
+
+def test_a_companion_is_planned_for(model):
+    scripted = model(
+        tools(call("set_companion", {"name": "Mum", "interests": ["shrine_temple"], "stops_per_day": 3,
+                                     "must_visit": ["senso-ji"]}),
+              call("plan", {}, "c2")),
+        answer("Added Mum: shrines, three stops a day, and Senso-ji."),
+    )
+
+    response = ask("My mum is coming, she loves temples, walks slowly and must see Senso-ji")
+
+    assert [c.name for c in response.plan.companions] == ["Mum"]
+    assert "senso-ji" in stops(response, 1) + stops(response, 2)
+    assert any(t.name == "Mum" for t in response.itinerary.travellers)
+    plan_result = scripted.tool_results(1)[-1]
+    assert any("Mum" in line for line in plan_result["travellers"])
+    assert any("[for" in stop for day in plan_result["days"] for stop in day["stops"])
+
+
+def test_updating_a_companion_keeps_what_was_not_mentioned(model):
+    from app.api.schemas import Companion
+
+    model(tools(call("set_companion", {"name": "ann", "stops_per_day": 3})), answer("ok"))
+    response = assistant.run(AgentRequest(
+        message="Ann is tired, fewer stops for her",
+        plan=ItineraryRequest(days=2, city="Tokyo",
+                              companions=[Companion(name="Ann", interests=["cafe"], must_visit=["tokyo-skytree"])]),
+    ))
+
+    ann = response.plan.companions[0]
+    assert (ann.interests, ann.must_visit, ann.stops_per_day) == (["cafe"], ["tokyo-skytree"], 3)
