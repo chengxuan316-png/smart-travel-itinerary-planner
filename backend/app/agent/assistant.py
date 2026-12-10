@@ -1,0 +1,204 @@
+"""The trip assistant: a tool-calling loop over the plan request.
+
+    traveller's message
+        -> model (through the LLM gateway) picks tools
+        -> tools edit the plan request / run the solver
+        -> results go back to the model, up to `agent_max_steps` rounds
+        -> model answers in words; the solved plan goes back to the client
+
+The loop lives here, not in the gateway: the gateway stays a stateless
+proxy that authenticates, limits, bills and routes each call, and knows
+nothing about trips. It also keeps no conversation: the client sends the
+recent turns and its plan request with every message.
+"""
+
+import json
+import logging
+from typing import Any, Dict, List
+
+from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
+from app.api.schemas import AgentRequest, AgentResponse, AgentStep
+from app.config import settings
+from app.llm import gateway
+
+logger = logging.getLogger(__name__)
+
+#: Turns of history sent to the model; older ones only cost tokens.
+MAX_HISTORY_TURNS = 8
+_MAX_TOKENS = 1200
+#: A little variety helps phrasing; tool choice should stay stable.
+_TEMPERATURE = 0.2
+_TIMEOUT_SECONDS = 45.0
+
+SYSTEM_PROMPT = """You are the trip assistant inside a travel planner. The traveller talks to you \
+about a trip that a constraint solver plans.
+
+How the planner works, and your part in it:
+- You never write an itinerary yourself. You change the trip's constraints with tools \
+(which places, bookings, day hours, how long to stay, pace, budget, interests), then call \
+`plan`, and the solver decides which day each place goes on and when.
+- Only state times, days and orders that `plan` returned. If something could not fit, say \
+why, using the reason the planner gave, and offer a change that would help.
+- Use poi_ids exactly as returned by `find_places` or shown in the plan. Never make one up.
+- Search with `find_places` in English, since place names are in English.
+- Make the smallest change that does what the traveller asked. Do not change things they did \
+not ask about.
+- After changing anything, call `plan` once before you answer.
+- If the request is unclear, or names a place you cannot find, ask one short question \
+instead of guessing.
+- Answer in the traveller's language, in at most five short sentences. No markdown tables.
+
+The trip right now:
+{state}
+
+The current plan (day: times, place (poi_id)):
+{plan}"""
+
+
+def run(request: AgentRequest) -> AgentResponse:
+    """Answer one traveller message. Raises gateway.GatewayError when the
+    model cannot be reached at all; tool failures are handled in the loop."""
+    model = settings.agent_model or settings.llm_model
+    session = TripSession(request.plan)
+    current_plan = _initial_plan(session)
+
+    messages: List[Dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT.format(
+                state=json.dumps(session.state(), ensure_ascii=False),
+                plan=current_plan,
+            ),
+        }
+    ]
+    for turn in request.history[-MAX_HISTORY_TURNS:]:
+        messages.append({"role": turn.role, "content": turn.content})
+    messages.append({"role": "user", "content": request.message})
+
+    steps: List[AgentStep] = []
+    request_ids: List[str] = []
+    usage = {"prompt_tokens": 0, "completion_tokens": 0}
+    reply = ""
+    stop_reason = "answered"
+
+    for _ in range(settings.agent_max_steps):
+        result = _call(messages, model, usage, request_ids, tool_choice="auto")
+        message = result.message
+        calls = message.get("tool_calls") or []
+        if not calls:
+            reply = (message.get("content") or "").strip()
+            break
+        messages.append(_assistant_turn(message, calls))
+        for call in calls:
+            step, content = _execute(session, call)
+            steps.append(step)
+            messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": content})
+    else:
+        # Out of rounds: one last call with tools switched off, so the model
+        # has to say where it got to instead of starting another change.
+        stop_reason = "step_limit"
+        messages.append({
+            "role": "user",
+            "content": "(System: no more tool calls are possible this turn. Tell the traveller "
+                       "briefly what you changed and what is still to do.)",
+        })
+        result = _call(messages, model, usage, request_ids, tool_choice="none")
+        reply = (result.message.get("content") or "").strip()
+
+    # Whatever the model did, the plan sent back is a fresh solve of the
+    # request sent back, so the two can never disagree.
+    if session.dirty or session.itinerary is None:
+        try:
+            session.plan(None)
+        except ToolError as error:
+            logger.info("assistant's final request could not be solved: %s", error)
+            if not reply:
+                reply = str(error)
+
+    return AgentResponse(
+        reply=reply or "Done.",
+        plan=session.request,
+        itinerary=session.itinerary,
+        steps=steps,
+        changed=session.changed,
+        stop_reason=stop_reason,
+        model=model,
+        gateway_request_ids=request_ids,
+        prompt_tokens=usage["prompt_tokens"],
+        completion_tokens=usage["completion_tokens"],
+    )
+
+
+def _initial_plan(session: TripSession) -> str:
+    """Solve the trip as it arrived, so the model starts from the real days."""
+    if not session.request.city:
+        return "(no city chosen yet)"
+    try:
+        session.plan(None)
+    except ToolError as error:
+        return f"(the trip as it stands cannot be planned: {error})"
+    return json.dumps(plan_summary(session.itinerary), ensure_ascii=False)
+
+
+def _call(messages, model, usage, request_ids, tool_choice):
+    result = gateway.chat(
+        messages,
+        model,
+        tools=TOOL_SPECS,
+        tool_choice=tool_choice,
+        temperature=_TEMPERATURE,
+        max_tokens=_MAX_TOKENS,
+        timeout=_TIMEOUT_SECONDS,
+    )
+    if result.request_id:
+        request_ids.append(result.request_id)
+    usage["prompt_tokens"] += int(result.usage.get("prompt_tokens") or 0)
+    usage["completion_tokens"] += int(result.usage.get("completion_tokens") or 0)
+    return result
+
+
+def _assistant_turn(message: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The model's tool-calling turn, echoed back as the API requires."""
+    return {"role": "assistant", "content": message.get("content") or "", "tool_calls": calls}
+
+
+def _execute(session: TripSession, call: Dict[str, Any]):
+    function = call.get("function") or {}
+    name = function.get("name", "")
+    raw = function.get("arguments") or "{}"
+    try:
+        arguments = json.loads(raw) if isinstance(raw, str) else dict(raw)
+        if not isinstance(arguments, dict):
+            raise ValueError("arguments must be a JSON object")
+    except (ValueError, TypeError) as error:
+        result = {"error": f"Arguments were not valid JSON ({error}). Send a JSON object."}
+        return AgentStep(tool=name, ok=False, summary=result["error"]), json.dumps(result)
+
+    ok, result = run_tool(session, name, arguments)
+    logger.info("assistant tool %s(%s) -> %s", name, arguments, "ok" if ok else result.get("error"))
+    return (
+        AgentStep(tool=name, arguments=arguments, ok=ok, summary=_summarise(name, ok, result)),
+        json.dumps(result, ensure_ascii=False),
+    )
+
+
+def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
+    """One line per step for the UI's "what I did" list."""
+    if not ok:
+        return result.get("error", "failed")
+    if name == "find_places":
+        names = [p["name"] for p in result.get("places", [])]
+        return f"Found {len(names)}: {', '.join(names[:4])}" + ("…" if len(names) > 4 else "")
+    if name == "plan":
+        days = result.get("days", [])
+        skipped = sum(len(d.get("could_not_fit", [])) for d in days)
+        return f"Planned {len(days)} days" + (f", {skipped} could not fit" if skipped else "")
+    for key in ("added", "removed"):
+        if key in result:
+            return f"{key.capitalize()} {', '.join(result[key])}"
+    for key in ("booked", "stay"):
+        if key in result:
+            return str(result[key])
+    if "hours" in result:
+        return f"Day {result['day']}: {result['hours']}"
+    return "Updated the trip"

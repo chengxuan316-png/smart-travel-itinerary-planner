@@ -1,0 +1,259 @@
+"""The trip assistant's loop and tools, with a scripted model.
+
+The model is replaced by a queue of canned gateway replies, so each test
+states exactly which tools the "model" calls and checks what the planner
+did with them. The solver, the dataset and the tools are all real.
+"""
+
+import json
+from typing import Any, Dict, List
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.agent import assistant
+from app.api.schemas import AgentRequest, ItineraryRequest
+from app.config import settings
+from app.llm import gateway
+from app.main import app
+
+
+def call(name: str, args: Dict[str, Any], call_id: str = "call_1") -> Dict[str, Any]:
+    return {"id": call_id, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+
+
+def tools(*calls) -> gateway.ChatResult:
+    return gateway.ChatResult(
+        message={"role": "assistant", "content": None, "tool_calls": list(calls)},
+        finish_reason="tool_calls",
+        usage={"prompt_tokens": 1000, "completion_tokens": 20},
+        request_id="req-tools",
+    )
+
+
+def answer(text: str) -> gateway.ChatResult:
+    return gateway.ChatResult(
+        message={"role": "assistant", "content": text},
+        finish_reason="stop",
+        usage={"prompt_tokens": 1200, "completion_tokens": 30},
+        request_id="req-answer",
+    )
+
+
+class ScriptedModel:
+    """Stands in for gateway.chat: replays replies and records every call."""
+
+    def __init__(self, replies: List[gateway.ChatResult]):
+        self.replies = list(replies)
+        self.calls: List[Dict[str, Any]] = []
+
+    def __call__(self, messages, model, **kwargs):
+        self.calls.append({"messages": json.loads(json.dumps(messages)), "model": model, **kwargs})
+        if not self.replies:
+            raise AssertionError("the loop asked the model more times than the script allows")
+        return self.replies.pop(0)
+
+    def tool_results(self, call_index: int) -> List[Dict[str, Any]]:
+        """The tool messages the model was shown in a given call."""
+        return [json.loads(m["content"]) for m in self.calls[call_index]["messages"] if m["role"] == "tool"]
+
+
+@pytest.fixture
+def model(monkeypatch):
+    monkeypatch.setattr(settings, "llm_gateway_url", "http://gateway.test/v1")
+    monkeypatch.setattr(settings, "llm_gateway_key", "sk-gw-test")
+    monkeypatch.setattr(settings, "agent_model", "deepseek-flash")
+    monkeypatch.setattr(settings, "agent_max_steps", 6)
+
+    def install(*replies):
+        scripted = ScriptedModel(list(replies))
+        monkeypatch.setattr(gateway, "chat", scripted)
+        return scripted
+
+    return install
+
+
+def ask(message: str, **plan) -> Any:
+    fields = {"days": 2, "city": "Tokyo"}
+    fields.update(plan)
+    return assistant.run(AgentRequest(message=message, plan=ItineraryRequest(**fields)))
+
+
+def stops(response, day: int) -> List[str]:
+    return [s.poi_id for s in response.itinerary.day_plans[day - 1].stops]
+
+
+def test_adding_a_place_goes_through_tools_and_the_solver_places_it(model):
+    scripted = model(
+        tools(call("find_places", {"query": "Skytree"})),
+        tools(call("add_places", {"poi_ids": ["tokyo-skytree"]}, "c2"), call("plan", {}, "c3")),
+        answer("Added Tokyo Skytree to day 2."),
+    )
+
+    response = ask("Can we fit in Skytree?")
+
+    assert "tokyo-skytree" in response.plan.added
+    assert any("tokyo-skytree" in stops(response, d) for d in (1, 2))  # the solver chose where
+    assert response.reply == "Added Tokyo Skytree to day 2."
+    assert [s.tool for s in response.steps] == ["find_places", "add_places", "plan"]
+    assert all(s.ok for s in response.steps)
+    assert response.changed
+    # The model saw real search results, and every call went out with the tools.
+    found = scripted.tool_results(1)[0]["places"]
+    assert found[0]["poi_id"] == "tokyo-skytree"
+    assert all(c["tools"] and c["model"] == "deepseek-flash" for c in scripted.calls)
+    assert response.gateway_request_ids == ["req-tools", "req-tools", "req-answer"]
+    assert response.prompt_tokens == 3200
+
+
+def test_the_model_starts_from_the_current_plan(model):
+    scripted = model(answer("Day 1 is around Harajuku."))
+
+    ask("What's on day 1?")
+
+    system = scripted.calls[0]["messages"][0]["content"]
+    assert "meiji-shrine" in system  # the solved days are in front of the model
+    assert '"days": 2' in system
+
+
+def test_a_made_up_id_is_reported_back_and_the_model_can_correct_it(model):
+    scripted = model(
+        tools(call("add_places", {"poi_ids": ["skytree"]})),
+        tools(call("add_places", {"poi_ids": ["tokyo-skytree"]}, "c2")),
+        answer("Done."),
+    )
+
+    response = ask("Add Skytree")
+
+    assert [s.ok for s in response.steps] == [False, True]
+    assert "Unknown poi_id 'skytree'" in scripted.tool_results(1)[0]["error"]
+    assert response.plan.added == ["tokyo-skytree"]
+
+
+def test_a_booking_holds_the_place_at_that_time(model):
+    model(
+        tools(call("book", {"poi_id": "tokyo-skytree", "day": 2, "time": "15:00"}), call("plan", {}, "c2")),
+        answer("Skytree is booked for 15:00 on day 2."),
+    )
+
+    response = ask("We have Skytree tickets for 3pm on the second day")
+
+    held = [s for s in response.itinerary.day_plans[1].stops if s.poi_id == "tokyo-skytree"]
+    assert held and held[0].booked and held[0].arrival_time == "15:00"
+
+
+def test_an_edit_without_a_final_plan_call_is_still_solved(model):
+    # The model removes a stop and answers without calling `plan`; the plan
+    # sent back must still match the request sent back.
+    model(
+        tools(call("remove_places", {"poi_ids": ["meiji-shrine"]})),
+        answer("Removed Meiji Shrine."),
+    )
+
+    response = ask("Skip Meiji Shrine")
+
+    assert "meiji-shrine" in response.plan.removed
+    assert all("meiji-shrine" not in stops(response, d) for d in (1, 2))
+
+
+def test_trip_wide_changes_reach_the_solver(model):
+    model(
+        tools(call("update_trip", {"stops_per_day": 3, "day_start": "11:00", "interests": ["cafe"]})),
+        answer("Slower days from 11:00."),
+    )
+
+    response = ask("Make it chill, we're not morning people, and we love cafes")
+
+    overrides = response.plan.overrides
+    assert overrides.daily_intensity_cap == 3
+    assert overrides.day_start_minute == 660
+    assert overrides.tag_weights == {"cafe": 2.0}
+    for day in response.itinerary.day_plans:
+        assert len([s for s in day.stops if not s.meal]) <= 3
+        assert day.stops[0].arrival_time >= "11:00"
+
+
+@pytest.mark.parametrize(
+    "bad_call, error",
+    [
+        (call("update_trip", {"interests": ["coffee-shops"]}), "Unknown interests"),
+        (call("set_day_hours", {"day": 1, "start": "18:00", "end": "09:00"}), "end must be after start"),
+        (call("book", {"poi_id": "senso-ji", "day": 5, "time": "10:00"}), "no day 5"),
+        (call("book", {"poi_id": "senso-ji", "day": 1, "time": "3pm"}), "time like 09:30"),
+        (call("fly_to_moon", {}), "No tool named"),
+        ({"id": "x", "type": "function", "function": {"name": "plan", "arguments": "{not json"}}, "not valid JSON"),
+    ],
+)
+def test_bad_calls_come_back_as_errors_not_crashes(model, bad_call, error):
+    scripted = model(tools(bad_call), answer("Sorry, let me fix that."))
+
+    response = ask("whatever")
+
+    assert response.steps[0].ok is False
+    assert error in scripted.tool_results(1)[0]["error"]
+    assert not response.changed
+
+
+def test_the_step_limit_stops_a_looping_model(model, monkeypatch):
+    monkeypatch.setattr(settings, "agent_max_steps", 3)
+    scripted = model(
+        tools(call("find_places", {"query": "ramen"})),
+        tools(call("find_places", {"query": "ramen"})),
+        tools(call("find_places", {"query": "ramen"})),
+        answer("I couldn't settle on a ramen place yet."),
+    )
+
+    response = ask("Find the best ramen")
+
+    assert response.stop_reason == "step_limit"
+    assert len(scripted.calls) == 4
+    assert scripted.calls[-1]["tool_choice"] == "none"  # the last call cannot start another change
+    assert response.reply.startswith("I couldn't")
+
+
+def test_history_is_sent_and_trimmed(model):
+    scripted = model(answer("ok"))
+    history = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"turn {i}"} for i in range(12)]
+
+    assistant.run(AgentRequest(message="now", plan=ItineraryRequest(days=2, city="Tokyo"), history=history))
+
+    sent = [m["content"] for m in scripted.calls[0]["messages"][1:]]
+    assert sent == [f"turn {i}" for i in range(4, 12)] + ["now"]
+
+
+# ---------------------------------------------------------------- the HTTP route
+
+
+def test_route_needs_the_gateway():
+    client = TestClient(app)
+
+    response = client.post("/api/agent", json={"message": "hi", "plan": {"days": 2, "city": "Tokyo"}})
+
+    assert response.status_code == 422
+    assert "LLM_GATEWAY_URL" in response.json()["detail"]
+
+
+def test_route_passes_a_rate_limit_through(model, monkeypatch):
+    def limited(*args, **kwargs):
+        raise gateway.GatewayRateLimited("429: Rate limit reached for tokens", 429)
+
+    monkeypatch.setattr(gateway, "chat", limited)
+    client = TestClient(app)
+
+    response = client.post("/api/agent", json={"message": "hi", "plan": {"days": 2, "city": "Tokyo"}})
+
+    assert response.status_code == 429
+    assert "Rate limit reached" in response.json()["detail"]
+
+
+def test_route_returns_the_new_plan_and_its_solve(model):
+    model(tools(call("remove_places", {"poi_ids": ["senso-ji"]})), answer("Removed."))
+    client = TestClient(app)
+
+    response = client.post("/api/agent", json={"message": "no Senso-ji", "plan": {"days": 2, "city": "Tokyo"}})
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["plan"]["removed"] == ["senso-ji"]
+    assert body["itinerary"]["day_plans"]
+    assert body["steps"][0]["summary"] == "Removed Senso-ji Temple"

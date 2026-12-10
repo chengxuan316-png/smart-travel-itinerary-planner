@@ -3672,3 +3672,121 @@ button.chip:hover:not(:disabled),
 .day-area {
   white-space: normal;
 }
+
+/* ---------------------------------------------------------------- trip assistant */
+
+.assistant-open {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: none;
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-align: left;
+}
+
+.assistant-open:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.assistant {
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.assistant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.assistant-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.assistant-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.assistant-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.assistant-msg {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  line-height: 1.45;
+}
+
+.assistant-msg p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.assistant-msg-user {
+  align-self: flex-end;
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.assistant-msg-assistant {
+  align-self: flex-start;
+  background: #f4f4f4;
+}
+
+.assistant-steps {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #5c6166;
+}
+
+.assistant-steps ol {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.assistant-steps li.is-failed {
+  color: var(--warn, #9a5b00);
+}
+
+.assistant-steps code {
+  font-size: 12px;
+}
+
+.assistant-thinking {
+  margin: 0;
+  color: #5c6166;
+  font-style: italic;
+}
+
+.assistant-input {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.assistant-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}

@@ -1,0 +1,465 @@
+"""The trip assistant's tools.
+
+The assistant never writes an itinerary. Every tool except `plan` edits the
+*plan request*: the same constraints the traveller sets by tapping (places,
+bookings, day hours, stays, pace). `plan` hands that request to the existing
+solver and reports what it built. So everything the model says about times
+and order comes from OR-Tools, and anything the traveller could not have set
+by hand, the assistant cannot set either.
+
+Tools validate their own arguments and answer errors as data ({"error": ...})
+rather than raising, so a model that passes a bad id or an impossible time
+gets told why and can correct itself on its next step.
+"""
+
+import re
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from pydantic import BaseModel, Field, ValidationError
+from typing_extensions import Literal
+
+from app.api.planning import PlanRequestError, place_summary, solve_request
+from app.api.schemas import (
+    Booking,
+    DayHours,
+    ItineraryRequest,
+    ItineraryResponse,
+    PlaceSummary,
+    PreferenceOverrides,
+)
+from app.models.hours import format_minutes
+from app.nlu.claude_parser import KNOWN_TAGS
+from app.optimization.clustering import InsufficientCandidatesError
+from app.optimization.pipeline import InvalidOverridesError
+from app.places import google_places
+from app.places.provider import PlacesUnavailableError, UnsupportedCityError, places_for_city
+
+MAX_DAYS = 14
+_HHMM = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+
+
+class ToolError(ValueError):
+    """A tool could not do what it was asked; the message goes to the model."""
+
+
+def _minutes(value: str, field: str) -> int:
+    match = _HHMM.match(value.strip())
+    if not match:
+        raise ToolError(f"{field} must be a time like 09:30, got {value!r}")
+    return int(match.group(1)) * 60 + int(match.group(2))
+
+
+# ---------------------------------------------------------------- arguments
+
+
+class FindPlacesArgs(BaseModel):
+    query: str = Field(min_length=1, max_length=100)
+    limit: int = Field(default=8, ge=1, le=15)
+
+
+class UpdateTripArgs(BaseModel):
+    days: Optional[int] = Field(default=None, ge=1, le=MAX_DAYS)
+    stops_per_day: Optional[int] = Field(default=None, ge=1, le=12)
+    budget: Optional[Literal["free", "low", "medium", "high"]] = None
+    day_start: Optional[str] = None
+    day_end: Optional[str] = None
+    interests: Optional[List[str]] = None
+
+
+class PlaceIdsArgs(BaseModel):
+    poi_ids: List[str] = Field(min_length=1, max_length=10)
+
+
+class BookArgs(BaseModel):
+    poi_id: str
+    day: int = Field(ge=1, le=MAX_DAYS)
+    time: str
+
+
+class DayHoursArgs(BaseModel):
+    day: int = Field(ge=1, le=MAX_DAYS)
+    start: str
+    end: str
+
+
+class StayArgs(BaseModel):
+    poi_id: str
+    minutes: int = Field(ge=15, le=600)
+
+
+class NoArgs(BaseModel):
+    pass
+
+
+# ---------------------------------------------------------------- the session
+
+
+class TripSession:
+    """One assistant turn's working copy of the plan request.
+
+    Holds the request being edited, the city's places (loaded once), places
+    found on Google during the turn, and the latest solve.
+    """
+
+    def __init__(self, plan: ItineraryRequest):
+        self.request = plan.model_copy(deep=True)
+        self.itinerary: Optional[ItineraryResponse] = None
+        #: Edited since the last solve: the final answer must be re-solved.
+        self.dirty = False
+        self.changed = False
+        self._city_places: Optional[Dict[str, PlaceSummary]] = None
+        self._found: Dict[str, PlaceSummary] = {p.poi_id: p for p in plan.extra_places}
+
+    # -- places --------------------------------------------------------------
+
+    def city_places(self) -> Dict[str, PlaceSummary]:
+        if self._city_places is None:
+            if not self.request.city:
+                raise ToolError("The trip has no city yet. Ask the traveller where they are going.")
+            try:
+                places = places_for_city(self.request.city)
+            except (UnsupportedCityError, PlacesUnavailableError) as error:
+                raise ToolError(str(error)) from error
+            self._city_places = {poi.id: place_summary(poi) for poi in places.pois}
+        return self._city_places
+
+    def place(self, poi_id: str) -> PlaceSummary:
+        known = self.city_places().get(poi_id) or self._found.get(poi_id)
+        if known is None:
+            raise ToolError(
+                f"Unknown poi_id {poi_id!r}. Use an id returned by find_places or shown in the plan."
+            )
+        return known
+
+    def _edit(self, **changes: Any) -> None:
+        self.request = self.request.model_copy(update=changes)
+        self.dirty = True
+        self.changed = True
+
+    def _keep_extra(self, place: PlaceSummary) -> None:
+        """A Google-found place travels with the request, like the UI's own places."""
+        if place.poi_id in self.city_places():
+            return
+        if all(p.poi_id != place.poi_id for p in self.request.extra_places):
+            self._edit(extra_places=[*self.request.extra_places, place])
+
+    # -- tools ---------------------------------------------------------------
+
+    def find_places(self, args: FindPlacesArgs) -> Dict[str, Any]:
+        candidates = {**self.city_places(), **self._found}
+        matches = _rank(candidates.values(), args.query)[: args.limit]
+        source = "city"
+        if not matches and google_places.is_available() and self.request.city:
+            try:
+                found = google_places.search_places(args.query, self.request.city)
+            except google_places.PlacesApiError as error:
+                raise ToolError(f"Google search failed: {error}") from error
+            for poi in found:
+                self._found[poi.id] = place_summary(poi)
+            matches = [self._found[poi.id] for poi in found][: args.limit]
+            source = "google"
+        scheduled = self._scheduled_days()
+        return {
+            "source": source,
+            "places": [_brief(place, scheduled.get(place.poi_id)) for place in matches],
+        }
+
+    def update_trip(self, args: UpdateTripArgs) -> Dict[str, Any]:
+        overrides = (self.request.overrides or PreferenceOverrides()).model_copy()
+        changes: Dict[str, Any] = {}
+        if args.days is not None:
+            changes["days"] = args.days
+        if args.stops_per_day is not None:
+            overrides.daily_intensity_cap = args.stops_per_day
+        if args.budget is not None:
+            overrides.budget_tier = args.budget
+        if args.day_start is not None:
+            overrides.day_start_minute = _minutes(args.day_start, "day_start")
+        if args.day_end is not None:
+            overrides.day_end_minute = _minutes(args.day_end, "day_end")
+        start = overrides.day_start_minute
+        end = overrides.day_end_minute
+        if start is not None and end is not None and end <= start:
+            raise ToolError("day_end must be after day_start")
+        if args.interests is not None:
+            unknown = [tag for tag in args.interests if tag not in KNOWN_TAGS]
+            if unknown:
+                raise ToolError(f"Unknown interests {unknown}. Use only: {', '.join(KNOWN_TAGS)}")
+            # Weight 2, the same as an interest picked in the filter row.
+            overrides.tag_weights = {tag: 2.0 for tag in args.interests}
+        self._edit(overrides=overrides, **changes)
+        return {"ok": True, "trip": self.state()}
+
+    def add_places(self, args: PlaceIdsArgs) -> Dict[str, Any]:
+        places = [self.place(poi_id) for poi_id in args.poi_ids]
+        for place in places:
+            self._keep_extra(place)
+        ids = [p.poi_id for p in places]
+        added = list(dict.fromkeys([*self.request.added, *ids]))
+        removed = [poi_id for poi_id in self.request.removed if poi_id not in ids]
+        self._edit(added=added, removed=removed)
+        return {"ok": True, "added": [p.name for p in places]}
+
+    def remove_places(self, args: PlaceIdsArgs) -> Dict[str, Any]:
+        names = [self.place(poi_id).name for poi_id in args.poi_ids]
+        ids = set(args.poi_ids)
+        self._edit(
+            removed=list(dict.fromkeys([*self.request.removed, *args.poi_ids])),
+            added=[poi_id for poi_id in self.request.added if poi_id not in ids],
+            bookings=[b for b in self.request.bookings if b.poi_id not in ids],
+            stay_minutes={k: v for k, v in self.request.stay_minutes.items() if k not in ids},
+            day_edits=[
+                edit.model_copy(update={
+                    "order": [p for p in edit.order if p not in ids],
+                    "pinned": [p for p in edit.pinned if p not in ids],
+                })
+                for edit in self.request.day_edits
+            ],
+        )
+        return {"ok": True, "removed": names}
+
+    def book(self, args: BookArgs) -> Dict[str, Any]:
+        place = self.place(args.poi_id)
+        if args.day > self.request.days:
+            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.")
+        minute = _minutes(args.time, "time")
+        self._keep_extra(place)
+        bookings = [b for b in self.request.bookings if b.poi_id != place.poi_id]
+        bookings.append(Booking(poi_id=place.poi_id, day_index=args.day, minute=minute))
+        added = list(dict.fromkeys([*self.request.added, place.poi_id]))
+        self._edit(bookings=bookings, added=added,
+                   removed=[p for p in self.request.removed if p != place.poi_id])
+        return {"ok": True, "booked": f"{place.name}, day {args.day} at {format_minutes(minute)}"}
+
+    def set_day_hours(self, args: DayHoursArgs) -> Dict[str, Any]:
+        if args.day > self.request.days:
+            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.")
+        start, end = _minutes(args.start, "start"), _minutes(args.end, "end")
+        if end <= start:
+            raise ToolError("end must be after start")
+        hours = [h for h in self.request.day_hours if h.day_index != args.day]
+        hours.append(DayHours(day_index=args.day, start_minute=start, end_minute=end))
+        self._edit(day_hours=sorted(hours, key=lambda h: h.day_index))
+        return {"ok": True, "day": args.day, "hours": f"{args.start}-{args.end}"}
+
+    def set_stay(self, args: StayArgs) -> Dict[str, Any]:
+        place = self.place(args.poi_id)
+        self._edit(stay_minutes={**self.request.stay_minutes, place.poi_id: args.minutes})
+        return {"ok": True, "stay": f"{place.name}: {args.minutes} min"}
+
+    def plan(self, _: NoArgs) -> Dict[str, Any]:
+        try:
+            self.itinerary = solve_request(self.request)
+        except (
+            PlanRequestError,
+            InsufficientCandidatesError,
+            InvalidOverridesError,
+            UnsupportedCityError,
+            PlacesUnavailableError,
+        ) as error:
+            raise ToolError(f"The planner could not solve this trip: {error}") from error
+        self.dirty = False
+        return plan_summary(self.itinerary)
+
+    # -- reading -------------------------------------------------------------
+
+    def _scheduled_days(self) -> Dict[str, int]:
+        if self.itinerary is None:
+            return {}
+        return {
+            stop.poi_id: day.day_index
+            for day in self.itinerary.day_plans
+            for stop in day.stops
+        }
+
+    def state(self) -> Dict[str, Any]:
+        """The constraints as they stand, in the units the tools take."""
+        r = self.request
+        o = r.overrides or PreferenceOverrides()
+        names = lambda ids: [self._name(i) for i in ids]  # noqa: E731
+        return {
+            "city": r.city,
+            "days": r.days,
+            "stops_per_day": o.daily_intensity_cap,
+            "budget": o.budget_tier,
+            "day_start": None if o.day_start_minute is None else format_minutes(o.day_start_minute),
+            "day_end": None if o.day_end_minute is None else format_minutes(o.day_end_minute),
+            "interests": sorted((o.tag_weights or {}).keys()),
+            "must_include": names(r.added),
+            "removed": names(r.removed),
+            "bookings": [
+                f"{self._name(b.poi_id)} ({b.poi_id}): day {b.day_index} at {format_minutes(b.minute)}"
+                for b in r.bookings
+            ],
+            "day_hours": [
+                f"day {h.day_index}: {format_minutes(h.start_minute)}-{format_minutes(h.end_minute)}"
+                for h in r.day_hours
+            ],
+            "stays": {self._name(k): v for k, v in r.stay_minutes.items()},
+            "hotel": r.hotel.name if r.hotel else None,
+        }
+
+    def _name(self, poi_id: str) -> str:
+        place = (self._city_places or {}).get(poi_id) or self._found.get(poi_id)
+        if place is not None:
+            return place.name
+        if self.itinerary is not None:
+            for day in self.itinerary.day_plans:
+                for stop in day.stops:
+                    if stop.poi_id == poi_id:
+                        return stop.name
+        return poi_id
+
+
+def plan_summary(itinerary: ItineraryResponse) -> Dict[str, Any]:
+    """The solve, compact enough to put in front of the model every step."""
+    days = []
+    for day in itinerary.day_plans:
+        entry: Dict[str, Any] = {
+            "day": day.day_index,
+            "area": day.district_label,
+            "stops": [
+                f"{s.arrival_time}-{s.departure_time} {s.name} ({s.poi_id})"
+                + (" [booked]" if s.booked else "")
+                + (f" [{s.meal}]" if s.meal else "")
+                for s in day.stops
+            ],
+        }
+        if day.route_title:
+            entry["route"] = day.route_title
+        if day.skipped:
+            entry["could_not_fit"] = [f"{s.name}: {s.reason}" for s in day.skipped]
+        if day.released_pins:
+            entry["released"] = [f"{p.name}: {p.reason}" for p in day.released_pins]
+        if day.notes:
+            entry["notes"] = day.notes
+        days.append(entry)
+    return {"days": days, "travel_times": itinerary.meta.travel_source}
+
+
+def _brief(place: PlaceSummary, day: Optional[int]) -> Dict[str, Any]:
+    brief: Dict[str, Any] = {
+        "poi_id": place.poi_id,
+        "name": place.name,
+        "category": place.category,
+        "district": place.district,
+        "hours": place.opening_hours + (" (estimated)" if place.hours_estimated else ""),
+    }
+    if place.rating is not None:
+        brief["rating"] = place.rating
+        brief["reviews"] = place.rating_count
+    brief["in_plan"] = f"day {day}" if day else "no"
+    return brief
+
+
+def _rank(places, query: str) -> List[PlaceSummary]:
+    """Places matching a query: name first, then category, tag and district.
+
+    Deliberately simple keyword matching over the city's own list. The model
+    is told to search in the places' language (English names), and a miss
+    falls through to Google search when a key is set.
+    """
+    needle = query.strip().lower()
+    words = [w for w in re.split(r"[\s,]+", needle) if len(w) > 1]
+    scored: List[Tuple[float, int, PlaceSummary]] = []
+    for place in places:
+        name = place.name.lower()
+        score = 0.0
+        if needle and needle in name:
+            score += 5
+        for word in words:
+            stem = word[:-1] if word.endswith("s") and len(word) > 3 else word
+            if stem in name:
+                score += 2
+            if stem in place.category.lower() or any(stem in tag for tag in place.tags):
+                score += 1
+            if stem in place.district.lower():
+                score += 1
+        if score > 0:
+            scored.append((score, place.rating_count or 0, place))
+    scored.sort(key=lambda item: (-item[0], -item[1]))
+    return [place for _, _, place in scored]
+
+
+# ---------------------------------------------------------------- the catalogue
+
+
+def _fn(name: str, description: str, properties: Dict[str, Any], required: List[str]) -> Dict[str, Any]:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": properties, "required": required,
+                           "additionalProperties": False},
+        },
+    }
+
+
+_IDS = {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 10,
+        "description": "poi_id values from find_places or the plan"}
+_TIME = {"type": "string", "description": "24-hour time, HH:MM"}
+
+TOOL_SPECS: List[Dict[str, Any]] = [
+    _fn("find_places",
+        "Search the trip city's places by name, kind or area. Search in English (place names "
+        "are in English), e.g. 'ramen', 'Shibuya', 'teamLab'. Returns poi_ids to use with other tools.",
+        {"query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 15}},
+        ["query"]),
+    _fn("update_trip",
+        "Change the whole trip's shape. Only send what changes. stops_per_day: Chill 3, Balanced 4, "
+        "Busy 6. interests replaces the current list.",
+        {"days": {"type": "integer", "minimum": 1, "maximum": MAX_DAYS},
+         "stops_per_day": {"type": "integer", "minimum": 1, "maximum": 12},
+         "budget": {"type": "string", "enum": ["free", "low", "medium", "high"]},
+         "day_start": _TIME, "day_end": _TIME,
+         "interests": {"type": "array", "items": {"type": "string", "enum": list(KNOWN_TAGS)}}},
+        []),
+    _fn("add_places", "Make sure these places are in the trip. The planner picks the day and time.",
+        {"poi_ids": _IDS}, ["poi_ids"]),
+    _fn("remove_places", "Take these places out of the trip.", {"poi_ids": _IDS}, ["poi_ids"]),
+    _fn("book", "Hold a place on a given day at a set arrival time (a ticket or reservation). "
+                "The rest of that day is planned around it.",
+        {"poi_id": {"type": "string"}, "day": {"type": "integer", "minimum": 1}, "time": _TIME},
+        ["poi_id", "day", "time"]),
+    _fn("set_day_hours", "Set when one day starts and ends, e.g. an arrival day from 15:00.",
+        {"day": {"type": "integer", "minimum": 1}, "start": _TIME, "end": _TIME},
+        ["day", "start", "end"]),
+    _fn("set_stay", "Set how long to stay at one place, in minutes.",
+        {"poi_id": {"type": "string"}, "minutes": {"type": "integer", "minimum": 15, "maximum": 600}},
+        ["poi_id", "minutes"]),
+    _fn("plan", "Run the planner on the trip as it now stands and see the days it builds, with "
+                "times and anything that could not fit. Call it after changing things and before "
+                "describing the result.", {}, []),
+]
+
+#: name -> (argument model, method)
+TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
+    "find_places": (FindPlacesArgs, TripSession.find_places),
+    "update_trip": (UpdateTripArgs, TripSession.update_trip),
+    "add_places": (PlaceIdsArgs, TripSession.add_places),
+    "remove_places": (PlaceIdsArgs, TripSession.remove_places),
+    "book": (BookArgs, TripSession.book),
+    "set_day_hours": (DayHoursArgs, TripSession.set_day_hours),
+    "set_stay": (StayArgs, TripSession.set_stay),
+    "plan": (NoArgs, TripSession.plan),
+}
+
+
+def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tuple[bool, Dict[str, Any]]:
+    """Call one tool. Never raises for a bad call: the error is the result."""
+    entry = TOOLS.get(name)
+    if entry is None:
+        return False, {"error": f"No tool named {name!r}. Tools: {', '.join(TOOLS)}"}
+    model, method = entry
+    try:
+        args = model.model_validate(arguments)
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc']) or 'arguments'}: {e['msg']}" for e in error.errors()
+        )
+        return False, {"error": f"Invalid arguments for {name}: {problems}"}
+    try:
+        return True, method(session, args)
+    except ToolError as error:
+        return False, {"error": str(error)}

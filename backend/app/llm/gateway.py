@@ -71,6 +71,7 @@ def chat(
     model: str,
     *,
     tools: Optional[List[Dict[str, Any]]] = None,
+    tool_choice: Optional[str] = None,
     response_format: Optional[Dict[str, Any]] = None,
     temperature: Optional[float] = None,
     max_tokens: Optional[int] = None,
@@ -83,6 +84,8 @@ def chat(
     payload: Dict[str, Any] = {"model": model, "messages": messages, "stream": False}
     if tools:
         payload["tools"] = tools
+    if tool_choice:
+        payload["tool_choice"] = tool_choice
     if response_format:
         payload["response_format"] = response_format
     if temperature is not None:

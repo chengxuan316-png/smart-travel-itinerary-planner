@@ -1,6 +1,9 @@
 from fastapi import APIRouter, HTTPException
 
+from app.agent import assistant
 from app.api.schemas import (
+    AgentRequest,
+    AgentResponse,
     ItineraryRequest,
     ItineraryResponse,
     PhotoResponse,
@@ -17,9 +20,11 @@ from app.day_routes import catalog as day_routes
 from app.guides import extract as guide_extract
 from app.guides import fetch as guide_fetch
 from app.guides import resolve as guide_resolve
+from app.llm import gateway
 from app.optimization.distance import haversine_km
 from app.optimization.clustering import InsufficientCandidatesError
-from app.optimization.pipeline import InvalidOverridesError, build_itinerary
+from app.api.planning import PlanRequestError, place_summary, solve_request
+from app.optimization.pipeline import InvalidOverridesError
 from app.places import google_photos, google_places, google_routes
 from app.places.provider import (
     PlacesUnavailableError,
@@ -39,35 +44,9 @@ def health() -> dict:
 def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
     """Solve an itinerary for a free-text request."""
     try:
-        route_days = []
-        if request.route_days:
-            if not request.city:
-                raise HTTPException(status_code=422, detail="Pick a city to use its routes.")
-            routes = day_routes.find(request.city, request.route_days, request.travel_mode)
-            missing = set(request.route_days) - {route.id for route in routes}
-            if missing:
-                raise HTTPException(
-                    status_code=422,
-                    detail="A route you picked is no longer available. Pick it again from the list.",
-                )
-            route_days = [route.day for route in routes]
-        return build_itinerary(
-            request.text,
-            request.days,
-            day_edits=request.day_edits,
-            city=request.city,
-            travel_mode=request.travel_mode,
-            overrides=request.overrides,
-            removed=request.removed,
-            added=request.added,
-            extra_places=request.extra_places,
-            route_days=route_days,
-            stay_minutes=request.stay_minutes,
-            bookings=request.bookings,
-            day_hours=request.day_hours,
-            hotel=request.hotel,
-            meals=request.meals,
-        )
+        return solve_request(request)
+    except PlanRequestError as error:
+        raise HTTPException(status_code=422, detail=str(error))
     except InsufficientCandidatesError as error:
         # The request is well-formed but unsatisfiable — the filters left
         # too few places to fill the requested days.
@@ -82,23 +61,35 @@ def create_itinerary(request: ItineraryRequest) -> ItineraryResponse:
         raise HTTPException(status_code=502, detail=str(error))
 
 
-def _summary(poi) -> PlaceSummary:
-    return PlaceSummary(
-        poi_id=poi.id,
-        name=poi.name,
-        lat=poi.lat,
-        lng=poi.lng,
-        category=poi.category,
-        district=poi.district,
-        opening_hours=poi.opening_hours,
-        hours_estimated=poi.hours_estimated,
-        price_tier=poi.price_tier,
-        tags=poi.tags,
-        google_place_id=poi.google_place_id,
-        rating=poi.rating,
-        rating_count=poi.rating_count,
-        avg_stay_minutes=poi.avg_stay_minutes,
-    )
+_summary = place_summary
+
+
+@router.post("/agent", response_model=AgentResponse)
+def ask_assistant(request: AgentRequest) -> AgentResponse:
+    """One message to the trip assistant: it edits the plan with tools and
+    the solver re-plans. Needs the LLM gateway."""
+    if not gateway.is_configured():
+        raise HTTPException(
+            status_code=422,
+            detail="The trip assistant needs the LLM gateway: set LLM_GATEWAY_URL and "
+                   "LLM_GATEWAY_KEY in backend/.env.",
+        )
+    if not request.plan.city:
+        raise HTTPException(status_code=422, detail="Pick a city before asking the assistant.")
+    try:
+        return assistant.run(request)
+    except gateway.GatewayAuthError:
+        raise HTTPException(status_code=502, detail="The LLM gateway rejected this app's key.")
+    except gateway.GatewayRateLimited as error:
+        raise HTTPException(status_code=429, detail=f"The assistant is rate limited: {error}")
+    except gateway.GatewayBadRequest as error:
+        # Most often a model without function calling behind AGENT_MODEL.
+        raise HTTPException(
+            status_code=502,
+            detail=f"The model refused the request ({error}). Its model needs function calling.",
+        )
+    except gateway.GatewayError as error:
+        raise HTTPException(status_code=502, detail=f"Could not reach the assistant: {error}")
 
 
 #: A guide's place farther than this from the city's places is somewhere else.

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
+import AssistantPanel from './components/AssistantPanel';
+import type { ChatEntry } from './components/AssistantPanel';
 import ExplorePanel from './components/ExplorePanel';
 import { interestCounts, mapPlaces, shownPlaces } from './data/explore';
 import FilterBar from './components/FilterBar';
@@ -7,7 +9,14 @@ import ItineraryPanel from './components/ItineraryPanel';
 import MapView from './components/MapView';
 import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
-import { ItineraryError, fetchCityPhoto, fetchItinerary, fetchPlaces, fetchRoutes } from './api/itineraryClient';
+import {
+  ItineraryError,
+  askAssistant,
+  fetchCityPhoto,
+  fetchItinerary,
+  fetchPlaces,
+  fetchRoutes,
+} from './api/itineraryClient';
 import RoutePanel from './components/RoutePanel';
 import GuideImportDialog from './components/GuideImportDialog';
 import PlacePhoto from './components/PlacePhoto';
@@ -22,7 +31,15 @@ import type {
   PlaceSummary,
   PlanRequest,
 } from './types/itinerary';
-import { DEFAULT_CHOICES, DEFAULT_CONTROLS, INTERESTS, controlsRequest, toOverrides } from './types/itinerary';
+import {
+  DEFAULT_CHOICES,
+  DEFAULT_CONTROLS,
+  INTERESTS,
+  choicesFromRequest,
+  controlsFromRequest,
+  controlsRequest,
+  toOverrides,
+} from './types/itinerary';
 import type { PlanControls } from './types/itinerary';
 
 /** Merge a rearranged day into the edits, keeping earlier pins on that day. */
@@ -84,6 +101,9 @@ export default function App() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedDay, setFocusedDay] = useState<number | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [chat, setChat] = useState<ChatEntry[]>([]);
+  const [isAsking, setIsAsking] = useState(false);
+  const [assistantError, setAssistantError] = useState<string | null>(null);
 
   const request = useRef<PlanRequest | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -195,6 +215,8 @@ export default function App() {
     setHearted(new Set());
     setOwnPlaces([]);
     setRouteDays([]);
+    setChat([]);
+    setAssistantError(null);
     // Stays, bookings, hours and the hotel belong to the old city; meal times carry over.
     setControls((c) => ({ ...DEFAULT_CONTROLS, meals: c.meals }));
     setPreview(null);
@@ -220,6 +242,52 @@ export default function App() {
       route_days: routeDays.slice(0, trip.days),
       ...controlsRequest(controls),
     });
+  }
+
+  /**
+   * Ask the assistant for a change in words. It edits the same plan request
+   * the buttons edit and the planner re-solves it; the app then adopts that
+   * request as its own, so the filter row, day controls and saved places all
+   * show what the assistant did, and the next tap starts from there.
+   */
+  async function ask(message: string) {
+    const current = request.current;
+    if (!current || isAsking) return;
+    const history = chat.map(({ role, content }) => ({ role, content }));
+    setChat((entries) => [...entries, { role: 'user', content: message }]);
+    setIsAsking(true);
+    setAssistantError(null);
+    controller.current?.abort(); // a re-plan in flight would overwrite what the assistant returns
+    try {
+      const response = await askAssistant(message, current, history);
+      setChat((entries) => [
+        ...entries,
+        {
+          role: 'assistant',
+          content: response.reply,
+          steps: response.steps,
+          cutShort: response.stop_reason === 'step_limit',
+        },
+      ]);
+      if (response.changed && response.itinerary) {
+        const plan = response.plan;
+        request.current = { ...plan, day_edits: withoutReleased(plan.day_edits, response.itinerary) };
+        setItinerary(response.itinerary);
+        setTrip((t) => ({ ...t, days: plan.days }));
+        setChoices((c) => choicesFromRequest(plan, c));
+        setControls((c) => controlsFromRequest(plan, c));
+        setHearted(new Set(plan.added));
+        setOwnPlaces(plan.extra_places);
+        setRouteDays(plan.route_days);
+        setNotice(null);
+      }
+    } catch (caught) {
+      setAssistantError(
+        caught instanceof ItineraryError ? caught.message : 'The assistant could not answer. Try again.',
+      );
+    } finally {
+      setIsAsking(false);
+    }
   }
 
   /** Change how the days run: stays, bookings, hours, hotel, meals. Re-plans a plan. */
@@ -498,6 +566,13 @@ export default function App() {
         <main className="results">
           <div className="results-list">
             {stage === 'plan' && itinerary ? (
+              <>
+              <AssistantPanel
+                entries={chat}
+                isAsking={isAsking}
+                error={assistantError}
+                onAsk={(message) => void ask(message)}
+              />
               <ItineraryPanel
                 controls={controls}
                 onControls={changeControls}
@@ -530,6 +605,7 @@ export default function App() {
                   setFocusedDay(null);
                 }}
               />
+              </>
             ) : (
               preview ? (
                 <RoutePanel

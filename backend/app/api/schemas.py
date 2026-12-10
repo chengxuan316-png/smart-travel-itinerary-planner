@@ -4,7 +4,7 @@ These are the wire contract with the frontend. `frontend/src/types/itinerary.ts`
 mirrors them.
 """
 
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from typing_extensions import Literal
 
@@ -420,3 +420,49 @@ class GuideResponse(BaseModel):
     guide_city: str = ""
     title: Optional[str] = None
     matches: List[GuideMatch]
+
+
+class AgentTurn(BaseModel):
+    """One earlier line of the conversation with the trip assistant."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
+class AgentRequest(BaseModel):
+    """A message to the trip assistant, with the trip as it stands.
+
+    The server keeps no conversation: the client sends the recent turns and
+    its current plan request each time, the same way `day_edits` travel.
+    """
+
+    message: str = Field(min_length=1, max_length=1000)
+    plan: ItineraryRequest
+    history: List[AgentTurn] = Field(default_factory=list, max_length=20)
+
+
+class AgentStep(BaseModel):
+    """One tool the assistant called, for the UI to show what it did."""
+
+    tool: str
+    arguments: Dict[str, Any] = Field(default_factory=dict)
+    ok: bool
+    summary: str
+
+
+class AgentResponse(BaseModel):
+    reply: str
+    #: The plan request after the assistant's changes. The client adopts it
+    #: as its own, so every later edit starts from what the assistant did.
+    plan: ItineraryRequest
+    #: The solve of `plan`; None only when it could not be solved.
+    itinerary: Optional[ItineraryResponse] = None
+    steps: List[AgentStep] = Field(default_factory=list)
+    changed: bool = False
+    #: "answered", or "step_limit" when it ran out of tool rounds.
+    stop_reason: str = "answered"
+    model: str
+    #: X-Request-Id of every gateway call, to find them in the gateway's logs.
+    gateway_request_ids: List[str] = Field(default_factory=list)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0

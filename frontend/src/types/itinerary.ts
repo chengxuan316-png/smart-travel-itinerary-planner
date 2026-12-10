@@ -490,3 +490,54 @@ export interface GuideResponse {
   title: string | null;
   matches: GuideMatch[];
 }
+
+/** One line of the conversation with the trip assistant. */
+export interface AgentTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** A tool the assistant used, as one readable line. */
+export interface AgentStep {
+  tool: string;
+  arguments: Record<string, unknown>;
+  ok: boolean;
+  summary: string;
+}
+
+export interface AgentResponse {
+  reply: string;
+  /** The plan request after the assistant's changes; the app adopts it. */
+  plan: PlanRequest;
+  itinerary: ItineraryResponse | null;
+  steps: AgentStep[];
+  changed: boolean;
+  stop_reason: 'answered' | 'step_limit';
+  model: string;
+  gateway_request_ids: string[];
+  prompt_tokens: number;
+  completion_tokens: number;
+}
+
+/** The filter row's choices as a plan request now holds them. */
+export function choicesFromRequest(request: PlanRequest, current: Choices): Choices {
+  const o = request.overrides ?? {};
+  return {
+    cap: o.daily_intensity_cap ?? current.cap,
+    budget: o.budget_tier ?? current.budget,
+    dayStart: o.day_start_minute ?? current.dayStart,
+    dayEnd: o.day_end_minute ?? current.dayEnd,
+    interests: o.tag_weights ? Object.keys(o.tag_weights) : current.interests,
+  };
+}
+
+/** The day controls as a plan request now holds them. */
+export function controlsFromRequest(request: PlanRequest, current: PlanControls): PlanControls {
+  return {
+    stays: request.stay_minutes ?? {},
+    bookings: request.bookings ?? [],
+    dayHours: request.day_hours ?? [],
+    hotel: request.hotel ?? null,
+    meals: request.meals ?? current.meals,
+  };
+}

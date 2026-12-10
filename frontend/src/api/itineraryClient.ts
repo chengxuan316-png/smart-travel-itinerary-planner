@@ -1,4 +1,6 @@
 import type {
+  AgentResponse,
+  AgentTurn,
   ItineraryResponse,
   PhotoResponse,
   PlanRequest,
@@ -119,5 +121,20 @@ export function readGuide(city: string, source: { text?: string; url?: string })
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ city, ...source }),
+  });
+}
+
+/** One message to the trip assistant, with the trip as it stands and the recent turns. */
+export function askAssistant(
+  message: string,
+  plan: PlanRequest,
+  history: AgentTurn[],
+  signal?: AbortSignal,
+): Promise<AgentResponse> {
+  return call<AgentResponse>('/api/agent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, plan, history }),
+    signal,
   });
 }
