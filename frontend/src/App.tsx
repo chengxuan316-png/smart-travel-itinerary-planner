@@ -128,10 +128,20 @@ export default function App() {
   const savedSeq = useRef(0);
   const saveLoop = useRef<Promise<void> | null>(null);
   const applyingRemote = useRef(false);
+  // Bumped on every city change. A reply, save or poll answered for an older
+  // city, or for a shared trip this page has since left, is dropped (stillOn).
+  const tripGeneration = useRef(0);
+  // The assistant's trace goes on the save that carries its change, and only
+  // that one: the edit number it was saved as, and the trace. traceNextSave
+  // hands the trace to the next scheduleSave, and is cleared right after.
+  const assistantSave = useRef<{ seq: number; traceparent: string } | null>(null);
+  const traceNextSave = useRef<string | null>(null);
   const saveTimer = useRef<number | null>(null);
   const noticeId = useRef(0);
   const [isAsking, setIsAsking] = useState(false);
   const [assistantError, setAssistantError] = useState<string | null>(null);
+  /** The model key is rate limited until then (ms since epoch); the panel counts down to it. */
+  const [assistantRetryAt, setAssistantRetryAt] = useState<number | null>(null);
 
   const request = useRef<PlanRequest | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -258,12 +268,28 @@ export default function App() {
     return editSeq.current > savedSeq.current;
   }
 
+  /**
+   * Whether the page is still on the shared trip a request was sent for: same
+   * city (no pickPlace since) and same trip. An answer for a trip the page has
+   * left must not be published, adopted or merged: publishing it would link
+   * the page back to the old trip, and the next edit would be saved there.
+   */
+  function stillOn(asked: Share, generation: number) {
+    const now = share.current;
+    return (
+      generation === tripGeneration.current && now !== null && now.tripId === asked.tripId && now.key === asked.key
+    );
+  }
+
   /** A local edit to the plan on screen: number it, and save it soon. Edits in
    *  quick succession (a drag, then a stay) go out together. */
   function scheduleSave() {
+    const trace = traceNextSave.current;
+    traceNextSave.current = null;
     const current = share.current;
     if (!current || current.role !== 'edit') return;
     editSeq.current += 1;
+    if (trace) assistantSave.current = { seq: editSeq.current, traceparent: trace };
     setSyncStatus('saving');
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
@@ -285,31 +311,48 @@ export default function App() {
     const loop = (async () => {
       while (share.current && share.current.role === 'edit' && hasUnsaved()) {
         const current = share.current;
+        const generation = tripGeneration.current;
         const sendSeq = editSeq.current;
         const sent = request.current;
         if (!sent) break;
+        // The assistant's trace, if this save is the first to include its change.
+        const traced = assistantSave.current;
+        const trace = traced && sendSeq >= traced.seq ? traced.traceparent : null;
         let saved;
         try {
-          saved = await saveTrip(current.tripId, current.key, sent, current.version, authorRef.current || 'Someone');
+          saved = await saveTrip(
+            current.tripId, current.key, sent, current.version, authorRef.current || 'Someone', trace,
+          );
         } catch {
+          if (!stillOn(current, generation)) break;
           setSyncStatus('error');
           await new Promise((resume) => window.setTimeout(resume, 3000));
           continue;
         }
-        publishShare({ ...current, version: saved.version });
+        // Answered for a trip this page has left (another city, or sharing
+        // stopped): not this page's to publish. The loop ends; the finally
+        // starts one for the current trip if it has edits to save.
+        if (!stillOn(current, generation)) break;
+        if (trace && assistantSave.current === traced) assistantSave.current = null;
         savedSeq.current = Math.max(savedSeq.current, sendSeq);
         noticeChanges(saved.theirs);
         addNotices(saved.conflicts.map((text) => ({ author: null, text, kind: 'conflict' as const })));
-        if (saved.merged) {
-          if (editSeq.current === sendSeq) {
-            // Nothing new here: show the trip as the server saved it.
-            await adoptRemote(saved.plan);
-          } else {
-            // Edited again while that was in flight: carry the newer edits
-            // over onto what was saved, so the next round neither undoes the
-            // others' edits nor drops this browser's.
-            await rebaseDraft(sent, saved.plan);
-          }
+        if (!saved.merged) {
+          publishShare({ ...current, version: saved.version });
+        } else if (editSeq.current === sendSeq) {
+          // Nothing new here: show the trip as the server saved it.
+          publishShare({ ...current, version: saved.version });
+          await adoptRemote(saved.plan);
+        } else {
+          // Edited again while that was in flight: carry the newer edits over
+          // onto what was saved. Only once that worked does the page move to
+          // the saved version. If it failed, the page stays on the version its
+          // draft was made on, so the next save is merged by the server, as
+          // this one was, instead of passing for an edit of the latest plan
+          // and overwriting the others' changes.
+          const carried = await rebaseDraft(sent, saved.plan, current, generation);
+          if (!stillOn(current, generation)) break;
+          if (carried) publishShare({ ...current, version: saved.version });
         }
       }
       if (share.current?.role === 'edit') setSyncStatus(hasUnsaved() ? 'saving' : 'saved');
@@ -322,17 +365,31 @@ export default function App() {
     return loop;
   }
 
-  /** The draft on screen, made on `base`, moved onto `saved`. */
-  async function rebaseDraft(base: PlanRequest, saved: PlanRequest) {
-    const draft = request.current;
-    if (!draft) return;
-    try {
-      const merged = await mergePlans(base, draft, saved, 'your change');
+  /**
+   * Move the draft on screen, made on `base`, onto `saved`. True once it is
+   * there; false if the merge failed or the page left the trip meanwhile.
+   * An edit made while the merge was in flight is not overwritten by its
+   * result: the merge is redone with the newer draft.
+   */
+  async function rebaseDraft(base: PlanRequest, saved: PlanRequest, asked: Share, generation: number) {
+    let draft = request.current;
+    while (draft) {
+      let merged;
+      try {
+        merged = await mergePlans(base, draft, saved, 'your change');
+      } catch {
+        return false;
+      }
+      if (!stillOn(asked, generation)) return false;
+      if (request.current !== draft) {
+        draft = request.current;
+        continue;
+      }
       addNotices(merged.conflicts.map((text) => ({ author: null, text, kind: 'conflict' as const })));
       await adoptRemote(merged.plan);
-    } catch {
-      // Without the merge the draft still saves next round; the server merges it.
+      return true;
     }
+    return false;
   }
 
   /** Put a plan request on screen as if it had been set here: the filters,
@@ -361,8 +418,10 @@ export default function App() {
   async function startSharing() {
     const plan = request.current;
     if (!plan) return;
+    const generation = tripGeneration.current;
     try {
       const created = await createTrip(plan, authorRef.current || 'Someone');
+      if (generation !== tripGeneration.current) return; // shared a city the page has left
       publishShare({
         tripId: created.trip_id,
         key: created.edit_key,
@@ -383,6 +442,7 @@ export default function App() {
   function stopSharing() {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
+    assistantSave.current = null;
     savedSeq.current = editSeq.current;
     publishShare(null);
     setSyncNotices([]);
@@ -413,9 +473,10 @@ export default function App() {
     const key = params.get('key');
     if (!tripId || !key) return;
     let live = true;
+    const generation = tripGeneration.current;
     openTrip(tripId, key)
       .then((state) => {
-        if (!live) return;
+        if (!live || generation !== tripGeneration.current) return; // another city was picked meanwhile
         publishShare({ tripId, key, role: state.role, viewKey: state.view_key, version: state.version });
         setSyncStatus('saved');
         void adoptRemote(state.plan);
@@ -437,10 +498,13 @@ export default function App() {
       const current = share.current;
       // Unsaved edits here are merged when they save; no need to pull first.
       if (!current || hasUnsaved() || saveLoop.current || applyingRemote.current) return;
+      const generation = tripGeneration.current;
       openTrip(current.tripId, current.key, current.version)
         .then((state) => {
           const now = share.current;
-          if (!now || state.version <= now.version || hasUnsaved() || saveLoop.current) return;
+          // A poll for a trip the page has left says nothing about this one.
+          if (!now || !stillOn(current, generation)) return;
+          if (state.version <= now.version || hasUnsaved() || saveLoop.current) return;
           publishShare({ ...now, version: state.version });
           noticeChanges(state.changes);
           void adoptRemote(state.plan);
@@ -452,6 +516,8 @@ export default function App() {
   }, [shareState?.tripId, shareState?.key]);
 
   function pickPlace(place: Place) {
+    tripGeneration.current += 1;
+    setIsAsking(false);
     // A new city starts over: its places, saves and plan are its own.
     controller.current?.abort();
     request.current = null;
@@ -517,12 +583,14 @@ export default function App() {
     // and is merged on top of whatever the page holds when it comes back.
     const base = request.current;
     if (!base || isAsking) return;
+    const generation = tripGeneration.current;
     const history = chat.map(({ role, content }) => ({ role, content }));
     setChat((entries) => [...entries, { role: 'user', content: message }]);
     setIsAsking(true);
     setAssistantError(null);
     try {
       const response = await askAssistant(message, base, history);
+      if (generation !== tripGeneration.current) return;
       const id = ++chatId.current;
       const entry: ChatEntry = {
         id,
@@ -540,16 +608,22 @@ export default function App() {
         previews.current.set(id, { base, plan: response.plan, itinerary: response.itinerary });
         return;
       }
-      const conflicts = await applyAssistantChange(base, response.plan, response.itinerary);
+      // Applied now, as part of this turn: its merge and save join the turn's trace.
+      const conflicts = await applyAssistantChange(base, response.plan, response.itinerary, response.traceparent);
       if (conflicts.length > 0) {
         setChat((entries) => entries.map((e) => (e.id === id ? { ...e, conflicts } : e)));
       }
     } catch (caught) {
+      if (generation !== tripGeneration.current) return;
       setAssistantError(
         caught instanceof ItineraryError ? caught.message : 'The assistant could not answer. Try again.',
       );
+      // The limit is on the gateway key, not the trip: the wait holds across a city change.
+      if (caught instanceof ItineraryError && caught.retryAfter) {
+        setAssistantRetryAt(Date.now() + caught.retryAfter * 1000);
+      }
     } finally {
-      setIsAsking(false);
+      if (generation === tripGeneration.current) setIsAsking(false);
     }
   }
 
@@ -567,6 +641,7 @@ export default function App() {
     base: PlanRequest,
     proposed: PlanRequest,
     solved: ItineraryResponse,
+    traceparent?: string | null,
   ): Promise<string[]> {
     const current = request.current;
     if (current === base) {
@@ -575,19 +650,39 @@ export default function App() {
       setItinerary(solved);
       adoptRequest(proposed);
       setNotice(null);
+      traceNextSave.current = traceparent ?? null;
       scheduleSave();
       return [];
     }
-    const merged = await mergePlans(base, proposed, current ?? base, "the assistant's change");
-    adoptRequest(merged.plan);
-    setNotice(null);
-    await solve(merged.plan); // a local edit: solve schedules the save
-    return merged.conflicts;
+    const generation = tripGeneration.current;
+    let draft = current;
+    while (draft && generation === tripGeneration.current) {
+      const merged = await mergePlans(base, proposed, draft, "the assistant's change", traceparent);
+      if (generation !== tripGeneration.current) return [];
+      if (request.current !== draft) {
+        // An edit arrived during the merge. Recompute against the latest draft.
+        draft = request.current;
+        continue;
+      }
+      adoptRequest(merged.plan);
+      setNotice(null);
+      // The save this solve schedules carries the trace; if the solve fails or
+      // is overtaken by an edit, no later save picks it up.
+      traceNextSave.current = traceparent ?? null;
+      try {
+        await solve(merged.plan);
+      } finally {
+        traceNextSave.current = null;
+      }
+      return merged.conflicts;
+    }
+    return [];
   }
 
   async function applyPreview(id: number) {
     const held = previews.current.get(id);
     if (!held) return;
+    const generation = tripGeneration.current;
     setChat((entries) => entries.map((e) => (e.id === id ? { ...e, preview: 'applying' } : e)));
     try {
       // Merged on the plan the preview was made on, so a teammate's edit
@@ -600,6 +695,7 @@ export default function App() {
         ),
       );
     } catch {
+      if (generation !== tripGeneration.current) return;
       setChat((entries) => entries.map((e) => (e.id === id ? { ...e, preview: 'open' } : e)));
       setAssistantError('Could not use that plan. Try again.');
     }
@@ -908,6 +1004,11 @@ export default function App() {
                     entries={chat}
                     isAsking={isAsking}
                     error={assistantError}
+                    retryAt={assistantRetryAt}
+                    onRetryReady={() => {
+                      setAssistantRetryAt(null);
+                      setAssistantError(null);
+                    }}
                     onAsk={(message) => void ask(message)}
                     onApplyPreview={(index) => void applyPreview(index)}
                     onDismissPreview={dismissPreview}

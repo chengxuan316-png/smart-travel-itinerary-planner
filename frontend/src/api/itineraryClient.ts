@@ -157,6 +157,15 @@ export function askAssistant(
   });
 }
 
+/**
+ * A request that belongs to an assistant turn (the merge or save of its change)
+ * sends the turn's `traceparent`, so it shows up in the same trace. The caller
+ * decides which requests those are; nothing is remembered here.
+ */
+function traceHeader(traceparent?: string | null): Record<string, string> {
+  return traceparent ? { traceparent } : {};
+}
+
 // ---------------------------------------------------------------- shared trips
 
 export function createTrip(plan: PlanRequest, author: string): Promise<TripCreated> {
@@ -180,10 +189,11 @@ export function saveTrip(
   plan: PlanRequest,
   baseVersion: number,
   author: string,
+  traceparent?: string | null,
 ): Promise<TripSaved> {
   return call<TripSaved>(`/api/trips/${encodeURIComponent(tripId)}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'X-Trip-Key': key },
+    headers: { 'Content-Type': 'application/json', 'X-Trip-Key': key, ...traceHeader(traceparent) },
     body: JSON.stringify({ plan, base_version: baseVersion, author }),
   });
 }
@@ -194,10 +204,11 @@ export function mergePlans(
   mine: PlanRequest,
   theirs: PlanRequest,
   whose: 'your change' | "the assistant's change",
+  traceparent?: string | null,
 ): Promise<PlanMerged> {
   return call<PlanMerged>('/api/plans/merge', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...traceHeader(traceparent) },
     body: JSON.stringify({ base, mine, theirs, whose }),
   });
 }
