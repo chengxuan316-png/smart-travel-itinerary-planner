@@ -6,6 +6,7 @@ that does not exist, so a key cannot be probed for.
 """
 
 import hmac
+import sqlite3
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -17,7 +18,6 @@ EDIT = "edit"
 VIEW = "view"
 #: Rounds of read-merge-write before giving up: each lost round means another
 #: save landed in between, which several times in a row is very unlikely.
-SAVE_ATTEMPTS = 5
 
 
 class TripNotFound(Exception):
@@ -69,34 +69,38 @@ def save(trip_id: str, key: str, base_version: int, plan: ItineraryRequest, auth
         raise TripReadOnly()
     mine = _dump(plan)
 
-    for _ in range(SAVE_ATTEMPTS):
-        trip = store.get(trip_id)
-        if base_version < 1 or base_version > trip.version:
-            raise TripConflict(f"Version {base_version} is not a version of this trip.")
-        current = store.version(trip_id, trip.version)
-        names = _names(current.plan, mine)
+    # Read, merge and write under the write lock: savers queue instead of racing,
+    # so an edit that merges cleanly is never turned away for losing a race.
+    try:
+        with store.write_lock():
+            trip = store.get(trip_id)
+            if base_version < 1 or base_version > trip.version:
+                raise TripConflict(f"Version {base_version} is not a version of this trip.")
+            current = store.version(trip_id, trip.version)
+            names = _names(current.plan, mine)
 
-        if base_version == trip.version:
-            merged, clashes, theirs = mine, [], []
-        else:
-            base = store.version(trip_id, base_version)
-            merged, clashes = merge.three_way(base.plan, mine, current.plan)
-            theirs = [
-                {"version": v.version, "author": v.author, "changes": v.changes}
-                for v in store.since(trip_id, base_version)
-            ]
+            if base_version == trip.version:
+                merged, clashes, theirs = mine, [], []
+            else:
+                base = store.version(trip_id, base_version)
+                merged, clashes = merge.three_way(base.plan, mine, current.plan)
+                theirs = [
+                    {"version": v.version, "author": v.author, "changes": v.changes}
+                    for v in store.since(trip_id, base_version)
+                ]
 
-        changes = merge.describe(current.plan, merged, names)
-        conflicts = [merge.describe_conflict(f, k, names, kept=merged) for f, k in clashes]
-        if not changes:
-            # Nothing new (the same plan saved twice, or every change lost a conflict).
-            return Saved(trip.version, current.plan, base_version != trip.version, theirs, conflicts)
+            changes = merge.describe(current.plan, merged, names)
+            conflicts = [merge.describe_conflict(f, k, names, kept=merged) for f, k in clashes]
+            if not changes:
+                # Nothing new (the same plan saved twice, or every change lost a conflict).
+                return Saved(trip.version, current.plan, base_version != trip.version, theirs, conflicts)
 
-        new_version = store.save_if_current(trip_id, trip.version, merged, author, changes)
-        if new_version is not None:
-            return Saved(new_version, merged, base_version != trip.version, theirs, conflicts)
-        # Someone saved between our read and our write: read again and re-merge.
-    raise TripConflict("The trip is being edited too quickly to save. Try again.")
+            new_version = store.save_if_current(trip_id, trip.version, merged, author, changes)
+            if new_version is not None:
+                return Saved(new_version, merged, base_version != trip.version, theirs, conflicts)
+            raise TripConflict("The trip changed while saving. Try again.")  # cannot happen under the lock
+    except sqlite3.OperationalError as error:  # waited the whole connection timeout for the lock
+        raise TripConflict("The trip is being edited too quickly to save. Try again.") from error
 
 
 def changes_since(trip_id: str, key: str, version: int):

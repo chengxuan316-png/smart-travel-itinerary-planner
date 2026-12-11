@@ -1,6 +1,8 @@
 """Shared trips: keys, versions, merging concurrent edits, catching up."""
 
 import pytest
+
+from app.config import settings
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -174,26 +176,37 @@ def test_a_real_conflict_is_reported_not_overwritten(client):
     assert saved["version"] == 2  # Bo's save changed nothing else, so no new version
 
 
-def test_a_lost_race_is_retried_with_a_fresh_merge(client, monkeypatch):
+def test_a_save_waits_for_a_writer_holding_the_lock_then_merges_on_top(client):
+    """Bo starts saving while Ann's save holds the write lock. Bo waits rather
+    than failing, then merges against Ann's version, not the one he started from."""
+    import threading
+
     trip = create(client)
-    real = store.save_if_current
-    calls = {"n": 0}
+    ann_has_lock, let_ann_finish = threading.Event(), threading.Event()
 
-    def racy(trip_id, expected, plan_, author, changes):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            # Another save lands between this one's read and its write.
-            ann = {**store.version(trip_id, expected).plan, "added": ["meiji-shrine"]}
-            real(trip_id, expected, ann, "Ann", ["added Meiji Shrine"])
-            return None
-        return real(trip_id, expected, plan_, author, changes)
+    def ann():
+        with store.write_lock():
+            current = store.version(trip["trip_id"], 1).plan
+            store.save_if_current(trip["trip_id"], 1, {**current, "added": ["meiji-shrine"]}, "Ann",
+                                  ["added Meiji Shrine"])
+            ann_has_lock.set()
+            let_ann_finish.wait(5)
 
-    monkeypatch.setattr(store, "save_if_current", racy)
+    writer = threading.Thread(target=ann)
+    writer.start()
+    ann_has_lock.wait(5)
+    bo = {}
+    saving = threading.Thread(target=lambda: bo.update(
+        put(client, trip, trip["edit_key"], 1, "Bo", removed=["senso-ji"]).json()))
+    saving.start()
+    saving.join(0.3)
+    assert saving.is_alive()  # waiting for Ann's lock, not failing
+    let_ann_finish.set()
+    writer.join(5)
+    saving.join(5)
 
-    saved = put(client, trip, trip["edit_key"], 1, "Bo", removed=["senso-ji"]).json()
-
-    assert saved["version"] == 3
-    assert saved["plan"]["added"] == ["meiji-shrine"] and saved["plan"]["removed"] == ["senso-ji"]
+    assert bo["version"] == 3
+    assert bo["plan"]["added"] == ["meiji-shrine"] and bo["plan"]["removed"] == ["senso-ji"]
 
 
 def test_an_unknown_base_version_is_refused(client):
@@ -220,6 +233,29 @@ def test_concurrent_saves_from_threads_all_land(client):
     assert sorted(state["plan"]["added"]) == sorted(places)
     assert state["version"] == 7
 
+
+
+def test_twenty_people_saving_at_once_all_land(client):
+    """Savers queue for the write lock: none is turned away for losing a race.
+    (The optimistic version of this, with five retries, lost about one save in
+    five runs with only six writers.)"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.models.poi import load_pois
+
+    trip = create(client)
+    places = [p.id for p in load_pois(settings.poi_data_path)][:20]
+
+    def save_one(poi):
+        return put(client, trip, trip["edit_key"], 1, poi, added=[poi]).status_code
+
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        codes = list(pool.map(save_one, places))
+
+    assert codes == [200] * 20
+    state = client.get(f"/api/trips/{trip['trip_id']}", headers={"X-Trip-Key": trip["edit_key"]}).json()
+    assert sorted(state["plan"]["added"]) == sorted(places)
+    assert state["version"] == 21
 
 
 def test_a_booking_conflict_says_which_time_was_kept(client):

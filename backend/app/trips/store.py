@@ -6,11 +6,13 @@ they changed. Old versions are kept because merging an edit made on an old
 version needs that version as its base, and because "what changed since
 version 7" is how the others find out.
 
-Saving is compare-and-set: a version is written only if the trip is still
-at the version the writer read, checked and written in one transaction. Two
-saves racing on the same version cannot both win; the loser re-reads and
-merges (see `service.save`). That is the optimistic lock, held in the
-database rather than in this process, so it holds across workers too.
+Saving takes the database's write lock first (`write_lock`), then reads the
+current version, merges and writes, all in that one transaction. Writers
+queue for the lock instead of racing: an earlier version of this was
+optimistic (read, merge, compare-and-set, retry up to five times), and with
+six people saving at once one of them could lose every retry and get a 409
+for edits that merged cleanly. The lock is SQLite's own, on the file, so it
+holds across workers too. Readers are not blocked (WAL).
 
 Python's own sqlite3: one file, no server, no new dependency.
 """
@@ -18,6 +20,7 @@ Python's own sqlite3: one file, no server, no new dependency.
 import json
 import secrets
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -65,8 +68,22 @@ class Version:
     created_at: float
 
 
+_held = threading.local()
+
+
 @contextmanager
 def _connect() -> Iterator[sqlite3.Connection]:
+    held = getattr(_held, "connection", None)
+    if held is not None:
+        # inside write_lock: every read and write goes through its transaction
+        yield held
+        return
+    with _open() as connection:
+        yield connection
+
+
+@contextmanager
+def _open() -> Iterator[sqlite3.Connection]:
     path = Path(settings.trips_db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # isolation_level=None: transactions are begun explicitly, so a save's
@@ -78,6 +95,24 @@ def _connect() -> Iterator[sqlite3.Connection]:
         yield connection
     finally:
         connection.close()
+
+
+@contextmanager
+def write_lock() -> Iterator[None]:
+    """Hold the database's write lock for the block: reads inside see the latest
+    committed state and nobody else can write until the block ends. Waits up to
+    the connection timeout for the lock; raises sqlite3.OperationalError after."""
+    with _open() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        _held.connection = connection
+        try:
+            yield
+            connection.execute("COMMIT")
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+        finally:
+            _held.connection = None
 
 
 def create(plan: dict, author: str, changes: List[str]) -> Trip:
@@ -137,11 +172,14 @@ def save_if_current(trip_id: str, expected: int, plan: dict, author: str, change
     Returns the new version number, or None if someone saved first.
     """
     now = time.time()
+    locked = getattr(_held, "connection", None) is not None
     with _connect() as db:
-        db.execute("BEGIN IMMEDIATE")  # takes the write lock before reading
+        if not locked:
+            db.execute("BEGIN IMMEDIATE")  # takes the write lock before reading
         row = db.execute("SELECT version FROM trips WHERE id = ?", (trip_id,)).fetchone()
         if row is None or row[0] != expected:
-            db.execute("ROLLBACK")
+            if not locked:
+                db.execute("ROLLBACK")
             return None
         new = expected + 1
         db.execute(
@@ -149,7 +187,8 @@ def save_if_current(trip_id: str, expected: int, plan: dict, author: str, change
             (trip_id, new, json.dumps(plan), author, json.dumps(changes), now),
         )
         db.execute("UPDATE trips SET version = ?, updated_at = ? WHERE id = ?", (new, now, trip_id))
-        db.execute("COMMIT")
+        if not locked:
+            db.execute("COMMIT")
     return new
 
 
