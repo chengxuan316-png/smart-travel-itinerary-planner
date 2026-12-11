@@ -211,3 +211,27 @@ def test_more_food_accepts_either_reasonable_answer(scripted):
 def test_changing_only_the_days_is_not_collateral(scripted):
     attempt = scripted("more-days", tools(call("update_trip", {"days": 3})), answer("改成三天了。"))
     assert attempt.passed, attempt.failures
+
+
+def test_a_reply_naming_a_place_it_was_never_shown_is_flagged(scripted):
+    attempt = scripted("multi-swap-place",
+                       tools(call("remove_places", {"poi_ids": ["yoyogi-park"]}),
+                             call("move_to_day", {"poi_ids": ["ueno-park"], "day": 1}, "c2")),
+                       answer("已把代代木公园换成上野公园。中目黑一带的行程已经不在计划里了。"))
+    assert attempt.ungrounded == ["outside:nakameguro"]
+
+
+def test_places_from_the_plan_the_request_or_a_search_are_grounded(scripted):
+    attempt = scripted("add-by-kind",
+                       tools(call("find_places", {"query": "observatory"})),
+                       tools(call("add_places", {"poi_ids": ["shibuya-sky"]}, "c2")),
+                       answer("加了涩谷 Sky；也可以换成东京都厅展望台。浅草那天不变。"))
+    assert attempt.ungrounded == []
+
+
+def test_the_report_counts_ungrounded_replies():
+    attempts = [eval_agent.Attempt("a", "move", 1, True, [], [], 1.0, reply="去中目黑", ungrounded=["outside:nakameguro"]),
+                eval_agent.Attempt("b", "move", 1, True, [], [], 1.0)]
+    report = eval_agent.summarise(attempts, "m", 1)
+    assert "never shown: 1/2" in report
+    assert "outside:nakameguro" in report

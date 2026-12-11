@@ -27,6 +27,7 @@ import argparse
 import json
 import statistics
 import sys
+import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -48,6 +49,7 @@ from app.llm import gateway  # noqa: E402
 from app.models.poi import load_pois  # noqa: E402
 
 CASES_PATH = ROOT / "evals" / "agent_cases.json"
+PLACE_NAMES = json.loads((ROOT / "evals" / "place_names.json").read_text())["places"]
 RESULTS_DIR = ROOT / "evals" / "results"
 
 
@@ -316,6 +318,37 @@ class Attempt:
     preview: bool = False
     gateway_request_ids: List[str] = field(default_factory=list)
     error: str = ""
+    ungrounded: List[str] = field(default_factory=list)  # places the reply names but the model was never shown
+
+
+# Everything the model was sent during the current attempt, per worker thread.
+_SEEN = threading.local()
+
+
+def _recording(chat: Callable[..., Any]) -> Callable[..., Any]:
+    def call(messages, *args, **kwargs):
+        if getattr(_SEEN, "texts", None) is not None:
+            _SEEN.texts.append(json.dumps(messages, ensure_ascii=False))
+        return chat(messages, *args, **kwargs)
+    return call
+
+
+def ungrounded_places(reply: str, seen: str) -> List[str]:
+    """Places the reply names that appear nowhere in what the model was given.
+
+    Deterministic, and only as good as evals/place_names.json: it catches a
+    made-up neighbourhood or landmark that is in the table, not one that is not.
+    """
+    reply_l, seen_l = reply.lower(), seen.lower()
+    found = []
+    for key, names in PLACE_NAMES.items():
+        if not any(n.lower() in reply_l for n in names):
+            continue
+        poi_id = key if ":" not in key else None
+        if any(n.lower() in seen_l for n in names) or (poi_id and poi_id in seen_l):
+            continue
+        found.append(key)
+    return found
 
 
 _BASELINES: Dict[str, Dict[int, List[str]]] = {}
@@ -334,12 +367,15 @@ def run_case(case: Dict[str, Any], run: int, runner: Callable[[AgentRequest], Ag
     request = AgentRequest(message=case["message"], plan=start, history=case.get("history", []),
                            mode=case.get("mode", "auto"))
     began = time.perf_counter()
+    _SEEN.texts = []
     try:
         response = runner(request)
     except Exception as error:
         return Attempt(case["id"], case["category"], run, False, [{"check": "call", "detail": repr(error)}],
                        ["error"], time.perf_counter() - began, error=f"{type(error).__name__}: {error}")
     seconds = time.perf_counter() - began
+    seen = " ".join(_SEEN.texts) + " " + request.message + " " + " ".join(t.content for t in request.history)
+    _SEEN.texts = None
     checks = judge(Context(case, start, baseline(start), response))
     failures = [c for c in checks if not c.ok]
     return Attempt(
@@ -350,6 +386,7 @@ def run_case(case: Dict[str, Any], run: int, runner: Callable[[AgentRequest], Ag
         completion_tokens=response.completion_tokens, tool_errors=sum(1 for s in response.steps if not s.ok),
         steps=[{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, "summary": s.summary} for s in response.steps],
         reply=response.reply, preview=response.preview, gateway_request_ids=list(response.gateway_request_ids),
+        ungrounded=ungrounded_places(response.reply, seen),
     )
 
 
@@ -364,6 +401,8 @@ def evaluate(cases: List[Dict[str, Any]], repeat: int, workers: int,
         baseline(ItineraryRequest(**{"city": "Tokyo", **case.get("plan", {})}))
     jobs = [(case, r) for r in range(1, repeat + 1) for case in cases]
     state = {"errors_in_a_row": 0, "any_worked": False, "aborted": None}
+    original_chat = gateway.chat
+    gateway.chat = _recording(original_chat)
 
     def one(job):
         case, run = job
@@ -381,8 +420,11 @@ def evaluate(cases: List[Dict[str, Any]], repeat: int, workers: int,
             state["any_worked"] = True
         return attempt
 
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        attempts = list(pool.map(one, jobs))
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            attempts = list(pool.map(one, jobs))
+    finally:
+        gateway.chat = original_chat
     if state["aborted"]:
         print(f"Stopped early: {state['aborted']}", file=sys.stderr)
     return attempts
@@ -409,6 +451,10 @@ def summarise(attempts: List[Attempt], model: str, repeat: int) -> str:
     stable = [case for case, runs in _by_case(attempts).items() if all(a.passed for a in runs)]
     if repeat > 1:
         lines.append(f"Cases passing every run: {len(stable)}/{len(_by_case(attempts))}")
+    if judged:
+        flagged = [a for a in judged if a.ungrounded]
+        lines.append(f"Replies naming a place the model was never shown: {len(flagged)}/{len(judged)} "
+                     "(not part of the pass rate)")
     ok = [a for a in attempts if not a.error]
     if ok:
         lines.append(f"Median {statistics.median(a.seconds for a in ok):.1f}s, "
@@ -424,6 +470,11 @@ def summarise(attempts: List[Attempt], model: str, repeat: int) -> str:
     if labels:
         lines += ["", "| Failure kind | Attempts |", "|---|---|"]
         lines += [f"| {label} | {n} |" for label, n in labels.most_common()]
+    flagged = [a for a in judged if a.ungrounded]
+    if flagged:
+        lines += ["", "## Replies naming places the model was never shown", ""]
+        for a in flagged:
+            lines.append(f"- {a.case} (run {a.run}): {', '.join(a.ungrounded)} — {a.reply[:160]!r}")
     failed = [a for a in judged if not a.passed]
     if failed:
         lines += ["", "## Failures", ""]
