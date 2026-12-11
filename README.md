@@ -134,7 +134,7 @@ message ─► model (via the LLM gateway) ─► tools ─► plan request ─�
   the same plan request the buttons change; `plan` runs the solver and returns its days. So
   every time the assistant states came from OR-Tools, and it can do nothing a traveller
   could not do by tapping.
-- **Bounded**: at most `AGENT_MAX_STEPS` (6) tool rounds per message. When they run out,
+- **Bounded**: at most `AGENT_MAX_STEPS` (8) tool rounds per message. When they run out,
   one last call with `tool_choice: none` makes the model say where it got to.
 - **Errors are data**: a made-up id or an impossible time comes back to the model as an
   error it can correct on its next step, not as a crash.

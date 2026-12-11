@@ -39,7 +39,11 @@ class Settings(BaseSettings):
     agent_model: Optional[str] = None
     #: Tool-calling rounds per message before the assistant has to stop.
     #: Bounds both latency and spend if the model loops.
-    agent_max_steps: int = 6
+    # Tool rounds per message. 6 was too tight for compound requests ("add a night
+    # view and book it for the evening" needs find, add, plan, book, plan): the agent
+    # eval saw deepseek-flash run out on those while getting the plan right. 8 lets
+    # them finish; simple requests stop well before either limit (median ~3 calls).
+    agent_max_steps: int = 8
 
     #: Enables real walking times from the Mapbox Matrix API. Without it the
     #: planner falls back to estimating from straight-line distance.
