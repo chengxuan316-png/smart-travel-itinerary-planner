@@ -520,7 +520,8 @@ def retry_rate_limits(chat: Callable[..., Any], attempts: int = 6, first_wait: f
                 if attempt == attempts - 1 or is_fatal(error):
                     raise
                 RETRIES["rate_limited"] += 1
-                time.sleep(wait)
+                # the gateway says when a retry would pass; otherwise back off
+                time.sleep(getattr(error, "retry_after", None) or wait)
                 wait = min(wait * 2, 60)
     return call
 
@@ -565,6 +566,7 @@ def main() -> None:
         settings.agent_model = args.model
     model = settings.agent_model or settings.llm_model
     settings.google_places_api_key = None   # the curated dataset only: repeatable, no Places bill
+    settings.llm_gateway_client = "travel-eval"  # so the gateway can tell eval traffic from the web app's
     settings.mapbox_token = None
 
     cases = json.loads(CASES_PATH.read_text())["cases"]

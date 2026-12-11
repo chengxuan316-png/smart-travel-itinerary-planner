@@ -81,8 +81,14 @@ def ask_assistant(request: AgentRequest) -> AgentResponse:
     except gateway.GatewayAuthError:
         raise HTTPException(status_code=502, detail="The LLM gateway rejected this app's key.")
     except gateway.GatewayRateLimited as error:
-        raise HTTPException(status_code=429, detail=f"The assistant is rate limited: {error}")
+        raise _rate_limited(error)
     except gateway.GatewayBadRequest as error:
+        if error.code == "request_exceeds_rate_limit":
+            raise HTTPException(
+                status_code=400,
+                detail="This request is too large for the assistant's per-minute token limit. "
+                       "Try a shorter conversation or ask for less at once.",
+            )
         # Most often a model without function calling behind AGENT_MODEL.
         raise HTTPException(
             status_code=502,
@@ -247,3 +253,26 @@ def transit(
     if route is None:
         raise HTTPException(status_code=404, detail="Google has no transit route for this hop.")
     return TransitRoute(**route)
+
+
+def _rate_limited(error: gateway.GatewayRateLimited) -> HTTPException:
+    """A 429 the page can act on: how long to wait, or that waiting will not help.
+
+    The wait goes in the body as well as the header: the page runs on another
+    origin and cannot read Retry-After unless CORS exposes it.
+    """
+    if error.out_of_credit:
+        return HTTPException(status_code=429, detail={
+            "message": "The assistant's gateway key is out of credit. Top it up to keep using the assistant.",
+            "retry_after": None,
+        })
+    wait = error.retry_after
+    return HTTPException(
+        status_code=429,
+        detail={
+            "message": "The assistant is busy right now (too many requests on its key)."
+                       + (f" Try again in {wait} s." if wait else " Try again shortly."),
+            "retry_after": wait,
+        },
+        headers={"Retry-After": str(wait)} if wait else None,
+    )

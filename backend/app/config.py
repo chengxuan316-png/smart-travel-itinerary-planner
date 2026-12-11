@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     llm_gateway_url: Optional[str] = None
     #: A virtual key issued by the gateway (sk-gw-...), not a provider key.
     llm_gateway_key: Optional[str] = None
+    #: Sent as X-Gateway-Client so the gateway can tell this app's calls apart
+    #: from other users of the same key (the eval script sends travel-eval).
+    llm_gateway_client: str = "travel-web"
     #: Model alias as configured in the gateway, for parsing and guides.
     llm_model: str = "deepseek-flash"
     #: Model for the trip assistant. It calls tools, so it must support

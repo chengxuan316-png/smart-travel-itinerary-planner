@@ -233,9 +233,9 @@ def test_route_needs_the_gateway():
     assert "LLM_GATEWAY_URL" in response.json()["detail"]
 
 
-def test_route_passes_a_rate_limit_through(model, monkeypatch):
+def test_a_rate_limit_tells_the_page_how_long_to_wait(model, monkeypatch):
     def limited(*args, **kwargs):
-        raise gateway.GatewayRateLimited("429: Rate limit reached for tokens", 429)
+        raise gateway.GatewayRateLimited("429: Rate limit reached for requests", 429, "rate_limit_exceeded", 12)
 
     monkeypatch.setattr(gateway, "chat", limited)
     client = TestClient(app)
@@ -243,7 +243,33 @@ def test_route_passes_a_rate_limit_through(model, monkeypatch):
     response = client.post("/api/agent", json={"message": "hi", "plan": {"days": 2, "city": "Tokyo"}})
 
     assert response.status_code == 429
-    assert "Rate limit reached" in response.json()["detail"]
+    assert response.json()["detail"]["retry_after"] == 12
+    assert "12 s" in response.json()["detail"]["message"]
+    assert response.headers["retry-after"] == "12"
+
+
+def test_out_of_credit_says_waiting_will_not_help(model, monkeypatch):
+    def broke(*args, **kwargs):
+        raise gateway.GatewayRateLimited("429: You exceeded your current quota", 429, "insufficient_quota", None)
+
+    monkeypatch.setattr(gateway, "chat", broke)
+    response = TestClient(app).post("/api/agent", json={"message": "hi", "plan": {"days": 2, "city": "Tokyo"}})
+
+    assert response.status_code == 429
+    assert response.json()["detail"]["retry_after"] is None
+    assert "out of credit" in response.json()["detail"]["message"]
+    assert "retry-after" not in response.headers
+
+
+def test_a_request_too_big_for_the_token_limit_is_explained(model, monkeypatch):
+    def too_big(*args, **kwargs):
+        raise gateway.GatewayBadRequest("400: needs more tokens", 400, "request_exceeds_rate_limit")
+
+    monkeypatch.setattr(gateway, "chat", too_big)
+    response = TestClient(app).post("/api/agent", json={"message": "hi", "plan": {"days": 2, "city": "Tokyo"}})
+
+    assert response.status_code == 400
+    assert "per-minute token limit" in response.json()["detail"]
 
 
 def test_route_returns_the_new_plan_and_its_solve(model):

@@ -169,3 +169,30 @@ def test_guide_rate_limit_says_so(fake_gateway):
 
     with pytest.raises(extract.GuideUnavailableError, match="rate limiting"):
         extract.read_guide("anything")
+
+
+def test_a_rate_limit_carries_the_wait_and_the_reason(fake_gateway):
+    fake_gateway["reply"] = httpx.Response(
+        429, headers={"Retry-After": "17"},
+        json={"error": {"message": "Rate limit reached for requests per minute. Limit: 60. Retry in 17s.",
+                        "code": "rate_limit_exceeded"}})
+
+    with pytest.raises(gateway.GatewayRateLimited) as caught:
+        gateway.chat([{"role": "user", "content": "hi"}], "m")
+
+    assert caught.value.retry_after == 17
+    assert not caught.value.out_of_credit
+    fake_gateway["reply"] = httpx.Response(429, json={"error": {"message": "quota", "code": "insufficient_quota"}})
+    with pytest.raises(gateway.GatewayRateLimited) as caught:
+        gateway.chat([{"role": "user", "content": "hi"}], "m")
+    assert caught.value.out_of_credit and caught.value.retry_after is None
+
+
+def test_every_call_says_which_client_sent_it(fake_gateway, monkeypatch):
+    fake_gateway["reply"] = completion("hi")
+    gateway.chat([{"role": "user", "content": "hi"}], "m")
+    assert fake_gateway["requests"][-1].headers["x-gateway-client"] == "travel-web"
+
+    monkeypatch.setattr(settings, "llm_gateway_client", "travel-eval")
+    gateway.chat([{"role": "user", "content": "hi"}], "m")
+    assert fake_gateway["requests"][-1].headers["x-gateway-client"] == "travel-eval"

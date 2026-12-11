@@ -25,9 +25,11 @@ from app.config import settings
 class GatewayError(Exception):
     """The gateway could not give an answer. Subclasses say why."""
 
-    def __init__(self, message: str, status: Optional[int] = None):
+    def __init__(self, message: str, status: Optional[int] = None, code: Optional[str] = None):
         super().__init__(message)
         self.status = status
+        #: The OpenAI-style error code, e.g. rate_limit_exceeded or insufficient_quota.
+        self.code = code
 
 
 class GatewayAuthError(GatewayError):
@@ -36,6 +38,17 @@ class GatewayAuthError(GatewayError):
 
 class GatewayRateLimited(GatewayError):
     """Over this key's request or token rate, or out of balance."""
+
+    def __init__(self, message: str, status: Optional[int] = None, code: Optional[str] = None,
+                 retry_after: Optional[int] = None):
+        super().__init__(message, status, code)
+        #: Seconds until a retry would pass (the gateway works it out from its
+        #: sliding window), or None when waiting will not help (out of balance).
+        self.retry_after = retry_after
+
+    @property
+    def out_of_credit(self) -> bool:
+        return self.code == "insufficient_quota"
 
 
 class GatewayBadRequest(GatewayError):
@@ -94,7 +107,10 @@ def chat(
         payload["max_tokens"] = max_tokens
 
     url = settings.llm_gateway_url.rstrip("/") + "/chat/completions"
-    headers = {"Authorization": f"Bearer {settings.llm_gateway_key}"}
+    headers = {
+        "Authorization": f"Bearer {settings.llm_gateway_key}",
+        "X-Gateway-Client": settings.llm_gateway_client,
+    }
     try:
         with _http_client(timeout) as client:
             response = client.post(url, json=payload, headers=headers)
@@ -106,13 +122,14 @@ def chat(
     status = response.status_code
     if status != 200:
         message = _error_message(response)
+        code = _error_code(response)
         if status in (401, 403):
-            raise GatewayAuthError(message, status)
+            raise GatewayAuthError(message, status, code)
         if status == 429:
-            raise GatewayRateLimited(message, status)
+            raise GatewayRateLimited(message, status, code, _retry_after(response))
         if status in (400, 404, 413, 422):
-            raise GatewayBadRequest(message, status)
-        raise GatewayUnavailable(message, status)
+            raise GatewayBadRequest(message, status, code)
+        raise GatewayUnavailable(message, status, code)
 
     try:
         body = response.json()
@@ -125,6 +142,20 @@ def chat(
         )
     except (ValueError, KeyError, IndexError, TypeError) as error:
         raise GatewayUnavailable("The LLM gateway returned a response this client cannot read") from error
+
+
+def _error_code(response: httpx.Response) -> Optional[str]:
+    try:
+        return (response.json().get("error") or {}).get("code")
+    except (ValueError, AttributeError):
+        return None
+
+
+def _retry_after(response: httpx.Response) -> Optional[int]:
+    try:
+        return max(1, int(response.headers["retry-after"]))
+    except (KeyError, ValueError):
+        return None
 
 
 def _error_message(response: httpx.Response) -> str:

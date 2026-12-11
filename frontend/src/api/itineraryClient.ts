@@ -17,7 +17,15 @@ import type {
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 /** An error carrying a message worth showing the user. */
-export class ItineraryError extends Error {}
+export class ItineraryError extends Error {
+  /** Seconds until trying again would work, when the server says (a 429 from a busy model key). */
+  retryAfter: number | null;
+
+  constructor(message: string, retryAfter: number | null = null) {
+    super(message);
+    this.retryAfter = retryAfter;
+  }
+}
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -32,11 +40,17 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    // 422 and 502 carry an explanation worth showing as it is.
+    // 422 and 502 carry an explanation worth showing as it is. A 429 also says
+    // how long to wait, in the body: this page cannot read the Retry-After
+    // header across origins.
     const detail = await response
       .json()
       .then((body) => body?.detail)
       .catch(() => null);
+    if (detail && typeof detail === 'object' && typeof detail.message === 'string') {
+      const wait = typeof detail.retry_after === 'number' ? detail.retry_after : null;
+      throw new ItineraryError(detail.message, wait);
+    }
     throw new ItineraryError(
       typeof detail === 'string'
         ? detail

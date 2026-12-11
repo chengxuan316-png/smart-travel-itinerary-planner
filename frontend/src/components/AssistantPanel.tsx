@@ -26,6 +26,10 @@ interface Props {
   entries: ChatEntry[];
   isAsking: boolean;
   error: string | null;
+  /** When the model key's rate limit lets the next message through (ms since epoch), if it is limited. */
+  retryAt: number | null;
+  /** The wait is over: the page can drop the rate-limit message. */
+  onRetryReady: () => void;
   onAsk: (message: string) => void;
   /** Use a what-if (by its entry's id), or set it aside. */
   onApplyPreview: (id: number) => void;
@@ -43,6 +47,8 @@ export default function AssistantPanel({
   entries,
   isAsking,
   error,
+  retryAt,
+  onRetryReady,
   onAsk,
   onApplyPreview,
   onDismissPreview,
@@ -51,6 +57,8 @@ export default function AssistantPanel({
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(entries.length > 0);
   const listRef = useRef<HTMLDivElement>(null);
+  const waitSeconds = useCountdown(retryAt, onRetryReady);
+  const waiting = waitSeconds > 0;
 
   useEffect(() => {
     const list = listRef.current;
@@ -60,7 +68,7 @@ export default function AssistantPanel({
   function submit(event: FormEvent) {
     event.preventDefault();
     const message = draft.trim();
-    if (!message || isAsking) return;
+    if (!message || isAsking || waiting) return;
     setDraft('');
     onAsk(message);
   }
@@ -152,7 +160,13 @@ export default function AssistantPanel({
         {isAsking && <p className="assistant-thinking">Working on it…</p>}
       </div>
 
-      {error && <p className="note note-warn">{error}</p>}
+      {waiting ? (
+        <p className="note note-warn" role="status">
+          The assistant is busy right now. You can send again in {waitSeconds} s.
+        </p>
+      ) : (
+        error && <p className="note note-warn">{error}</p>
+      )}
 
       <form className="assistant-input" onSubmit={submit}>
         <input
@@ -163,10 +177,35 @@ export default function AssistantPanel({
           disabled={isAsking}
           aria-label="Message to the trip assistant"
         />
-        <button type="submit" className="btn-secondary" disabled={isAsking || !draft.trim()}>
-          Send
+        <button type="submit" className="btn-secondary" disabled={isAsking || waiting || !draft.trim()}>
+          {waiting ? `Wait ${waitSeconds} s` : 'Send'}
         </button>
       </form>
     </section>
   );
+}
+
+/** Whole seconds left until `until`, ticking down; calls `onDone` once it reaches zero. */
+function useCountdown(until: number | null, onDone: () => void): number {
+  const left = () => (until === null ? 0 : Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+  const [seconds, setSeconds] = useState(left);
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  useEffect(() => {
+    setSeconds(left());
+    if (until === null) return;
+    const timer = window.setInterval(() => {
+      const remaining = left();
+      setSeconds(remaining);
+      if (remaining === 0) {
+        window.clearInterval(timer);
+        done.current();
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [until]);
+
+  return seconds;
 }

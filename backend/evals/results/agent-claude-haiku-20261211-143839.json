@@ -1,0 +1,28 @@
+[
+  {
+    "case": "move-zh",
+    "category": "move",
+    "run": 1,
+    "passed": false,
+    "failures": [
+      {
+        "check": "call",
+        "detail": "GatewayBadRequest('400: `temperature` is deprecated for this model.')"
+      }
+    ],
+    "labels": [
+      "error"
+    ],
+    "seconds": 0.6018757080000001,
+    "model_calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "",
+    "preview": false,
+    "gateway_request_ids": [],
+    "error": "GatewayBadRequest: 400: `temperature` is deprecated for this model.",
+    "ungrounded": []
+  }
+]
