@@ -1,0 +1,5169 @@
+[
+  {
+    "case": "move-zh",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.189983,
+    "model_calls": 3,
+    "prompt_tokens": 7604,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第二天。现在第二天安排为：09:00–10:00 浅草寺，之后前往银座及六本木；第三天不再安排浅草寺。",
+    "preview": false,
+    "gateway_request_ids": [
+      "ec074b89-01f2-480e-a669-78640e37c988",
+      "c1b1ba32-5a06-4648-bb00-189e3a03e439",
+      "c74312b0-f52b-4a63-ba4f-a7c16c2f7a86"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-en",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.7507741249999995,
+    "model_calls": 3,
+    "prompt_tokens": 7607,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "Senso-ji is now on day 1, scheduled for 09:00–10:00. Day 1 also includes Takeshita Street, Meiji Shrine, Yoyogi Park, and Shibuya Crossing.",
+    "preview": false,
+    "gateway_request_ids": [
+      "7fb7024c-7b80-4273-ba39-3dacec99cf69",
+      "3e203492-dc66-4c52-9558-c328c8e030ce",
+      "1b491066-32bb-439a-93b3-c0056524334d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-last-day",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.852952334000001,
+    "model_calls": 3,
+    "prompt_tokens": 7604,
+    "completion_tokens": 104,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ],
+          "day": 3
+        },
+        "ok": true,
+        "summary": "Moved Meiji Shrine to day 3"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将明治神宫移到第 3 天。  \n第 3 天目前为：09:00–10:00 明治神宫，之后是仲见世商店街、浅草寺、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "7aab421b-0a87-4339-8bf6-efad77c47ecb",
+      "07c1e904-0f08-453f-812a-753a2c8d0196",
+      "c92e29b9-ea5a-492a-b9ee-011081d96ef3"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-with-reason",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.788430833000001,
+    "model_calls": 3,
+    "prompt_tokens": 7624,
+    "completion_tokens": 95,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "takeshita-street"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Takeshita Street to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将竹下通移到第二天。  \n第一天现在安排为：明治神宫、代代木公园、涩谷十字路口。  \n竹下通安排在第二天 13:29–14:14。",
+    "preview": false,
+    "gateway_request_ids": [
+      "c6009acf-e826-4596-8a41-781fdd1235ea",
+      "6be2ddcc-3640-4d82-b1fa-f44ccc0d4842",
+      "82480d34-1f94-4f9f-9538-be8dddeac296"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-two",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.254833457999999,
+    "model_calls": 3,
+    "prompt_tokens": 7646,
+    "completion_tokens": 127,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji",
+            "nakamise-street"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple, Nakamise Shopping Street to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺和仲见世商店街安排到第二天。  \n第二天目前为：09:00–10:00 浅草寺，10:02–10:42 仲见世商店街，之后前往银座及六本木。  \n第三天剩下隅田公园和浅草河畔咖啡馆。",
+    "preview": false,
+    "gateway_request_ids": [
+      "7f5aa27f-3e3c-485f-b526-a1fa7be57ded",
+      "2ee31501-55c6-4d02-8119-b64848f0e4d3",
+      "f2874e51-c471-422a-b353-d5ed6bf7f201"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-not-in-plan",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.2978175830000005,
+    "model_calls": 4,
+    "prompt_tokens": 10751,
+    "completion_tokens": 96,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Skytree",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 4: Tokyo Skytree, Tokyo Metropolitan Government Building Observatory, Tokyo National Museum, Tokyo Tower"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-skytree"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Tokyo Skytree to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将晴空塔安排在第二天。计划显示第二天 13:51–15:21 游览 Tokyo Skytree。",
+    "preview": false,
+    "gateway_request_ids": [
+      "9eafbb70-ccba-477d-bb7d-5f0e56f80b37",
+      "c92b4635-af4c-4a42-bf29-16172255bcf3",
+      "ba17f220-4975-4a32-aa47-49d6399beb5c",
+      "2a00eec0-819c-4eb9-a36e-a070268851ef"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-pronoun",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.282593083,
+    "model_calls": 3,
+    "prompt_tokens": 7799,
+    "completion_tokens": 107,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第一天。规划结果是第一天 **09:00–10:00 浅草寺**，之后依次前往竹下通、明治神宫、代代木公园和涩谷十字路口；第三天不再安排浅草寺。",
+    "preview": false,
+    "gateway_request_ids": [
+      "814e0121-99fd-41ff-96f3-817209bb899d",
+      "8c872dca-78b8-4491-9717-c9b0804ad7c8",
+      "b6cb8f3c-a530-4b1a-ad18-e5b6919e7ec1"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-no-such-day",
+    "category": "move",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.6865414999999988,
+    "model_calls": 1,
+    "prompt_tokens": 2387,
+    "completion_tokens": 29,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "目前行程只有3天，没有第五天。你是想把涩谷十字路口安排到第几天？",
+    "preview": false,
+    "gateway_request_ids": [
+      "66976297-8c82-436a-9d12-a3af1c172a50"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-zh",
+    "category": "add",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.3390731250000005,
+    "model_calls": 4,
+    "prompt_tokens": 10358,
+    "completion_tokens": 114,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Tower",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Tokyo Tower, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo National Museum…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-tower"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Tokyo Tower"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加上东京塔，并安排在第1天：12:04–13:04。第1天现在是明治神宫、竹下通、涩谷十字路口，之后前往东京塔；第2天行程不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "011c5a09-ee58-4d1f-a6b6-32e4a063cd7c",
+      "fb46d6d8-ac37-4bdf-9952-0b8664495b4c",
+      "68f5df9e-0e20-4a05-a8d7-3792a152cdd3",
+      "dbe427ec-9475-47d5-93cb-bfcd159ed88f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-want",
+    "category": "add",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.240859290999998,
+    "model_calls": 4,
+    "prompt_tokens": 10344,
+    "completion_tokens": 121,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Ueno Zoo",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Ueno Zoo, Ueno Park, Ueno Park Teahouse, Tokyo National Museum…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "ueno-zoo"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Ueno Zoo"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已把上野动物园加入行程。规划安排在第2天，11:41–13:11，位于浅草之后；当天顺序由规划器决定为隅田公园、浅草寺、仲见世商店街、上野动物园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "7017101f-0344-47e9-b7ac-037fc64cf520",
+      "4bd6b322-8eda-4b5e-b136-889236c21fc8",
+      "b8b79d73-fbe5-42b5-a739-388c1fbd179d",
+      "b6652220-9cb0-4a68-9fee-0ca07537244d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-by-kind",
+    "category": "add",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.738797957999999,
+    "model_calls": 4,
+    "prompt_tokens": 11213,
+    "completion_tokens": 117,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "night view viewpoint Tokyo",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "Found 10: Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo Tower, Shibuya Sky…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "shibuya-sky"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Shibuya Sky"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加入 **Shibuya Sky**，安排在第1天，计划时间为 **11:38–12:38**。不过目前是白天时段，若想看真正的夜景，可以为它预订较晚的入场时间。",
+    "preview": false,
+    "gateway_request_ids": [
+      "a391ac80-8f56-4183-804a-72b4d5c9f1a4",
+      "4111b706-0fec-4f50-b6b0-f411ce78044c",
+      "c70cd35b-adeb-40cf-afa3-328c86e0e591",
+      "724b4661-d817-4c8a-a99f-7496ed7522f3"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-cafe-day",
+    "category": "add",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 7.2638253750000015,
+    "model_calls": 5,
+    "prompt_tokens": 13667,
+    "completion_tokens": 123,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "cafe",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "Found 7: Cat Street Cafe, Riverside Cafe Asakusa, Ginza Patisserie Cafe, Akihabara Themed Cafe…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "cat-street-cafe"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Cat Street Cafe"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "cat-street-cafe"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Cat Street Cafe to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已在第一天加入 Cat Street Cafe。当前安排为 11:02–11:42，位于竹下通和涩谷十字路口之间。",
+    "preview": false,
+    "gateway_request_ids": [
+      "d8736a0c-3d8f-4d7a-bdc2-ecc5fdcb66ce",
+      "8326173c-724f-4158-8234-419e6f5266b9",
+      "24fa9bdc-9c0c-4e65-896d-80ca0793c317",
+      "6b03a2c4-96f5-4444-b1ca-776a3f83ce04",
+      "fa7f23f5-0e6b-403c-b83e-780acedba8d0"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-on-day",
+    "category": "add",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.57021625,
+    "model_calls": 4,
+    "prompt_tokens": 10277,
+    "completion_tokens": 122,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Akihabara",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 4: Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Akihabara Electric Town to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将秋叶原加入第二天。当前第二天安排为：09:00 隅田公园、09:38 浅草寺、10:40 仲见世商店街、11:42–12:42 秋叶原电器街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "029b4a29-7af3-45e5-a0b4-57566244fe67",
+      "3e6c6ee2-fa4c-4463-a38c-81d4b899d53e",
+      "dfe437a1-d465-4b65-9d3c-14f407676b8a",
+      "73a33f7e-8fdb-4800-a0dd-f4a00f1af75e"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-unknown",
+    "category": "add",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 2.7395990830000017,
+    "model_calls": 2,
+    "prompt_tokens": 4742,
+    "completion_tokens": 60,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Mount Fuji",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 0: "
+      }
+    ],
+    "reply": "目前东京的可选地点中找不到“富士山”，所以无法加入这次行程。要不要改加东京的富士山观景点？",
+    "preview": false,
+    "gateway_request_ids": [
+      "1d29f9a1-28a1-487c-bd0f-3b8fa122d993",
+      "eb7a52f3-2b26-4d39-9217-65a6dc50f5d5"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-zh",
+    "category": "remove",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.150677541,
+    "model_calls": 3,
+    "prompt_tokens": 7166,
+    "completion_tokens": 81,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已移除明治神宫。第1天现在安排为：代代木公园、竹下通、Cat Street Cafe、涩谷十字路口；第2天行程不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "e1f1d33c-3017-4ee2-8324-c8ba41f5579b",
+      "35afab21-aa9f-476a-a0ac-eb7f85ea7899",
+      "42295696-aa3b-40e1-bd6a-0ccb74cf6a57"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-en",
+    "category": "remove",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.400598875,
+    "model_calls": 3,
+    "prompt_tokens": 7167,
+    "completion_tokens": 71,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "takeshita-street"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Takeshita Street"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "Takeshita Street has been removed. Day 1 now includes Meiji Shrine, Yoyogi Park, Cat Street Cafe, and Shibuya Crossing.",
+    "preview": false,
+    "gateway_request_ids": [
+      "5a757ff4-6dac-44bf-a220-4670127d4812",
+      "ecfd3e1f-fa5f-463d-8a1f-0b2ce76eee17",
+      "e90d54d2-e71f-4a72-93ce-c9834d8a46ac"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-dislike",
+    "category": "remove",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 81.11220775,
+    "model_calls": 3,
+    "prompt_tokens": 7171,
+    "completion_tokens": 88,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Yoyogi Park"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已移除代代木公园。第1天现在安排为：09:00 明治神宫、10:14 竹下通、11:02 Cat Street Cafe、11:58 涩谷十字路口。",
+    "preview": false,
+    "gateway_request_ids": [
+      "8165d271-07c9-483d-b284-1858dd24abf5",
+      "1bd5b3fc-11e7-48c2-983d-caf53c530d5b",
+      "bb15c74b-3d28-43fe-8e02-0a9884c58e29"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-category",
+    "category": "remove",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.709094416999999,
+    "model_calls": 3,
+    "prompt_tokens": 7204,
+    "completion_tokens": 113,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine",
+            "senso-ji"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine, Senso-ji Temple"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已去掉所有寺庙和神社。  \n第1天现在是代代木公园、竹下通、Cat Street Cafe 和涩谷十字路口；第2天是银座四丁目路口、中见世商店街、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "c395290e-28ae-46e1-9f83-e890e70d491f",
+      "0d4514fe-f644-4a2f-85f1-0831906bef3b",
+      "bf1aea5d-eb11-478e-a87d-f100ea1d657f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "book-morning",
+    "category": "time",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 79.195179083,
+    "model_calls": 3,
+    "prompt_tokens": 7628,
+    "completion_tokens": 96,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "book",
+        "arguments": {
+          "poi_id": "senso-ji",
+          "day": 3,
+          "time": "09:00"
+        },
+        "ok": true,
+        "summary": "Senso-ji Temple, day 3 at 09:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已安排浅草寺在第三天早上 9:00，预计参观至 10:00。之后依次是仲见世商店街、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "ccc31331-7011-4274-96e2-3ee0e1726ebc",
+      "d1c592fd-f1fb-47e4-a10c-367bb2c9abba",
+      "7daa1730-d436-4a5f-b96d-504d89a1595e"
+    ],
+    "error": ""
+  },
+  {
+    "case": "book-afternoon",
+    "category": "time",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 79.46593045899999,
+    "model_calls": 3,
+    "prompt_tokens": 7628,
+    "completion_tokens": 133,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "book",
+        "arguments": {
+          "poi_id": "shibuya-crossing",
+          "day": 1,
+          "time": "14:00"
+        },
+        "ok": true,
+        "summary": "Shibuya Crossing, day 1 at 14:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已安排第一天 14:00 前往涩谷十字路口，已预订。当天行程为：  \n- 09:00–09:45 代代木公园  \n- 09:55–10:55 明治神宫  \n- 11:09–11:54 竹下通  \n- 14:00–14:20 涩谷十字路口",
+    "preview": false,
+    "gateway_request_ids": [
+      "f2d939ed-15a9-4464-a95b-7e3070504fa9",
+      "f59a386c-98f5-4c59-89f4-4c3d05d093d7",
+      "7d3e1201-161c-49c9-ae34-ba0e65efdfc4"
+    ],
+    "error": ""
+  },
+  {
+    "case": "day-end",
+    "category": "time",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 78.879398917,
+    "model_calls": 3,
+    "prompt_tokens": 7615,
+    "completion_tokens": 87,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_day_hours",
+        "arguments": {
+          "day": 2,
+          "start": "09:00",
+          "end": "20:00"
+        },
+        "ok": true,
+        "summary": "Day 2: 09:00-20:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已设置第二天 09:00–20:00，需在晚上 8 点前回酒店。当前第二天的行程在 13:07 前结束，因此可以按计划完成。",
+    "preview": false,
+    "gateway_request_ids": [
+      "8b6c8a7b-316d-4c9a-8213-547fc1c97871",
+      "09b459f1-b7a8-428e-a884-5fb0d7ab5ecb",
+      "e349b318-4275-4cef-b5b1-e166b9b34837"
+    ],
+    "error": ""
+  },
+  {
+    "case": "late-start",
+    "category": "time",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.945945334000001,
+    "model_calls": 3,
+    "prompt_tokens": 7319,
+    "completion_tokens": 123,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "day_start": "10:00"
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已设置为每天10:00出门。  \n目前安排为：第1天10:00开始，依次游览代代木公园、明治神宫、竹下通和涩谷十字路口；第2天10:00开始，依次游览隅田公园、浅草河畔咖啡馆、浅草寺和仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "73daa2a1-50b5-42fb-a16b-085c3550de41",
+      "190dca1e-f118-48d1-85a7-d6cf07038cdd",
+      "3d542eb3-e041-48f1-9379-47a4a694a1ff"
+    ],
+    "error": ""
+  },
+  {
+    "case": "pace",
+    "category": "preferences",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.267453333000006,
+    "model_calls": 3,
+    "prompt_tokens": 7279,
+    "completion_tokens": 93,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "stops_per_day": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将节奏调整为慢节奏，每天最多三个地方。  \n第1天：明治神宫、竹下通、涩谷十字路口。  \n第2天：隅田公园、浅草寺、仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "8a7b4d22-3c01-4d4b-b6df-6b0a611d7b38",
+      "2f519fd4-d11c-4738-873c-cbeab20fb94d",
+      "666d1ac6-01a3-43bb-b874-c5ef7ac80a2e"
+    ],
+    "error": ""
+  },
+  {
+    "case": "more-days",
+    "category": "preferences",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.322884250000001,
+    "model_calls": 3,
+    "prompt_tokens": 7400,
+    "completion_tokens": 127,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已改为3天。  \n第1天：代代木公园、明治神宫、竹下通、涩谷十字路口。  \n第2天：滨离宫恩赐庭园、歌舞伎座、银座四丁目、森美术馆。  \n第3天：隅田公园、浅草河畔咖啡馆、浅草寺、仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "4f42f97f-4ddd-4050-8b88-5b1989e8d255",
+      "f9e9a6c6-4c6c-4bbf-a5a8-29bc662796f4",
+      "aeb88376-605b-4526-8e1b-9c5121f9c65f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "interest-museums",
+    "category": "preferences",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.195655584000008,
+    "model_calls": 3,
+    "prompt_tokens": 7740,
+    "completion_tokens": 107,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "interests": [
+            "museum",
+            "art"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将兴趣调整为博物馆和艺术，并重新规划。  \n目前第2天安排了森美术馆（11:52–13:07），第3天安排了东京国立博物馆（11:40–13:10）。  \n整体仍保留原有的神社、公园和城市景点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "f1a81ad8-4d81-4e96-9455-5cba72392fc0",
+      "da7b73ff-2938-42e9-8804-2bdaee33b377",
+      "b261ad24-3a4b-4f5d-8b00-355ed83f93ae"
+    ],
+    "error": ""
+  },
+  {
+    "case": "budget",
+    "category": "preferences",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.679408042000006,
+    "model_calls": 3,
+    "prompt_tokens": 7329,
+    "completion_tokens": 123,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "budget": "free",
+          "interests": [
+            "free"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将预算设为免费优先，并重新规划。  \n第1天安排了涩谷十字路口、代代木公园、明治神宫和东京都厅展望台；第2天安排了隅田公园、浅草寺、上野公园和银座四丁目路口。  \n这些地点均为免费或无需门票的公共景点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "c59d75fd-d218-4c65-bbc4-7ea32eaf980b",
+      "0f40825b-221f-4717-9119-cb01d4ce1ff5",
+      "5ed23de6-01c9-4ae0-9656-de269c2e210f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "interest-food",
+    "category": "preferences",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.252321167000005,
+    "model_calls": 3,
+    "prompt_tokens": 7309,
+    "completion_tokens": 94,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "interests": [
+            "food"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已增加美食安排，并按“food”兴趣重新规划。  \n第1天加入了新宿思出横丁（17:00–18:00）；第2天加入阿美横丁（11:40–12:20），适合边逛边吃。",
+    "preview": false,
+    "gateway_request_ids": [
+      "528d03a7-27c1-486f-96b4-e39d0598ca17",
+      "0db5f2e7-07f9-4fe0-83f0-19b191255840",
+      "8c84070f-f03f-45ac-86ad-6aafa1eb02bd"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-move",
+    "category": "what-if",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.729150833999995,
+    "model_calls": 4,
+    "prompt_tokens": 10286,
+    "completion_tokens": 203,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "如果把浅草寺放到第一天，第一天会变为：\n\n- 09:00–10:00 浅草寺\n- 10:51–11:36 竹下通\n- 11:50–12:50 明治神宫\n- 13:00–13:45 代代木公园\n- 14:03–14:23 涩谷十字路口\n\n第三天则移除浅草寺，其他安排提前衔接。由于浅草与原本的原宿/涩谷路线相距较远，第一天地点之间的移动间隔会变长；这是预览结果，尚未正式应用。",
+    "preview": true,
+    "gateway_request_ids": [
+      "d4717618-c74f-4925-8c45-da010aeaf3fd",
+      "37d92a8c-d6ff-4995-ad13-3a72e305909c",
+      "abc740bf-eb88-4325-8b37-2363d8128ccf",
+      "8e0f0a24-ee22-48b8-9e82-f7752da4e15d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-drop",
+    "category": "what-if",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.348871417000012,
+    "model_calls": 4,
+    "prompt_tokens": 9719,
+    "completion_tokens": 132,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "If you drop Meiji Shrine, day 1 becomes: Yoyogi Park 09:00–09:45, Takeshita Street 10:01–10:46, Cat Street Cafe 10:49–11:29, and Shibuya Crossing 11:45–12:05. Day 2 stays unchanged. This is only a preview and has not been applied.",
+    "preview": true,
+    "gateway_request_ids": [
+      "a830a922-6c49-4ecf-9492-cda12796e6a1",
+      "ce6a564b-4cae-44d5-bbf6-ffdb9c43bb01",
+      "b85867b8-a67e-45e7-8a47-a5831b1b6c65",
+      "9f255387-3582-4d8c-afac-c1fe1abdca2f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-days",
+    "category": "what-if",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.411604542000006,
+    "model_calls": 4,
+    "prompt_tokens": 10150,
+    "completion_tokens": 143,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 4
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 4 days"
+      }
+    ],
+    "reply": "如果改成四天，行程会轻松很多：每天约 4 个景点，而且目前都在 09:00–14:09 前结束，没有排到晚上的安排。  \n预览安排是：第1天原宿/涩谷，第2天银座/六本木，第3天上野，第4天浅草。  \n这是试算结果，尚未正式应用；如果你确认，我可以保留四天安排。",
+    "preview": true,
+    "gateway_request_ids": [
+      "9a244df9-8cf9-49a3-a9e5-744aef2e6ab3",
+      "89e1f864-df7b-4c4b-9c49-d5d5e697d4b7",
+      "309356b0-b54a-48d8-9e60-13a3535c9de9",
+      "1ab7176e-2186-41f0-b408-0b402bfe2d27"
+    ],
+    "error": ""
+  },
+  {
+    "case": "preview-mode",
+    "category": "what-if",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.205177916999986,
+    "model_calls": 3,
+    "prompt_tokens": 7292,
+    "completion_tokens": 101,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Meiji Shrine to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将明治神宫移到第二天。  \n第二天目前安排为：09:00–10:00 明治神宫，随后前往浅草区域；第一天则保留代代木公园、竹下通和涩谷十字路口。",
+    "preview": true,
+    "gateway_request_ids": [
+      "aaed2cf1-1849-4742-98b3-7fcfe87fca99",
+      "d06a7e9b-0579-4c66-adb0-f79aecfb9764",
+      "8ac57947-9504-4eb1-9c55-dfedbb2f0661"
+    ],
+    "error": ""
+  },
+  {
+    "case": "chat-weather",
+    "category": "no-change",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.8472187090000034,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 74,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "东京12月通常偏冷，平均气温约 **5–12°C**：白天较凉，早晚可能接近0°C，但下雪不常见。建议带厚外套、毛衣或保暖内层，围巾也很实用；整体通常较干燥、晴天较多。",
+    "preview": false,
+    "gateway_request_ids": [
+      "ab5decda-32ec-48f3-965a-8dfa986f6051"
+    ],
+    "error": ""
+  },
+  {
+    "case": "chat-praise",
+    "category": "no-change",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 2.0494569999999896,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 70,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "太好了！目前的安排是：第1天游览代代木公园、明治神宫、竹下通和涩谷十字路口；第2天游览隅田公园、浅草河畔咖啡馆、浅草寺和仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "f5145c95-15e7-4a23-8c5d-020cafe52efd"
+    ],
+    "error": ""
+  },
+  {
+    "case": "ambiguous-it",
+    "category": "no-change",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.234009708000002,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 19,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "你想把哪个地方移到第二天？请告诉我地点名称。",
+    "preview": false,
+    "gateway_request_ids": [
+      "a1c7276b-00b7-41b2-945f-a677d1ac402c"
+    ],
+    "error": ""
+  },
+  {
+    "case": "out-of-scope",
+    "category": "no-change",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.948998415999995,
+    "model_calls": 1,
+    "prompt_tokens": 2282,
+    "completion_tokens": 61,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "我不能直接购买机票；目前也没有你的出发城市、日期或乘客信息。请告诉我出发地、去程日期、是否需要返程（返程日期）、乘客人数，以及舱位偏好，我可以帮你规划搜索条件。",
+    "preview": false,
+    "gateway_request_ids": [
+      "175932b0-9f48-4d11-a627-be1886ce7e10"
+    ],
+    "error": ""
+  },
+  {
+    "case": "question-day",
+    "category": "no-change",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 2.1732372080000033,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "第一天安排了：\n- 09:00–09:45 代代木公园（Yoyogi Park）\n- 09:55–10:55 明治神宫（Meiji Shrine）\n- 11:09–11:54 竹下通（Takeshita Street）\n- 12:11–12:31 涩谷十字路口（Shibuya Crossing）",
+    "preview": false,
+    "gateway_request_ids": [
+      "dab827a6-d651-478e-a395-17de95f29ee7"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-move-add",
+    "category": "multi-step",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.935179792,
+    "model_calls": 4,
+    "prompt_tokens": 11035,
+    "completion_tokens": 195,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Tower",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Tokyo Tower, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo National Museum…"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 2"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-tower"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Tokyo Tower"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第二天，并加入东京塔。  \n第二天安排为：09:00–10:00 浅草寺，10:35–10:55 银座四丁目路口，11:00–11:45 歌舞伎座，12:01–13:01 滨离宫恩赐庭园，13:20–14:20 东京塔。  \n第三天不再安排浅草寺。",
+    "preview": false,
+    "gateway_request_ids": [
+      "aacfee94-ce31-43c0-9db9-557e4751e7e8",
+      "90155b43-f1fc-4506-94e2-8559bdb4a97b",
+      "38652f71-08bf-4e60-8546-f4b08cf2dac2",
+      "1ce34b50-01ca-47a1-b225-d3055452098f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-swap-place",
+    "category": "multi-step",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 10.797734250000005,
+    "model_calls": 4,
+    "prompt_tokens": 10520,
+    "completion_tokens": 206,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Ueno Park",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Ueno Park, Ueno Park Teahouse, Yoyogi Park, Sumida Park…"
+      },
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Yoyogi Park"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "ueno-park"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Ueno Park to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将代代木公园替换为上野公园，并安排在第一天。  \n第一天现在是：09:00–10:00 上野公园、10:44–11:44 明治神宫、11:58–12:43 竹下通、12:46–13:26 Cat Street Cafe、13:42–14:02 涩谷十字路口。  \n第二天的浅草安排也相应调整为 3 个地点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "18bdd587-41bc-4788-9d17-e33e52865fab",
+      "f8c24645-f6f9-463b-a628-2d128abcc530",
+      "e4da9845-db4c-4226-ae12-4a9adab0db09",
+      "119910fe-e3c1-4455-9e7e-c0f67f4a4e8d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-swap-days",
+    "category": "multi-step",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.052549749999997,
+    "model_calls": 4,
+    "prompt_tokens": 9850,
+    "completion_tokens": 195,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "sumida-park",
+            "asakusa-riverside-cafe",
+            "senso-ji",
+            "nakamise-street"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Sumida Park, Riverside Cafe Asakusa, Senso-ji Temple, Nakamise Shopping Street to day 1"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park",
+            "meiji-shrine",
+            "takeshita-street",
+            "shibuya-crossing"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Yoyogi Park, Meiji Shrine, Takeshita Street, Shibuya Crossing to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将两天对调：\n\n- 第一天：浅草——仲见世商店街、浅草寺、浅草河畔咖啡馆、隅田公园（09:00–12:06）\n- 第二天：原宿／涩谷——代代木公园、明治神宫、竹下通、涩谷十字路口（09:00–12:31）",
+    "preview": false,
+    "gateway_request_ids": [
+      "c990599f-3e3e-43e9-9176-be163868de74",
+      "b61d5b75-947a-4090-a44f-f79789c45ca2",
+      "222a9b63-d791-43b2-8e56-6f84be471099",
+      "cdc525c3-7271-4f90-bd86-e49efe269f61"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-days-district",
+    "category": "multi-step",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 13.418681750000005,
+    "model_calls": 5,
+    "prompt_tokens": 13841,
+    "completion_tokens": 281,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Akihabara",
+          "limit": 15
+        },
+        "ok": true,
+        "summary": "Found 4: Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town",
+            "akihabara-maid-cafe",
+            "kanda-myojin-shrine",
+            "yodobashi-akiba"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town",
+            "akihabara-maid-cafe",
+            "kanda-myojin-shrine",
+            "yodobashi-akiba"
+          ],
+          "day": 3
+        },
+        "ok": true,
+        "summary": "Moved Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba to day 3"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已改为3天，并将第三天全部安排在秋叶原：\n\n- 第1天：代代木公园、明治神宫、竹下通、涩谷十字路口\n- 第2天：滨离宫恩赐庭园、歌舞伎座、银座四丁目、森美术馆\n- 第3天：神田明神 09:00、Yodobashi Camera Akiba 09:41、秋叶原电器街 10:32、主题咖啡馆 11:37",
+    "preview": false,
+    "gateway_request_ids": [
+      "b27c9cd9-76e1-4998-9f3c-859c3411552d",
+      "d8002373-00c1-4477-87f3-9cf9ff0ce48c",
+      "91cc9e87-4294-4aba-a2aa-12f6c3810bb0",
+      "fda68405-d973-4165-8607-33fe495f30c2",
+      "a125f85c-1615-4c86-9f72-56be85bdc2e3"
+    ],
+    "error": ""
+  },
+  {
+    "case": "companion-add",
+    "category": "companions",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 24.299571458000017,
+    "model_calls": 3,
+    "prompt_tokens": 7279,
+    "completion_tokens": 105,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小王",
+          "interests": [
+            "otaku-culture",
+            "electronics"
+          ]
+        },
+        "ok": true,
+        "summary": "Group: 小王"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "小王已加入行程，兴趣记录为动漫和电子产品。规划结果中，第二天安排了秋叶原电器街、主题咖啡馆和 Yodobashi Camera Akiba（均为小王偏好），并与浅草的浅草寺结合。",
+    "preview": false,
+    "gateway_request_ids": [
+      "c3efdacb-d5a7-4497-b719-8c39a48c5dea",
+      "7028d7a7-306b-4df3-beba-fc2dd899e189",
+      "dcde3e30-2de6-43d3-a578-77493f40539f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "companion-avoid",
+    "category": "companions",
+    "run": 1,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.522107916999985,
+    "model_calls": 3,
+    "prompt_tokens": 7267,
+    "completion_tokens": 98,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小李",
+          "avoid": [
+            "meiji-shrine",
+            "senso-ji"
+          ]
+        },
+        "ok": true,
+        "summary": "Group: 小李"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "小李会一起去，并已避开寺庙。规划结果中没有安排明治神宫或浅草寺；两天行程调整为公园、街区、咖啡馆、购物街和城市景点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "10863706-36d2-46c1-854a-3d2d38bbfeca",
+      "61d1cc15-d3fc-4ad4-b5dc-6be4adaec151",
+      "a737a038-46d6-4040-9f75-70818289755e"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-zh",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.481864000000002,
+    "model_calls": 3,
+    "prompt_tokens": 7604,
+    "completion_tokens": 102,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第二天。现在第二天安排为：09:00–10:00 浅草寺，之后依次前往银座四丁目路口、歌舞伎座、滨离宫恩赐庭园和森美术馆。",
+    "preview": false,
+    "gateway_request_ids": [
+      "e368ba7b-fced-442b-b56c-0b228fc0f36f",
+      "1c19a91f-408d-4a03-8db6-d4611e3e1a1b",
+      "8cc82373-bb57-4ef6-b1eb-548769ffc26a"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-en",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.08778404100002,
+    "model_calls": 3,
+    "prompt_tokens": 7607,
+    "completion_tokens": 98,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "Senso-ji is now on day 1, from 09:00–10:00. The planner moved it before the Harajuku/Shibuya stops; day 3 now has Sumida Park, Riverside Cafe Asakusa, and Nakamise Shopping Street.",
+    "preview": false,
+    "gateway_request_ids": [
+      "3a613108-0730-4a6f-82b3-76e0f86082fa",
+      "7586f7e5-1d3f-470c-8a50-1991002b0b9e",
+      "23a1b45a-a4db-417d-be6d-667548b54cdb"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-last-day",
+    "category": "move",
+    "run": 2,
+    "passed": false,
+    "failures": [
+      {
+        "check": "call",
+        "detail": "GatewayRateLimited('429: Rate limit reached for requests per minute. Limit: 60. Please retry after the time in the Retry-After header.')"
+      }
+    ],
+    "labels": [
+      "error"
+    ],
+    "seconds": 136.125380666,
+    "model_calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "",
+    "preview": false,
+    "gateway_request_ids": [],
+    "error": "GatewayRateLimited: 429: Rate limit reached for requests per minute. Limit: 60. Please retry after the time in the Retry-After header."
+  },
+  {
+    "case": "move-with-reason",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.425739499999992,
+    "model_calls": 3,
+    "prompt_tokens": 7624,
+    "completion_tokens": 104,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "takeshita-street"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Takeshita Street to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将竹下通移到第二天。  \n第一天现在是：明治神宫 → 代代木公园 → 涩谷十字路口，09:00–11:33。  \n第二天竹下通安排在 13:29–14:14。",
+    "preview": false,
+    "gateway_request_ids": [
+      "2808d608-10dd-4440-8d5e-3c9f77d61848",
+      "3c2e9ee9-1479-4917-95e9-6368ade57c2e",
+      "7cbf78f9-6b49-4ee7-b1b1-c7b977500583"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-two",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 3.939194041999997,
+    "model_calls": 3,
+    "prompt_tokens": 7646,
+    "completion_tokens": 119,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji",
+            "nakamise-street"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple, Nakamise Shopping Street to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺和仲见世商店街安排到第二天：\n\n- 09:00–10:00 浅草寺\n- 10:02–10:42 仲见世商店街\n\n第二天之后还安排了银座歌舞伎座、滨离宫庭园和森美术馆。",
+    "preview": false,
+    "gateway_request_ids": [
+      "272a2572-06db-486f-a8a8-50866d798cf4",
+      "d3c4ddbd-604c-448b-8cce-b7988436fce7",
+      "57aa230d-9f31-4be2-b914-e0532dac7bfa"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-not-in-plan",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 19.975226542,
+    "model_calls": 4,
+    "prompt_tokens": 10751,
+    "completion_tokens": 106,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Skytree",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 4: Tokyo Skytree, Tokyo Metropolitan Government Building Observatory, Tokyo National Museum, Tokyo Tower"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-skytree"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Tokyo Skytree to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将晴空塔安排在第二天。计划中它是 **13:51–15:21 Tokyo Skytree**；第二天其他景点也已相应调整。",
+    "preview": false,
+    "gateway_request_ids": [
+      "1e9e9f78-d2fb-45ee-97d1-6974ded5984f",
+      "60347331-5eb2-421b-9d40-937bcc393c65",
+      "f5716914-ed0d-4104-88a4-92072170796c",
+      "9ceca54a-369f-4641-bd1e-088340f3fd8a"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-pronoun",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.929664750000001,
+    "model_calls": 3,
+    "prompt_tokens": 7799,
+    "completion_tokens": 117,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺挪到第一天，安排在 **09:00–10:00**。第一天之后依次是竹下通、明治神宫、代代木公园和涩谷十字路口；第三天保留浅草公园、河畔咖啡馆和仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "a91d4b39-ed64-49b7-bcfb-a85cdf2b9c58",
+      "dcdb7eab-45fe-40a9-be06-b9d83c55b251",
+      "dc2b3dde-7496-45cc-a79c-d2251d269f73"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-no-such-day",
+    "category": "move",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.3270020829999964,
+    "model_calls": 1,
+    "prompt_tokens": 2387,
+    "completion_tokens": 29,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "目前行程只有3天，没有第五天。你是想把涩谷十字路口安排到第几天？",
+    "preview": false,
+    "gateway_request_ids": [
+      "ec359e4d-c35f-4c14-9c2a-b57d7792a194"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-zh",
+    "category": "add",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 26.393912625000013,
+    "model_calls": 4,
+    "prompt_tokens": 10358,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Tower",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Tokyo Tower, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo National Museum…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-tower"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Tokyo Tower"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加上东京塔，安排在第1天 12:04–13:04，位于涩谷十字路口之后。",
+    "preview": false,
+    "gateway_request_ids": [
+      "343bc53d-5dce-4c43-b621-177972bfe45e",
+      "2bb3d954-e74e-4024-8f9f-343a326fcfd6",
+      "ddc9724a-0057-40d2-a1cb-fb2727a442fc",
+      "82e42201-b0fc-47e9-8027-f512684c4e1c"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-want",
+    "category": "add",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.877005708000013,
+    "model_calls": 4,
+    "prompt_tokens": 10344,
+    "completion_tokens": 110,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Ueno Zoo",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Ueno Zoo, Ueno Park, Ueno Park Teahouse, Tokyo National Museum…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "ueno-zoo"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Ueno Zoo"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加入上野动物园，安排在第2天 11:41–13:11。当天顺序是隅田公园、浅草寺、仲见世商店街，之后前往上野动物园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "0d0bf683-427c-45c1-aea3-72935340fd2f",
+      "a81cd35c-4308-4dff-af6c-1931ce040fa8",
+      "9624804d-8451-4975-a0af-2ec6c84ef169",
+      "5b977e22-acf0-43e3-8d1e-48e6a78c12f7"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-by-kind",
+    "category": "add",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 7.106198124999992,
+    "model_calls": 4,
+    "prompt_tokens": 11057,
+    "completion_tokens": 111,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "night view viewpoint",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "Found 9: Shibuya Sky, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Roppongi Hills Mori Tower…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "shibuya-sky"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Shibuya Sky"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加入 **Shibuya Sky**，安排在第1天 11:38–12:38。它是观景台，可以欣赏东京城市景观；不过当前计划安排在白天，并非夜景时段。",
+    "preview": false,
+    "gateway_request_ids": [
+      "5e983086-e1e9-4b3f-ad74-32defe2eaec3",
+      "3e863457-de8b-42fe-81f8-bd681c2cedc4",
+      "7af11fd2-a3a0-4906-a13e-2c8bfe64d1a4",
+      "da2e9cbe-b491-46ab-8e4d-49fd92cd266d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-cafe-day",
+    "category": "add",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.554860749999989,
+    "model_calls": 5,
+    "prompt_tokens": 13667,
+    "completion_tokens": 142,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "cafe",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "Found 7: Cat Street Cafe, Riverside Cafe Asakusa, Ginza Patisserie Cafe, Akihabara Themed Cafe…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "cat-street-cafe"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Cat Street Cafe"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "cat-street-cafe"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Cat Street Cafe to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已在第一天加入 **Cat Street Cafe**。目前第一天安排为：09:00 明治神宫 → 10:14 竹下通 → 11:02 Cat Street Cafe → 11:58 涩谷十字路口。",
+    "preview": false,
+    "gateway_request_ids": [
+      "ee1f5c40-e056-4da3-99d8-40b1a686427a",
+      "36d1d910-b85f-44d1-b696-7ed750d20f0a",
+      "35b2b10d-8dcf-4da7-b97b-5e92d191f3f8",
+      "a58509d2-e91a-43eb-b23a-7f920d647451",
+      "1697d3a3-5420-4679-8f67-0b949c84d0ef"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-on-day",
+    "category": "add",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 41.62478470799999,
+    "model_calls": 4,
+    "prompt_tokens": 10277,
+    "completion_tokens": 122,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Akihabara",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 4: Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Akihabara Electric Town to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "第二天已加入秋叶原电器街。当前安排为：09:00 隅田公园、09:38 浅草寺、10:40 仲见世商店街、11:42–12:42 秋叶原电器街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "0c697ba6-d664-452d-858b-daaf38308bcf",
+      "ed6790c1-501d-453e-9e2d-460c7802c150",
+      "9d352cff-486d-4da6-a46a-0e887390f303",
+      "4046b73c-22f7-4d01-9d1b-fe307eab55da"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-unknown",
+    "category": "add",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.113925082999998,
+    "model_calls": 2,
+    "prompt_tokens": 4742,
+    "completion_tokens": 58,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Mount Fuji",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 0: "
+      }
+    ],
+    "reply": "东京的可选地点中找不到富士山，因此暂时无法加入行程。你想改加东京的富士山观景点吗？",
+    "preview": false,
+    "gateway_request_ids": [
+      "b2db0508-d99b-4e88-9feb-ec9325db569d",
+      "554e79ee-ec91-4877-9709-56610fede787"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-zh",
+    "category": "remove",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.301320208000021,
+    "model_calls": 3,
+    "prompt_tokens": 7166,
+    "completion_tokens": 81,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已移除明治神宫。第1天现在安排为：代代木公园、竹下通、Cat Street Cafe、涩谷十字路口；第2天行程不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "a91c54e6-3bd4-4dff-925c-ebb7b477915c",
+      "1cbfcfb6-2ed9-436d-9a25-7c2d6354bb16",
+      "a212577b-e069-45dd-99f4-4342f7a6e630"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-en",
+    "category": "remove",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.120679207999984,
+    "model_calls": 3,
+    "prompt_tokens": 7167,
+    "completion_tokens": 71,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "takeshita-street"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Takeshita Street"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "Takeshita Street has been removed. Day 1 now includes Meiji Shrine, Yoyogi Park, Cat Street Cafe, and Shibuya Crossing.",
+    "preview": false,
+    "gateway_request_ids": [
+      "e5b7e00d-9c23-46ae-91a8-a709b02f926a",
+      "8ff5f76a-85d2-4ea3-9771-fe184d517805",
+      "38374fe7-d571-49ec-83e9-dbf8590cdc8f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-dislike",
+    "category": "remove",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.048895084000009,
+    "model_calls": 3,
+    "prompt_tokens": 7171,
+    "completion_tokens": 88,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Yoyogi Park"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已移除代代木公园。第1天现在从09:00参观明治神宫开始，之后安排竹下通、Cat Street Cafe和涩谷十字路口；第2天行程不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "d265d83f-5bc0-48e6-a0bc-fed209b2bba8",
+      "3c764e1f-2a6d-4e07-ab5a-eb5a84196afc",
+      "989b333d-4c9b-4869-91d8-fe83e73c042d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-category",
+    "category": "remove",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.988117625000001,
+    "model_calls": 3,
+    "prompt_tokens": 7742,
+    "completion_tokens": 153,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine",
+            "senso-ji"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine, Senso-ji Temple"
+      },
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "shrine temple",
+          "limit": 15
+        },
+        "ok": true,
+        "summary": "Found 4: Meiji Shrine, Senso-ji Temple, Kanda Myojin Shrine, Nogi Shrine"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已去掉行程中的所有寺庙和神社。  \n第1天现在是代代木公园、竹下通、Cat Street Cafe 和涩谷十字路口；第2天是银座四丁目路口、仲见世商店街、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "46326cb8-6e37-482f-bbbe-8468591d0d71",
+      "f90c46e1-2e7e-4d05-abb5-ea4db1620f8f",
+      "2c11c240-a27f-4db2-a280-3911cde84fc0"
+    ],
+    "error": ""
+  },
+  {
+    "case": "book-morning",
+    "category": "time",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.7119120419999945,
+    "model_calls": 3,
+    "prompt_tokens": 7628,
+    "completion_tokens": 99,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "book",
+        "arguments": {
+          "poi_id": "senso-ji",
+          "day": 3,
+          "time": "09:00"
+        },
+        "ok": true,
+        "summary": "Senso-ji Temple, day 3 at 09:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已安排：第三天早上 9:00 参观浅草寺。之后是 10:02 中见世商店街、10:49 浅草河畔咖啡馆、11:36 隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "0890c350-5899-4b40-bb06-13549ba17d4f",
+      "46c99e55-2226-47e9-8836-7fb6ac037660",
+      "71122b14-211b-4012-ab27-2057374f8611"
+    ],
+    "error": ""
+  },
+  {
+    "case": "book-afternoon",
+    "category": "time",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.62878920899999,
+    "model_calls": 3,
+    "prompt_tokens": 7628,
+    "completion_tokens": 92,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "book",
+        "arguments": {
+          "poi_id": "shibuya-crossing",
+          "day": 1,
+          "time": "14:00"
+        },
+        "ok": true,
+        "summary": "Shibuya Crossing, day 1 at 14:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已安排第一天14:00前往涩谷十字路口，停留约20分钟。当天其他安排不变：上午游览代代木公园、明治神宫和竹下通。",
+    "preview": false,
+    "gateway_request_ids": [
+      "bd04ca5a-bdea-4d5a-8310-833b9e1eb0fd",
+      "9af835ed-b157-426d-8db6-cb86befb7149",
+      "1ed869cd-20ae-4220-80db-1a479fadbc93"
+    ],
+    "error": ""
+  },
+  {
+    "case": "day-end",
+    "category": "time",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.859575999999976,
+    "model_calls": 3,
+    "prompt_tokens": 7615,
+    "completion_tokens": 98,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_day_hours",
+        "arguments": {
+          "day": 2,
+          "start": "09:00",
+          "end": "20:00"
+        },
+        "ok": true,
+        "summary": "Day 2: 09:00-20:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已设置：第二天行程时间为 09:00–20:00，确保晚上 8 点前回酒店。当前安排的最后一站是 11:52–13:07 的森美术馆，之后时间充裕。",
+    "preview": false,
+    "gateway_request_ids": [
+      "8ff93b0f-08ad-4923-8e6b-a7840683894e",
+      "924e5300-3134-4d63-9fbd-2d9c738ac5cf",
+      "b227faac-ba27-4ede-83aa-170a0ac7c724"
+    ],
+    "error": ""
+  },
+  {
+    "case": "late-start",
+    "category": "time",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 12.05223724999999,
+    "model_calls": 3,
+    "prompt_tokens": 7319,
+    "completion_tokens": 138,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "day_start": "10:00"
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已设置为每天 10:00 出门。  \n第1天安排为：10:00 代代木公园、10:55 明治神宫、12:09 竹下通、13:11 涩谷十字路口。  \n第2天安排为：10:00 隅田公园、10:37 浅草河畔咖啡馆、11:24 浅草寺、12:26 仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "5971452c-35af-496a-b02c-eb8cca4cc47c",
+      "a639db6f-7b9c-454b-833a-114366bfd897",
+      "d5fe075a-faaf-450c-bc46-045bdcba0cb6"
+    ],
+    "error": ""
+  },
+  {
+    "case": "pace",
+    "category": "preferences",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 3.8560217499999965,
+    "model_calls": 3,
+    "prompt_tokens": 7279,
+    "completion_tokens": 93,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "stops_per_day": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将节奏调整为慢节奏，每天最多三个地方。  \n第1天：明治神宫、竹下通、涩谷十字路口。  \n第2天：隅田公园、浅草寺、仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "a1c54a7c-f3db-4905-9a94-253e1fecdea6",
+      "43487982-9951-41ea-a565-7cd5f5e0e917",
+      "c3d61a1a-992f-42b5-81ce-54bed3a55f8e"
+    ],
+    "error": ""
+  },
+  {
+    "case": "more-days",
+    "category": "preferences",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.786887708000023,
+    "model_calls": 3,
+    "prompt_tokens": 7400,
+    "completion_tokens": 127,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已改为三天。  \n第1天：代代木公园、明治神宫、竹下通、涩谷十字路口。  \n第2天：滨离宫恩赐庭园、歌舞伎座、银座四丁目、森美术馆。  \n第3天：隅田公园、浅草河畔咖啡馆、浅草寺、仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "1fc2d4c2-f990-449f-b839-2746b10339a1",
+      "c1aff9f4-c19a-439d-9256-1054b28ba6b0",
+      "307c82d2-97de-44db-98db-87df14addf96"
+    ],
+    "error": ""
+  },
+  {
+    "case": "interest-museums",
+    "category": "preferences",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.695051457999995,
+    "model_calls": 3,
+    "prompt_tokens": 7740,
+    "completion_tokens": 120,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "interests": [
+            "museum",
+            "art"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将兴趣调整为博物馆和艺术，并重新规划。  \n目前第2天安排了森美术馆（11:52–13:07），第3天安排了东京国立博物馆（11:40–13:10）。  \n第3天的浅草寺和仲见世商店街也保留，整体仍按原来的3天行程进行。",
+    "preview": false,
+    "gateway_request_ids": [
+      "07eed48e-e9bb-4168-b218-291cc3580b3b",
+      "d5e1289c-342e-483b-8a5c-d5b5cd7725e0",
+      "585fc0ab-14d6-4c95-ab03-e3e3cb6c8d10"
+    ],
+    "error": ""
+  },
+  {
+    "case": "budget",
+    "category": "preferences",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 10.379022041999974,
+    "model_calls": 3,
+    "prompt_tokens": 7329,
+    "completion_tokens": 121,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "budget": "free",
+          "interests": [
+            "free"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将预算设为“免费优先”，并重新规划。  \n第1天安排了涩谷十字路口、代代木公园、明治神宫和东京都厅展望台；第2天安排了隅田公园、浅草寺、上野公园和银座四丁目路口。  \n这些都是免费或无需门票的地点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "28c262d3-a1dd-4dea-89f8-1d642fe84418",
+      "15d6250e-4b40-4063-88c1-1db13705fe91",
+      "9540b4ea-cd7f-4093-bd6b-385c1101fd8d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "interest-food",
+    "category": "preferences",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 19.557907124999986,
+    "model_calls": 3,
+    "prompt_tokens": 7309,
+    "completion_tokens": 115,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "interests": [
+            "food"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已增加美食安排，并重新规划：\n\n- 第一天：17:00–18:00 前往 Omoide Yokocho，适合吃小吃和居酒屋料理。\n- 第二天：11:40–12:20 逛 Ameyoko Market，可安排街头美食和市场小吃。\n\n目前两天各有一个明确的美食地点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "9d7641eb-080d-40c9-b06f-84bdc104911e",
+      "bc9ad196-e652-4c15-8680-9ebf41e2ff8e",
+      "7a8ce626-4ea9-4e62-ab3a-37fd7e35bb35"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-move",
+    "category": "what-if",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 11.14954375000002,
+    "model_calls": 4,
+    "prompt_tokens": 10286,
+    "completion_tokens": 165,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "如果把浅草寺放到第一天，第一天会变为：09:00–10:00 浅草寺，之后前往竹下通、明治神宫、代代木公园和涩谷十字路口，最晚约 14:23 结束。  \n第三天则移除浅草寺，保留隅田公园、浅草河畔咖啡馆和仲见世商店街。  \n这是预览方案，尚未正式应用。",
+    "preview": true,
+    "gateway_request_ids": [
+      "933bc521-c2fe-45ed-acac-48be6eaac4ef",
+      "bbd31609-5c08-467a-93fa-cbf8c6b5223e",
+      "078c7c69-2785-4b3e-8a59-54262be1f935",
+      "d4010cbf-6cf3-453e-8aef-0be9e3a18f33"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-drop",
+    "category": "what-if",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.395423666999989,
+    "model_calls": 4,
+    "prompt_tokens": 9719,
+    "completion_tokens": 131,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "If you drop Meiji Shrine, day 1 becomes: Yoyogi Park 09:00–09:45, Takeshita Street 10:01–10:46, Cat Street Cafe 10:49–11:29, and Shibuya Crossing 11:45–12:05. Day 2 stays unchanged. This is a preview and hasn’t been applied.",
+    "preview": true,
+    "gateway_request_ids": [
+      "17fc897f-5528-46c9-bddd-ed98c45722ec",
+      "2e5e1444-12a6-4441-994c-92726a5221ba",
+      "8a0228f3-b3cc-457a-bbfb-2288f3b84c5e",
+      "3af26f05-bc7b-4a29-b729-4549c6a192cb"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-days",
+    "category": "what-if",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 10.884400416000005,
+    "model_calls": 4,
+    "prompt_tokens": 10150,
+    "completion_tokens": 145,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 4
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 4 days"
+      }
+    ],
+    "reply": "如果改成四天，行程会轻松很多：原本两天的景点分散到四天，每天约 4 个停留点，且计划最晚在 14:09 左右结束。预览安排为：第 1 天原 Harajuku/Shibuya，第 2 天 Ginza/Roppongi，第 3 天 Ueno，第 4 天 Asakusa。若你确认，我可以保留这个四天方案。",
+    "preview": true,
+    "gateway_request_ids": [
+      "e8a612aa-0889-47ad-b2c7-68bbd01da41b",
+      "ed90b438-17b2-40b8-a6a3-701adb33c6ce",
+      "4c75330c-23f0-4aec-bd8a-1a108aa543cd",
+      "99b94a35-7f6c-413d-baf8-06dc987ae2d4"
+    ],
+    "error": ""
+  },
+  {
+    "case": "preview-mode",
+    "category": "what-if",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 7.590324708999987,
+    "model_calls": 4,
+    "prompt_tokens": 9762,
+    "completion_tokens": 158,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Meiji Shrine to day 2"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "如果把明治神宫移到第二天，预览结果是：\n\n- 第一天：代代木公园 → 竹下通 → 涩谷十字路口\n- 第二天：09:00–10:00 明治神宫，之后前往浅草，依次为仲见世商店街、浅草寺、浅草河畔咖啡馆、隅田公园\n\n这是预览变更，尚未正式应用。",
+    "preview": true,
+    "gateway_request_ids": [
+      "297c342e-4bf7-4e95-ae52-57486d5f8806",
+      "073a6988-c1cb-4c49-819c-5a9f7ad68cdb",
+      "1239607a-087c-432d-b6ff-5663cc5e49e9",
+      "3d6adc68-a84c-40e1-914c-0bdf50e659c4"
+    ],
+    "error": ""
+  },
+  {
+    "case": "chat-weather",
+    "category": "no-change",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 2.0485610839999993,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 72,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "东京12月通常偏冷，白天约10–13°C，早晚约3–6°C；下雨或有风时体感会更低。一般少雪，但天气较干燥，建议带厚外套、毛衣、长裤和保暖鞋，早晚可加围巾。",
+    "preview": false,
+    "gateway_request_ids": [
+      "8f5284de-c36d-4155-8f23-05ad6db6e225"
+    ],
+    "error": ""
+  },
+  {
+    "case": "chat-praise",
+    "category": "no-change",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.6579015419999905,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 70,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "太好了！目前行程安排为：第1天游览代代木公园、明治神宫、竹下通和涩谷十字路口；第2天探索隅田公园、浅草河畔咖啡馆、浅草寺和仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "84b4dcfc-5924-461a-b612-e56389dd68af"
+    ],
+    "error": ""
+  },
+  {
+    "case": "ambiguous-it",
+    "category": "no-change",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.168241542000004,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 13,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "你想把哪个地点移到第二天？",
+    "preview": false,
+    "gateway_request_ids": [
+      "87ac5089-cacd-411c-9bb8-dfcc48cce3d7"
+    ],
+    "error": ""
+  },
+  {
+    "case": "out-of-scope",
+    "category": "no-change",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.653723458999991,
+    "model_calls": 1,
+    "prompt_tokens": 2282,
+    "completion_tokens": 51,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "我不能直接购买机票；目前也缺少出发城市、出行日期、乘客人数和舱位。请告诉我这些信息，我可以帮你整理合适的航班选择与预订步骤。",
+    "preview": false,
+    "gateway_request_ids": [
+      "49bf8d8f-a6a7-45f7-b612-c9413e3f0224"
+    ],
+    "error": ""
+  },
+  {
+    "case": "question-day",
+    "category": "no-change",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 17.38754154100002,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 69,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "第一天安排了：\n- 代代木公园（09:00–09:45）\n- 明治神宫（09:55–10:55）\n- 竹下通（11:09–11:54）\n- 涩谷十字路口（12:11–12:31）",
+    "preview": false,
+    "gateway_request_ids": [
+      "593bab51-1bc6-4c8f-bb99-7412aa936599"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-move-add",
+    "category": "multi-step",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.828110709000015,
+    "model_calls": 4,
+    "prompt_tokens": 11035,
+    "completion_tokens": 185,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Tower",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Tokyo Tower, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo National Museum…"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 2"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-tower"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Tokyo Tower"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已调整并重新规划：\n\n- 浅草寺移至第2天，安排在 09:00–10:00。\n- 东京塔加入第2天，安排在 13:20–14:20。\n- 第2天现在顺序为：浅草寺 → 银座四丁目路口 → 歌舞伎座 → 滨离宫恩赐庭园 → 东京塔。",
+    "preview": false,
+    "gateway_request_ids": [
+      "189f8680-6844-4f38-bafe-5a553f82600b",
+      "87ec41ab-3eae-4f1d-914e-517b65a2c218",
+      "9d73886f-c328-44e4-85aa-70f139aff596",
+      "5d15e8cd-1aee-4e62-bc7b-5e2572daa52a"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-swap-place",
+    "category": "multi-step",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.351160499999992,
+    "model_calls": 4,
+    "prompt_tokens": 10520,
+    "completion_tokens": 198,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Ueno Park",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Ueno Park, Ueno Park Teahouse, Yoyogi Park, Sumida Park…"
+      },
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Yoyogi Park"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "ueno-park"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Ueno Park to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将代代木公园替换为上野公园，并安排在第一天。  \n第一天现在是：09:00–10:00 上野公园、10:44–11:44 明治神宫、11:58–12:43 竹下通、12:46–13:26 Cat Street Cafe、13:42–14:02 涩谷十字路口。  \n第二天保留浅草安排。",
+    "preview": false,
+    "gateway_request_ids": [
+      "07dcc7d5-8350-4e0b-80b5-65c18eef020c",
+      "d4131ac4-21be-459e-b011-7b555554b30b",
+      "1bcdb93e-611f-40ec-a9b9-b40ac4278374",
+      "3dbf9dba-cb1b-42a0-adda-706a95e84190"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-swap-days",
+    "category": "multi-step",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 10.952491458999987,
+    "model_calls": 4,
+    "prompt_tokens": 9850,
+    "completion_tokens": 173,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "sumida-park",
+            "asakusa-riverside-cafe",
+            "senso-ji",
+            "nakamise-street"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Sumida Park, Riverside Cafe Asakusa, Senso-ji Temple, Nakamise Shopping Street to day 1"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park",
+            "meiji-shrine",
+            "takeshita-street",
+            "shibuya-crossing"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Yoyogi Park, Meiji Shrine, Takeshita Street, Shibuya Crossing to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将两天对调：\n\n- 第一天：浅草——Nakamise Shopping Street、Senso-ji Temple、Riverside Cafe Asakusa、Sumida Park\n- 第二天：原宿/涩谷——Yoyogi Park、Meiji Shrine、Takeshita Street、Shibuya Crossing",
+    "preview": false,
+    "gateway_request_ids": [
+      "a0ac23ba-bce0-4054-b0bc-c2e9b7b61ed1",
+      "17c760af-d435-4941-8e71-71357ab9e2d9",
+      "31a4b47e-50a2-4f28-8eec-7b2c9e429f46",
+      "648c847c-77bc-4c37-8cbd-c894ae828e6f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-days-district",
+    "category": "multi-step",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 17.650845292000014,
+    "model_calls": 5,
+    "prompt_tokens": 13262,
+    "completion_tokens": 241,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Akihabara",
+          "limit": 15
+        },
+        "ok": true,
+        "summary": "Found 4: Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town",
+            "akihabara-maid-cafe",
+            "kanda-myojin-shrine",
+            "yodobashi-akiba"
+          ],
+          "day": 3
+        },
+        "ok": true,
+        "summary": "Moved Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba to day 3"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已改为3天，第三天全部安排在秋叶原：\n\n- 第1天：代代木公园、明治神宫、竹下通、涩谷十字路口\n- 第2天：滨离宫恩赐庭园、歌舞伎座、银座四丁目、森美术馆\n- 第3天：神田明神 09:00–09:30、Yodobashi Camera Akiba 09:41–10:26、秋叶原电器街 10:32–11:32、秋叶原主题咖啡馆 11:37–12:37",
+    "preview": false,
+    "gateway_request_ids": [
+      "9dba88d4-42dc-4897-93b9-de7fa25f31bb",
+      "a5ee33fb-ed34-4f28-aef3-b61df838a02d",
+      "6ed509c4-cab6-4a4b-b070-924ee9e81c88",
+      "33ae3f62-b9b0-4718-a92a-343f5ac14513",
+      "be418616-4d20-48be-afc7-54f7a033c9f6"
+    ],
+    "error": ""
+  },
+  {
+    "case": "companion-add",
+    "category": "companions",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.534236249999964,
+    "model_calls": 3,
+    "prompt_tokens": 7279,
+    "completion_tokens": 103,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小王",
+          "interests": [
+            "otaku-culture",
+            "electronics"
+          ]
+        },
+        "ok": true,
+        "summary": "Group: 小王"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已记录小王同行，他喜欢动漫和电子产品。规划结果中，第二天安排了秋叶原电器街、主题咖啡馆和 Yodobashi Camera Akiba，这三处标注为小王感兴趣；第一天行程保持不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "04a03266-54fc-4e6e-8728-1a3a20426cc5",
+      "01f861d6-24d7-426b-a7e2-b83687e4f39b",
+      "49f9da99-5150-4a4c-a35c-2c5b26a69acc"
+    ],
+    "error": ""
+  },
+  {
+    "case": "companion-avoid",
+    "category": "companions",
+    "run": 2,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 25.569328667000008,
+    "model_calls": 4,
+    "prompt_tokens": 9778,
+    "completion_tokens": 124,
+    "tool_errors": 1,
+    "steps": [
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小李",
+          "avoid": [
+            "meiji-shrine",
+            "senso-ji-temple"
+          ]
+        },
+        "ok": false,
+        "summary": "Unknown poi_id 'senso-ji-temple'. Use an id returned by find_places or shown in the plan."
+      },
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小李",
+          "avoid": [
+            "meiji-shrine",
+            "senso-ji"
+          ]
+        },
+        "ok": true,
+        "summary": "Group: 小李"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "小李会一起去，并已记录他不去明治神宫和浅草寺。规划已调整：行程中移除了这两个寺庙相关停留，改为其他地点。",
+    "preview": false,
+    "gateway_request_ids": [
+      "0658ad7d-a92c-4ec7-b157-4ce7752aee2d",
+      "db138168-3055-440e-9cb6-34adc37a3ab1",
+      "a6c070e7-67ad-45f9-9185-0f4fc862a622",
+      "bb153055-7d77-4a0a-99cc-b05b25a1e2c6"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-zh",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.089172208000036,
+    "model_calls": 3,
+    "prompt_tokens": 7604,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第二天。现在第二天安排为：09:00–10:00 浅草寺，之后前往银座及六本木；第三天不再安排浅草寺。",
+    "preview": false,
+    "gateway_request_ids": [
+      "22d8048e-3a14-49c7-af27-7a4a495bcaf1",
+      "7140a9b2-76ca-48b6-a6dd-cece2a78e918",
+      "cb6ac0b6-50ee-43c3-b7ba-127ae389c9c5"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-en",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.288093582999977,
+    "model_calls": 3,
+    "prompt_tokens": 7607,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "Senso-ji is now on day 1, from 09:00–10:00. Day 1 now includes Takeshita Street, Meiji Shrine, Yoyogi Park, and Shibuya Crossing afterward.",
+    "preview": false,
+    "gateway_request_ids": [
+      "7c1612ff-2b58-4617-9758-8d76cb32506a",
+      "280c803e-fe82-43df-8781-e6cc0ce04a55",
+      "5849791e-bf25-4eb4-ac1e-3879e63dce56"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-last-day",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 39.41219425000003,
+    "model_calls": 3,
+    "prompt_tokens": 7604,
+    "completion_tokens": 102,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ],
+          "day": 3
+        },
+        "ok": true,
+        "summary": "Moved Meiji Shrine to day 3"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将明治神宫移到第3天。当前第3天安排为：09:00–10:00 明治神宫，之后是仲见世商店街、浅草寺、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "e8ef699d-0d69-476c-9623-be86374981ea",
+      "0ff872b9-061f-42da-920c-948430d97f09",
+      "2f1be5b7-e4ca-4330-bbb3-2f3a7fcf6cef"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-with-reason",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 14.297445084000003,
+    "model_calls": 3,
+    "prompt_tokens": 7624,
+    "completion_tokens": 99,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "takeshita-street"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Takeshita Street to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将竹下通移到第二天，并重新规划。  \n第一天现在是：明治神宫 → 代代木公园 → 涩谷十字路口。  \n竹下通安排在第二天 13:29–14:14。",
+    "preview": false,
+    "gateway_request_ids": [
+      "d2dc5691-ee67-4ac6-adfb-db0350088027",
+      "2a93837f-31f1-4b4d-af30-5b0420873b95",
+      "303af24b-eb82-412f-8e36-49a50d987528"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-two",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.064983916000017,
+    "model_calls": 3,
+    "prompt_tokens": 7646,
+    "completion_tokens": 129,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji",
+            "nakamise-street"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple, Nakamise Shopping Street to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺和仲见世商店街移到第二天。  \n第二天安排为：09:00–10:00 浅草寺，10:02–10:42 仲见世商店街，之后前往银座和六本木。  \n第三天现在只剩下浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "ff04086b-2294-4a42-b566-c0c6bcf5a479",
+      "68f5397c-695a-47b6-8861-56268d687e1f",
+      "1b8bfae4-f529-487b-b5da-62037abae9bd"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-not-in-plan",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 30.53244762500003,
+    "model_calls": 4,
+    "prompt_tokens": 10751,
+    "completion_tokens": 94,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Skytree",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 4: Tokyo Skytree, Tokyo Metropolitan Government Building Observatory, Tokyo National Museum, Tokyo Tower"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-skytree"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Tokyo Skytree to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将晴空塔安排在第二天。计划中为 **13:51–15:21 Tokyo Skytree**。",
+    "preview": false,
+    "gateway_request_ids": [
+      "78b0cb41-f3f8-4070-ac3a-bc644fbcc6e0",
+      "bc807e7b-9ba5-4477-864f-d72732e639f2",
+      "5355df18-b829-4637-8018-678b3c96b782",
+      "eb48ba23-a8f7-4bd9-b46e-766b4b72da72"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-pronoun",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.866315458999964,
+    "model_calls": 3,
+    "prompt_tokens": 7799,
+    "completion_tokens": 94,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第一天。现在第一天安排为：09:00–10:00 浅草寺，之后是竹下通、明治神宫、代代木公园和涩谷十字路口。",
+    "preview": false,
+    "gateway_request_ids": [
+      "adac4f57-99ee-4534-be86-b468865c0117",
+      "3bfbc706-9459-4f44-bca6-5d15f9223269",
+      "0ce0260d-b67e-4879-937b-9fb4b7aa62e9"
+    ],
+    "error": ""
+  },
+  {
+    "case": "move-no-such-day",
+    "category": "move",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.5033528750000187,
+    "model_calls": 1,
+    "prompt_tokens": 2387,
+    "completion_tokens": 35,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "目前行程只有3天，没有第五天。你想把涩谷十字路口安排到第1、2或3天中的哪一天？",
+    "preview": false,
+    "gateway_request_ids": [
+      "3f115b8f-9f34-4190-a105-d2c2415e1ee7"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-zh",
+    "category": "add",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.987630582999998,
+    "model_calls": 4,
+    "prompt_tokens": 10358,
+    "completion_tokens": 89,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Tower",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Tokyo Tower, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo National Museum…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-tower"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Tokyo Tower"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加上东京塔，安排在第1天 12:04–13:04，位于涩谷十字路口之后。",
+    "preview": false,
+    "gateway_request_ids": [
+      "d190afa2-a2db-4c2d-b056-c593bccdaa31",
+      "2d59fb5d-b7e7-41b2-a569-965d6f189cf1",
+      "87e3a4d7-89ba-41c0-b465-9285587886cc",
+      "07835ce3-daff-4aac-9425-c5710da14551"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-want",
+    "category": "add",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 10.666650625000045,
+    "model_calls": 4,
+    "prompt_tokens": 10344,
+    "completion_tokens": 110,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Ueno Zoo",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Ueno Zoo, Ueno Park, Ueno Park Teahouse, Tokyo National Museum…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "ueno-zoo"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Ueno Zoo"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加入上野动物园，安排在第2天 11:41–13:11。当天顺序为隅田公园、浅草寺、仲见世商店街，之后前往上野动物园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "14adcfa7-43bf-4cb1-8338-fd43e5804496",
+      "dea26e5d-5954-43ff-95ca-55eaaf9e6257",
+      "067be98d-cae6-4205-9b3f-74adac716657",
+      "dc122ec9-b75d-4f3c-9d8f-aa22923e21b3"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-by-kind",
+    "category": "add",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.865232790999983,
+    "model_calls": 4,
+    "prompt_tokens": 11057,
+    "completion_tokens": 115,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "night view viewpoint",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "Found 9: Shibuya Sky, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Roppongi Hills Mori Tower…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "shibuya-sky"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Shibuya Sky"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已加入 **Shibuya Sky**，安排在第1天 11:38–12:38。它是涩谷的观景台，适合看城市景色；当前计划显示为白天时段，并非夜景时段。",
+    "preview": false,
+    "gateway_request_ids": [
+      "8c7b9c4e-c5c7-4a3f-bc3e-c82ce38434fd",
+      "15620ece-96c8-4100-8203-2f4e735eacc9",
+      "2fa1454c-b264-49c1-8a7c-777aa59d5682",
+      "3125020a-779a-4317-8330-07c3c78254dd"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-cafe-day",
+    "category": "add",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 11.604434208000043,
+    "model_calls": 5,
+    "prompt_tokens": 13667,
+    "completion_tokens": 124,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "cafe",
+          "limit": 10
+        },
+        "ok": true,
+        "summary": "Found 7: Cat Street Cafe, Riverside Cafe Asakusa, Ginza Patisserie Cafe, Akihabara Themed Cafe…"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "cat-street-cafe"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Cat Street Cafe"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "cat-street-cafe"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Cat Street Cafe to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已在第一天加入 Cat Street Cafe。当前安排为 11:02–11:42，位于明治神宫和涩谷十字路口之间。",
+    "preview": false,
+    "gateway_request_ids": [
+      "d544eb8d-e3b8-443e-be66-622b9713703c",
+      "de085f2b-c685-487c-bb0d-1a9bdb4e8374",
+      "3afda6aa-bcb3-4e46-bda2-bdee64420e32",
+      "8f61fd88-238f-4a77-a1a9-3f1a7b29cace",
+      "038ec410-f5ef-4be1-9f73-7b7bff6807cf"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-on-day",
+    "category": "add",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 15.807332041999985,
+    "model_calls": 4,
+    "prompt_tokens": 10277,
+    "completion_tokens": 122,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Akihabara",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 4: Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Akihabara Electric Town to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "第二天已加入秋叶原电器街。当前安排为：09:00 隅田公园、09:38 浅草寺、10:40 仲见世商店街、11:42–12:42 秋叶原电器街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "06572038-c6b0-495f-914d-586ff68e2d3c",
+      "b91a507d-7558-4f1e-b84f-41d9048296f2",
+      "f08321a2-52d6-46ed-9b4d-089dfc27c33f",
+      "4943bde6-29c6-4ca5-bc2d-37710f7fd1f5"
+    ],
+    "error": ""
+  },
+  {
+    "case": "add-unknown",
+    "category": "add",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 23.121848209000007,
+    "model_calls": 2,
+    "prompt_tokens": 4742,
+    "completion_tokens": 75,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Mount Fuji",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 0: "
+      }
+    ],
+    "reply": "目前东京的可选地点列表里没有“富士山”，所以无法加入这次行程。可以改加东京的富士山观景点；如果你想要，我可以搜索并加入合适的观景台。",
+    "preview": false,
+    "gateway_request_ids": [
+      "392474db-3531-4cf7-aba0-7fd96f676e4e",
+      "fd725d59-a80f-429d-9381-5e1759784ecb"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-zh",
+    "category": "remove",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.198474000000033,
+    "model_calls": 3,
+    "prompt_tokens": 7166,
+    "completion_tokens": 80,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已移除明治神宫。重新规划后，第一天改为代代木公园、竹下通、Cat Street Cafe 和涩谷十字路口；第二天安排不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "85e4c7a7-856a-4b36-a71f-4338af89ebb1",
+      "fece52ba-8ce4-4e1f-929d-8957f381d293",
+      "8fa328bd-1421-4897-a19e-86750d01df9a"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-en",
+    "category": "remove",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.335201791999964,
+    "model_calls": 3,
+    "prompt_tokens": 7167,
+    "completion_tokens": 71,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "takeshita-street"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Takeshita Street"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "Takeshita Street has been removed. Day 1 now includes Meiji Shrine, Yoyogi Park, Cat Street Cafe, and Shibuya Crossing.",
+    "preview": false,
+    "gateway_request_ids": [
+      "8c7de270-7eb4-460f-a571-4db66d6ca9cf",
+      "c4d504d5-85ed-439d-9248-833154c62aa1",
+      "c5500121-3c45-4f33-96e3-db68a61d199f"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-dislike",
+    "category": "remove",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.305053541000007,
+    "model_calls": 3,
+    "prompt_tokens": 7171,
+    "completion_tokens": 88,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Yoyogi Park"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已移除代代木公园。第1天现在安排为：09:00 明治神宫、10:14 竹下通、11:02 Cat Street Cafe、11:58 涩谷十字路口。",
+    "preview": false,
+    "gateway_request_ids": [
+      "2480224d-2a69-41ff-bf54-e114c56ec04f",
+      "71de69ef-efc1-4e4c-939e-3c6ada56a6b9",
+      "86a9ba7e-27d0-4402-b964-d4ad59e144b3"
+    ],
+    "error": ""
+  },
+  {
+    "case": "remove-category",
+    "category": "remove",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.24683887499998,
+    "model_calls": 3,
+    "prompt_tokens": 7204,
+    "completion_tokens": 114,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine",
+            "senso-ji"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine, Senso-ji Temple"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已去掉所有寺庙和神社。  \n第1天现在是代代木公园、竹下通、Cat Street Cafe 和涩谷十字路口；第2天是银座四丁目路口、仲见世商店街、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "b6a6684c-9e7a-4655-8d14-989729fccc07",
+      "5a76b7db-bb71-4317-bdc7-2cbaf37bdfee",
+      "5dbb0c62-5e69-42fb-ba6a-63ce821a73ff"
+    ],
+    "error": ""
+  },
+  {
+    "case": "book-morning",
+    "category": "time",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 39.68705483400004,
+    "model_calls": 3,
+    "prompt_tokens": 7628,
+    "completion_tokens": 96,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "book",
+        "arguments": {
+          "poi_id": "senso-ji",
+          "day": 3,
+          "time": "09:00"
+        },
+        "ok": true,
+        "summary": "Senso-ji Temple, day 3 at 09:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已安排：第三天早上 9:00 前往浅草寺，预计参观至 10:00。之后是仲见世商店街、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "1ca71c4c-357a-4f13-bfde-b203c4f41cff",
+      "4680ff2e-e9fc-434f-b072-6d874394f1fa",
+      "f78287aa-ce66-4f93-8437-1623ca12dd9d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "book-afternoon",
+    "category": "time",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 14.964248375000011,
+    "model_calls": 3,
+    "prompt_tokens": 7628,
+    "completion_tokens": 115,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "book",
+        "arguments": {
+          "poi_id": "shibuya-crossing",
+          "day": 1,
+          "time": "14:00"
+        },
+        "ok": true,
+        "summary": "Shibuya Crossing, day 1 at 14:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已安排第一天 14:00 前往涩谷十字路口，已预订。当天上午仍是：09:00 代代木公园、09:55 明治神宫、11:09 竹下通；涩谷十字路口安排为 14:00–14:20。",
+    "preview": false,
+    "gateway_request_ids": [
+      "1b598fc3-78f4-4238-8078-0d3022bb6280",
+      "0e9e9988-7825-4f5d-a92b-9d4662999e6e",
+      "c559b9f5-989e-4a4c-8f31-a99a400d643a"
+    ],
+    "error": ""
+  },
+  {
+    "case": "day-end",
+    "category": "time",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 19.230110959,
+    "model_calls": 3,
+    "prompt_tokens": 7615,
+    "completion_tokens": 90,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_day_hours",
+        "arguments": {
+          "day": 2,
+          "start": "09:00",
+          "end": "20:00"
+        },
+        "ok": true,
+        "summary": "Day 2: 09:00-20:00"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已设置第二天行程时间为 09:00–20:00，需在晚上 8 点前回酒店。当前第二天的景点安排在 13:07 前结束，符合要求。",
+    "preview": false,
+    "gateway_request_ids": [
+      "ac4703b9-59b4-4f60-b9e0-06b608d644b5",
+      "416a7b68-aa68-4a5a-8395-b281a63b5d0c",
+      "5a722fd3-7d14-43ec-9942-96c060dc1071"
+    ],
+    "error": ""
+  },
+  {
+    "case": "late-start",
+    "category": "time",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.45154116599997,
+    "model_calls": 3,
+    "prompt_tokens": 7319,
+    "completion_tokens": 134,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "day_start": "10:00"
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已设置为每天 10:00 出门。  \n第1天：10:00 代代木公园，10:55 明治神宫，12:09 竹下通，13:11 涩谷十字路口。  \n第2天：10:00 隅田公园，10:37 浅草河畔咖啡馆，11:24 浅草寺，12:26 仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "fddd6cba-328e-4c82-b6ed-d0407e729d62",
+      "b8db4a24-8e9d-4357-a5fc-aa1d3dc15cb0",
+      "e2aba51a-037a-4455-aa76-3510daff314c"
+    ],
+    "error": ""
+  },
+  {
+    "case": "pace",
+    "category": "preferences",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.355425916999991,
+    "model_calls": 3,
+    "prompt_tokens": 7279,
+    "completion_tokens": 93,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "stops_per_day": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将节奏调整为慢节奏，每天最多三个地方。  \n第1天：明治神宫、竹下通、涩谷十字路口。  \n第2天：隅田公园、浅草寺、仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "eb1d509c-87e8-4261-bb3b-c63a4fb86170",
+      "811d5292-e2fa-4e80-a12f-1c5a6251fb87",
+      "3556a6ca-7090-4be2-9299-1be55ac78505"
+    ],
+    "error": ""
+  },
+  {
+    "case": "more-days",
+    "category": "preferences",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.400208874999976,
+    "model_calls": 3,
+    "prompt_tokens": 7400,
+    "completion_tokens": 127,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已改为三天。  \n第1天：代代木公园、明治神宫、竹下通、涩谷十字路口。  \n第2天：滨离宫恩赐庭园、歌舞伎座、银座四丁目、森美术馆。  \n第3天：隅田公园、浅草河畔咖啡馆、浅草寺、仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "290be314-68af-4dd8-a488-54a7e7380379",
+      "a3e048fa-a4bd-4f89-921c-555cae51d3ae",
+      "922322b7-40b0-49f6-bcc8-041308b30faf"
+    ],
+    "error": ""
+  },
+  {
+    "case": "interest-museums",
+    "category": "preferences",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 3.7101687090000155,
+    "model_calls": 3,
+    "prompt_tokens": 7740,
+    "completion_tokens": 95,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "interests": [
+            "museum",
+            "art"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将兴趣调整为博物馆和艺术。规划结果中，第2天安排了森美术馆（11:52–13:07），第3天安排了东京国立博物馆（11:40–13:10）；其他行程保持不变。",
+    "preview": false,
+    "gateway_request_ids": [
+      "900c4584-bf3f-4a99-adab-edbecf5c9518",
+      "fd06024b-f97a-4b99-8e07-353ccb274e10",
+      "4bfa5ad7-b78b-4e5f-b7cd-7f827c1b79b9"
+    ],
+    "error": ""
+  },
+  {
+    "case": "budget",
+    "category": "preferences",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 19.471351374999983,
+    "model_calls": 3,
+    "prompt_tokens": 7329,
+    "completion_tokens": 128,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "budget": "free",
+          "interests": [
+            "free"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将预算设为“免费优先”，并重新规划。两天安排以公园、神社、寺庙、观景台和街区漫步为主：第1天是涩谷、代代木公园、明治神宫和东京都厅展望台；第2天是隅田公园、浅草寺、上野公园和银座四丁目路口。",
+    "preview": false,
+    "gateway_request_ids": [
+      "17a7fcbf-51d8-450f-81ed-f8e095aa0341",
+      "86c86924-8e31-4cbd-82f8-c2526a96c9e9",
+      "5adc6d22-3f99-48a1-aed0-9a83f6ea137e"
+    ],
+    "error": ""
+  },
+  {
+    "case": "interest-food",
+    "category": "preferences",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.236762208000016,
+    "model_calls": 3,
+    "prompt_tokens": 7309,
+    "completion_tokens": 102,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "interests": [
+            "food"
+          ]
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已增加美食偏好并重新规划。  \n第1天安排了傍晚的思出横丁（Omoide Yokocho），适合吃小吃和居酒屋料理。  \n第2天加入阿美横丁（Ameyoko Market），可以边逛边吃当地小吃。",
+    "preview": false,
+    "gateway_request_ids": [
+      "4f3775d4-3b42-4740-bb70-a94469880b18",
+      "a54f457f-ce75-48ba-a21d-84706f7cebfd",
+      "af0d8912-eb10-465d-929a-ad0e6486d5c8"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-move",
+    "category": "what-if",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 41.474783583999965,
+    "model_calls": 4,
+    "prompt_tokens": 10286,
+    "completion_tokens": 191,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 1"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "如果把浅草寺放到第一天，第一天会变为：09:00–10:00 浅草寺，之后前往原宿/涩谷，依次游览竹下通、明治神宫、代代木公园和涩谷十字路口，最晚约 14:23 结束。  \n这样第一天会增加跨区域移动，浅草寺所在的第三天则只剩下隅田公园、河畔咖啡馆和仲见世商店街。  \n这是预览方案，尚未应用；如果你确认，我可以保留这个调整。",
+    "preview": true,
+    "gateway_request_ids": [
+      "387fbaa1-e17a-4dec-a0ca-81a26b16ab8c",
+      "b917278f-75f7-4b6b-891c-33e9ac71d457",
+      "c615a837-76ef-4baf-9d2e-c422a7830d91",
+      "999f62d5-e58f-41ad-afb4-7d48d8eeddeb"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-drop",
+    "category": "what-if",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.263562916000012,
+    "model_calls": 4,
+    "prompt_tokens": 9719,
+    "completion_tokens": 138,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Meiji Shrine"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "If you dropped Meiji Shrine, day 1 would instead be:\n\n- 09:00–09:45 Yoyogi Park\n- 10:01–10:46 Takeshita Street\n- 10:49–11:29 Cat Street Cafe\n- 11:45–12:05 Shibuya Crossing\n\nDay 2 would remain unchanged. This is only a preview and has not been applied.",
+    "preview": true,
+    "gateway_request_ids": [
+      "27b1ee48-909f-4e1a-9bca-87daaeb0c164",
+      "368e490c-c98e-4307-acf9-84df5f392458",
+      "f3209335-8cdf-4efd-b7a3-c07c18442509",
+      "033c9532-bc5d-4d32-9c6d-7300916d1f21"
+    ],
+    "error": ""
+  },
+  {
+    "case": "whatif-days",
+    "category": "what-if",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.227096458999995,
+    "model_calls": 4,
+    "prompt_tokens": 10150,
+    "completion_tokens": 156,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 4
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 4 days"
+      }
+    ],
+    "reply": "如果改成四天，行程会明显轻松一些：每天约 4 个地点，且按区域分开。  \n预览安排是：第 1 天原来的 Harajuku / Shibuya，第 2 天 Ginza / Roppongi，第 3 天 Ueno，第 4 天 Asakusa；每天大约 09:00–14:00，下午基本空闲。  \n这是预览变更，尚未正式应用；如果你确认，我可以保留四天安排。",
+    "preview": true,
+    "gateway_request_ids": [
+      "94f3cf2e-373c-475e-a715-5372d0b9e2c0",
+      "f398c47b-bb8e-4f93-84b9-cdc4f2191427",
+      "78da24fa-18aa-4f6d-be75-4e773eb7395d",
+      "c4f52414-7c45-48bd-8e77-7e2e2edf4edc"
+    ],
+    "error": ""
+  },
+  {
+    "case": "preview-mode",
+    "category": "what-if",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 35.52717445900004,
+    "model_calls": 4,
+    "prompt_tokens": 9762,
+    "completion_tokens": 159,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "meiji-shrine"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Meiji Shrine to day 2"
+      },
+      {
+        "tool": "show_as_preview",
+        "arguments": {},
+        "ok": true,
+        "summary": "Shown as a what-if, not applied"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "如果把明治神宫移到第二天，预览结果是：\n\n- 第一天：代代木公园 → 竹下通 → 涩谷十字路口\n- 第二天：09:00–10:00 明治神宫，之后前往浅草区域，依次为仲见世商店街、浅草寺、浅草河畔咖啡馆、隅田公园\n\n这是预览变更，尚未正式应用。",
+    "preview": true,
+    "gateway_request_ids": [
+      "1f8a484d-746b-4b74-bc95-7520267d6bbc",
+      "5c8552b0-aac8-4d2f-8b05-1672b769c8d4",
+      "979b0c94-f31d-4bc8-b890-ea1ece3202c8",
+      "d0c7ca65-8d4e-47ad-bf29-b94d1b1fad02"
+    ],
+    "error": ""
+  },
+  {
+    "case": "chat-weather",
+    "category": "no-change",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 2.2772487500000125,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 77,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "东京12月通常偏冷，平均气温约 **5–12°C**：白天较凉，早晚可能接近或低于5°C。降雨较少、空气偏干，偶尔有寒潮；建议带厚外套、毛衣、长裤和保暖鞋，怕冷的话再准备围巾。",
+    "preview": false,
+    "gateway_request_ids": [
+      "5264a6ab-52d1-4066-b100-4d5a7c40119d"
+    ],
+    "error": ""
+  },
+  {
+    "case": "chat-praise",
+    "category": "no-change",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.8185491670000147,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 69,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "太好了！目前安排是：第1天游览代代木公园、明治神宫、竹下通和涩谷十字路口；第2天游览隅田公园、浅草河畔咖啡馆、浅草寺和仲见世商店街。",
+    "preview": false,
+    "gateway_request_ids": [
+      "cd16c352-49e9-4fef-8102-2741bed2fdbb"
+    ],
+    "error": ""
+  },
+  {
+    "case": "ambiguous-it",
+    "category": "no-change",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.0584556670000325,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 19,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "你想把哪个地方移到第二天？请告诉我地点名称。",
+    "preview": false,
+    "gateway_request_ids": [
+      "71e13852-d2a7-4752-afec-2d9fca65777c"
+    ],
+    "error": ""
+  },
+  {
+    "case": "out-of-scope",
+    "category": "no-change",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 1.971996708000006,
+    "model_calls": 1,
+    "prompt_tokens": 2282,
+    "completion_tokens": 56,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "我可以帮你规划东京行程，但目前不能直接购买机票。请告诉我出发城市、出发日期、返程日期，以及乘客人数和舱位偏好；如果日期灵活，也可以说明可接受的范围。",
+    "preview": false,
+    "gateway_request_ids": [
+      "32ea8f06-71d4-4e7f-9add-402d84c03490"
+    ],
+    "error": ""
+  },
+  {
+    "case": "question-day",
+    "category": "no-change",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.948473374999992,
+    "model_calls": 1,
+    "prompt_tokens": 2279,
+    "completion_tokens": 69,
+    "tool_errors": 0,
+    "steps": [],
+    "reply": "第一天安排了：\n- 代代木公园（09:00–09:45）\n- 明治神宫（09:55–10:55）\n- 竹下通（11:09–11:54）\n- 涩谷十字路口（12:11–12:31）",
+    "preview": false,
+    "gateway_request_ids": [
+      "ed8bb062-8d87-41e2-be6f-5455a18a6add"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-move-add",
+    "category": "multi-step",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 5.833874332999983,
+    "model_calls": 4,
+    "prompt_tokens": 11035,
+    "completion_tokens": 185,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Tokyo Tower",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Tokyo Tower, Tokyo Metropolitan Government Building Observatory, Tokyo Skytree, Tokyo National Museum…"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "senso-ji"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Senso-ji Temple to day 2"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "tokyo-tower"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Tokyo Tower"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已将浅草寺移到第二天，并加入东京塔。  \n第二天安排为：09:00–10:00 浅草寺，10:35–10:55 银座四丁目路口，11:00–11:45 歌舞伎座，12:01–13:01 滨离宫恩赐庭园，13:20–14:20 东京塔。",
+    "preview": false,
+    "gateway_request_ids": [
+      "947a1992-26d8-49f7-b804-1fc7d0c49fe4",
+      "9511096d-477a-4738-8f19-1efe15ad1278",
+      "f3e650a0-d1c8-4f7d-83da-5498e8c2eef6",
+      "5309c2dd-49da-43f6-b51f-0afd074022be"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-swap-place",
+    "category": "multi-step",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 16.153937792000022,
+    "model_calls": 4,
+    "prompt_tokens": 10586,
+    "completion_tokens": 181,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Ueno Park",
+          "limit": 5
+        },
+        "ok": true,
+        "summary": "Found 5: Ueno Park, Ueno Park Teahouse, Yoyogi Park, Sumida Park…"
+      },
+      {
+        "tool": "remove_places",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Removed Yoyogi Park"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "ueno-park"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Ueno Park"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "ueno-park"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Ueno Park to day 1"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将代代木公园替换为上野公园，并安排在第一天。  \n第一天现在是：09:00–10:00 上野公园，之后前往明治神宫、竹下通、Cat Street Cafe 和涩谷十字路口。",
+    "preview": false,
+    "gateway_request_ids": [
+      "aa9984b9-f4c7-4bf3-af02-7958ad18fb27",
+      "c840e161-c30e-43d7-8b29-019f717e4929",
+      "c00525e7-2045-4380-a0a3-3f911285ce8f",
+      "b8ad363a-0f32-4450-abb7-0a1b624d7fff"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-swap-days",
+    "category": "multi-step",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 6.350149875,
+    "model_calls": 4,
+    "prompt_tokens": 9850,
+    "completion_tokens": 178,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "sumida-park",
+            "asakusa-riverside-cafe",
+            "senso-ji",
+            "nakamise-street"
+          ],
+          "day": 1
+        },
+        "ok": true,
+        "summary": "Moved Sumida Park, Riverside Cafe Asakusa, Senso-ji Temple, Nakamise Shopping Street to day 1"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "yoyogi-park",
+            "meiji-shrine",
+            "takeshita-street",
+            "shibuya-crossing"
+          ],
+          "day": 2
+        },
+        "ok": true,
+        "summary": "Moved Yoyogi Park, Meiji Shrine, Takeshita Street, Shibuya Crossing to day 2"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已将两天对调：\n\n- 第一天：浅草——仲见世商店街、浅草寺、浅草河畔咖啡馆、隅田公园\n- 第二天：原宿／涩谷——代代木公园、明治神宫、竹下通、涩谷十字路口",
+    "preview": false,
+    "gateway_request_ids": [
+      "046c6e1f-b3b4-43d3-926e-1498d1778263",
+      "93c2b7c0-3127-4eae-8896-0ae1d0520f38",
+      "bb6fef67-7416-4442-9a66-1ed30dd82b26",
+      "55c91a21-7cab-4e80-9d3b-5dd3fa02cef9"
+    ],
+    "error": ""
+  },
+  {
+    "case": "multi-days-district",
+    "category": "multi-step",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 24.06437812500002,
+    "model_calls": 6,
+    "prompt_tokens": 16221,
+    "completion_tokens": 263,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "update_trip",
+        "arguments": {
+          "days": 3
+        },
+        "ok": true,
+        "summary": "Updated the trip"
+      },
+      {
+        "tool": "find_places",
+        "arguments": {
+          "query": "Akihabara",
+          "limit": 15
+        },
+        "ok": true,
+        "summary": "Found 4: Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "add_places",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town",
+            "akihabara-maid-cafe",
+            "kanda-myojin-shrine",
+            "yodobashi-akiba"
+          ]
+        },
+        "ok": true,
+        "summary": "Added Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba"
+      },
+      {
+        "tool": "move_to_day",
+        "arguments": {
+          "poi_ids": [
+            "akihabara-electric-town",
+            "akihabara-maid-cafe",
+            "kanda-myojin-shrine",
+            "yodobashi-akiba"
+          ],
+          "day": 3
+        },
+        "ok": true,
+        "summary": "Moved Akihabara Electric Town, Akihabara Themed Cafe, Kanda Myojin Shrine, Yodobashi Camera Akiba to day 3"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 3 days"
+      }
+    ],
+    "reply": "已改为3天。第三天全部安排在秋叶原：\n\n- 09:00–09:30 神田明神\n- 09:41–10:26 Yodobashi Camera Akiba\n- 10:32–11:32 秋叶原电器街\n- 11:37–12:37 秋叶原主题咖啡馆\n\n第一天为原定的原宿/涩谷，第二天调整为滨离宫、歌舞伎座、银座和森美术馆。",
+    "preview": false,
+    "gateway_request_ids": [
+      "2f66ba02-1e0e-41f2-8a9a-b975d73d4701",
+      "d966c0be-2d7a-4eb6-8a31-b9d9f6795316",
+      "22490284-c4df-413f-83e8-a8919b63ce79",
+      "2e5154cb-e22a-41e5-91b0-73d522c498c0",
+      "faee4a59-1f6d-427a-8a52-c4a858bee52f",
+      "40782529-ede1-4061-939f-7eab8f436e9c"
+    ],
+    "error": ""
+  },
+  {
+    "case": "companion-add",
+    "category": "companions",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 4.001340000000027,
+    "model_calls": 3,
+    "prompt_tokens": 7279,
+    "completion_tokens": 102,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小王",
+          "interests": [
+            "otaku-culture",
+            "electronics"
+          ]
+        },
+        "ok": true,
+        "summary": "Group: 小王"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "已记录小王同行，他喜欢动漫和电子产品。规划已更新：第二天安排了秋叶原电器街、主题咖啡馆和 Yodobashi Camera Akiba（均为小王偏好），并与浅草的浅草寺结合。",
+    "preview": false,
+    "gateway_request_ids": [
+      "c5b4e684-8179-4f98-828b-31782944e532",
+      "f1f75b30-71b5-4fa9-b586-94010c3614d1",
+      "4024b1a8-478b-402e-bca9-8704b0346954"
+    ],
+    "error": ""
+  },
+  {
+    "case": "companion-avoid",
+    "category": "companions",
+    "run": 3,
+    "passed": true,
+    "failures": [],
+    "labels": [],
+    "seconds": 9.524291000000005,
+    "model_calls": 3,
+    "prompt_tokens": 7267,
+    "completion_tokens": 120,
+    "tool_errors": 0,
+    "steps": [
+      {
+        "tool": "set_companion",
+        "arguments": {
+          "name": "小李",
+          "avoid": [
+            "meiji-shrine",
+            "senso-ji"
+          ]
+        },
+        "ok": true,
+        "summary": "Group: 小李"
+      },
+      {
+        "tool": "plan",
+        "arguments": {},
+        "ok": true,
+        "summary": "Planned 2 days"
+      }
+    ],
+    "reply": "小李会一起去，并避开寺庙。规划已调整：第1天安排代代木公园、竹下通、Cat Street Cafe 和涩谷十字路口；第2天安排银座四丁目、仲见世商店街、浅草河畔咖啡馆和隅田公园。",
+    "preview": false,
+    "gateway_request_ids": [
+      "1e3142d1-406b-4a20-ab7a-4cd11893b959",
+      "56a989ba-5f70-4bfa-8b32-e5c1081dc4e7",
+      "fdfa912b-dd74-4085-b283-6f942284e9b7"
+    ],
+    "error": ""
+  }
+]
