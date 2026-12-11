@@ -10,6 +10,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+from app import telemetry
 from app.api.schemas import ItineraryRequest
 from app.places.provider import PlacesError, places_for_city
 from app.trips import merge, store
@@ -64,6 +65,16 @@ def create(plan: ItineraryRequest, author: str) -> store.Trip:
 
 
 def save(trip_id: str, key: str, base_version: int, plan: ItineraryRequest, author: str) -> Saved:
+    with telemetry.tracer.start_as_current_span("trip.save") as span:
+        span.set_attribute("trip.base_version", base_version)
+        saved = _save(trip_id, key, base_version, plan, author)
+        span.set_attribute("trip.version", saved.version)
+        span.set_attribute("trip.merged", saved.merged)
+        span.set_attribute("merge.conflicts", len(saved.conflicts))
+        return saved
+
+
+def _save(trip_id: str, key: str, base_version: int, plan: ItineraryRequest, author: str) -> Saved:
     trip, who = open_trip(trip_id, key)
     if who != EDIT:
         raise TripReadOnly()
@@ -116,10 +127,13 @@ def merge_plans(base: ItineraryRequest, mine: ItineraryRequest, theirs: Itinerar
     The same merge the server applies to saves, so the page and the shared
     trip agree on what a merge means.
     """
-    b, m, t = _dump(base), _dump(mine), _dump(theirs)
-    merged, clashes = merge.three_way(b, m, t)
-    names = _names(t, m)
-    return merged, [merge.describe_conflict(f, k, names, kept=merged, whose=whose) for f, k in clashes]
+    with telemetry.tracer.start_as_current_span("plan.merge") as span:
+        span.set_attribute("merge.whose", whose)
+        b, m, t = _dump(base), _dump(mine), _dump(theirs)
+        merged, clashes = merge.three_way(b, m, t)
+        span.set_attribute("merge.conflicts", len(clashes))
+        names = _names(t, m)
+        return merged, [merge.describe_conflict(f, k, names, kept=merged, whose=whose) for f, k in clashes]
 
 
 def _dump(plan: ItineraryRequest) -> dict:

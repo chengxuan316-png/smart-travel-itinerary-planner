@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     #: Sent as X-Gateway-Client so the gateway can tell this app's calls apart
     #: from other users of the same key (the eval script sends travel-eval).
     llm_gateway_client: str = "travel-web"
+    #: Where to send traces (OTLP over HTTP), e.g. http://localhost:4318 for the
+    #: Tempo in docker-compose. Unset: traces are recorded but not sent.
+    otel_exporter_otlp_endpoint: Optional[str] = None
     #: Model alias as configured in the gateway, for parsing and guides.
     llm_model: str = "deepseek-flash"
     #: Model for the trip assistant. It calls tools, so it must support

@@ -526,10 +526,16 @@ class AgentResponse(BaseModel):
     #: "answered", or "step_limit" when it ran out of tool rounds.
     stop_reason: str = "answered"
     model: str
+    #: The trace of this turn, to look up in Grafana. `traceparent` is sent
+    #: back on the requests that merge and save the change, so they join it.
+    trace_id: Optional[str] = None
+    traceparent: Optional[str] = None
     #: X-Request-Id of every gateway call, to find them in the gateway's logs.
     gateway_request_ids: List[str] = Field(default_factory=list)
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    #: Model calls made this turn (each may have run several tools).
+    rounds: int = 0
 
 
 # ---------------------------------------------------------------- shared trips

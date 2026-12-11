@@ -10,6 +10,16 @@ from app.places import google_places
 
 
 @pytest.fixture(autouse=True)
+def fresh_gateway_client(monkeypatch):
+    """The gateway client is shared per process; each test starts without one,
+    so a test's fake transport never leaks into the next test."""
+    from app.llm import gateway
+    monkeypatch.setattr(gateway, "_client", None)
+    yield
+    gateway.close()
+
+
+@pytest.fixture(autouse=True)
 def trips_in_a_temp_file(monkeypatch, tmp_path):
     """Each test gets its own empty trips database, never the real one."""
     monkeypatch.setattr(settings, "trips_db_path", tmp_path / "trips.sqlite3")

@@ -566,6 +566,9 @@ export interface AgentResponse {
   stop_reason: 'answered' | 'step_limit';
   model: string;
   gateway_request_ids: string[];
+  /** This turn's trace, to look up in Grafana (Explore → Tempo → trace ID). */
+  trace_id?: string | null;
+  traceparent?: string | null;
   prompt_tokens: number;
   completion_tokens: number;
 }

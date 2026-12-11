@@ -14,11 +14,14 @@ onto the fallbacks the callers already have.
 
 import json
 import re
+import threading
 from typing import Any, Dict, List, Optional
 
 import httpx
+from opentelemetry.trace import SpanKind, Status, StatusCode
 from pydantic import BaseModel
 
+from app import telemetry
 from app.config import settings
 
 
@@ -74,9 +77,56 @@ def is_configured() -> bool:
     return bool(settings.llm_gateway_url and settings.llm_gateway_key)
 
 
-def _http_client(timeout: float) -> httpx.Client:
+# One client for the whole process, so calls reuse kept-alive connections to
+# the gateway instead of opening a new one each time: an assistant turn makes
+# several calls in a row, and a gateway behind HTTPS would otherwise cost a TCP
+# and TLS handshake per round. httpx.Client is safe to share between threads.
+_client: Optional[httpx.Client] = None
+_client_lock = threading.Lock()
+
+#: Below the gateway's own idle timeout, so this side drops an idle connection
+#: before the server closes it under a request.
+_KEEPALIVE_SECONDS = 15.0
+
+
+_MAX_CONNECTIONS = 32
+_MAX_IDLE_CONNECTIONS = 8
+
+
+def _new_client() -> httpx.Client:
     """Separate so tests can swap in an httpx.MockTransport."""
-    return httpx.Client(timeout=timeout)
+    # The limits go on the transport: it owns the connection pool. Given to
+    # httpx.Client alongside a transport, they are silently ignored and the
+    # pool runs on httpx's defaults (idle connections dropped after 5 s, so a
+    # slow model round would reconnect every time).
+    transport = httpx.HTTPTransport(
+        limits=httpx.Limits(
+            max_connections=_MAX_CONNECTIONS,
+            max_keepalive_connections=_MAX_IDLE_CONNECTIONS,
+            keepalive_expiry=_KEEPALIVE_SECONDS,
+        ),
+        # Retries only a failed connection attempt (nothing was sent), so a
+        # request is never sent twice and never billed twice.
+        retries=1,
+    )
+    return httpx.Client(transport=transport)
+
+
+def _http_client() -> httpx.Client:
+    global _client
+    with _client_lock:
+        if _client is None or _client.is_closed:
+            _client = _new_client()
+        return _client
+
+
+def close() -> None:
+    """Close the shared connections (on shutdown)."""
+    global _client
+    with _client_lock:
+        if _client is not None:
+            _client.close()
+            _client = None
 
 
 def chat(
@@ -90,7 +140,45 @@ def chat(
     max_tokens: Optional[int] = None,
     timeout: float = 30.0,
 ) -> ChatResult:
-    """One non-streaming chat completion through the gateway."""
+    """One non-streaming chat completion through the gateway.
+
+    Traced as one client span; the gateway continues the trace from the
+    `traceparent` header, so its admission, upstream attempts and relay show
+    up underneath this call.
+    """
+    with telemetry.tracer.start_as_current_span("llm.chat", kind=SpanKind.CLIENT) as span:
+        span.set_attribute("gen_ai.request.model", model)
+        span.set_attribute("llm.tool_choice", tool_choice or "")
+        span.set_attribute("llm.messages", len(messages))
+        try:
+            result = _chat(messages, model, tools=tools, tool_choice=tool_choice,
+                           response_format=response_format, temperature=temperature,
+                           max_tokens=max_tokens, timeout=timeout)
+        except GatewayError as error:
+            span.set_attribute("http.response.status_code", error.status or 0)
+            span.set_attribute("gateway.error_code", error.code or "")
+            span.record_exception(error)
+            span.set_status(Status(StatusCode.ERROR, str(error)))
+            raise
+        span.set_attribute("gateway.request_id", result.request_id or "")
+        span.set_attribute("gen_ai.response.finish_reason", result.finish_reason or "")
+        span.set_attribute("gen_ai.usage.input_tokens", int(result.usage.get("prompt_tokens") or 0))
+        span.set_attribute("gen_ai.usage.output_tokens", int(result.usage.get("completion_tokens") or 0))
+        span.set_attribute("llm.tool_calls", len(result.message.get("tool_calls") or []))
+        return result
+
+
+def _chat(
+    messages: List[Dict[str, Any]],
+    model: str,
+    *,
+    tools: Optional[List[Dict[str, Any]]],
+    tool_choice: Optional[str],
+    response_format: Optional[Dict[str, Any]],
+    temperature: Optional[float],
+    max_tokens: Optional[int],
+    timeout: float,
+) -> ChatResult:
     if not is_configured():
         raise GatewayUnavailable("The LLM gateway is not configured (LLM_GATEWAY_URL, LLM_GATEWAY_KEY).")
 
@@ -111,9 +199,9 @@ def chat(
         "Authorization": f"Bearer {settings.llm_gateway_key}",
         "X-Gateway-Client": settings.llm_gateway_client,
     }
+    telemetry.inject(headers)
     try:
-        with _http_client(timeout) as client:
-            response = client.post(url, json=payload, headers=headers)
+        response = _http_client().post(url, json=payload, headers=headers, timeout=timeout)
     except httpx.TimeoutException as error:
         raise GatewayUnavailable(f"The LLM gateway timed out after {timeout:.0f}s") from error
     except httpx.HTTPError as error:

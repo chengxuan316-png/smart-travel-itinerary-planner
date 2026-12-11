@@ -40,7 +40,7 @@ def fake_gateway(monkeypatch):
         return reply
 
     monkeypatch.setattr(
-        gateway, "_http_client", lambda timeout: httpx.Client(transport=httpx.MockTransport(handler))
+        gateway, "_new_client", lambda: httpx.Client(transport=httpx.MockTransport(handler))
     )
     return state
 

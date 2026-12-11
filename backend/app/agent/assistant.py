@@ -17,6 +17,10 @@ import logging
 import re
 from typing import Any, Dict, List
 
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
+
+from app import telemetry
 from app.agent.impact import impact
 from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
 from app.api.schemas import AgentRequest, AgentResponse, AgentStep
@@ -80,8 +84,32 @@ The current plan (day: times, place (poi_id)):
 
 def run(request: AgentRequest) -> AgentResponse:
     """Answer one traveller message. Raises gateway.GatewayError when the
-    model cannot be reached at all; tool failures are handled in the loop."""
+    model cannot be reached at all; tool failures are handled in the loop.
+
+    The whole turn is one span, with a child per model round and per tool, so
+    a slow answer can be taken apart in Grafana: which round, which call.
+    """
     model = settings.agent_model or settings.llm_model
+    with telemetry.tracer.start_as_current_span("assistant.turn") as span:
+        span.set_attribute("gen_ai.request.model", model)
+        span.set_attribute("assistant.mode", request.mode or "")
+        response = _run(request, model)
+        span.set_attribute("assistant.rounds", response.rounds)
+        span.set_attribute("assistant.tool_calls", len(response.steps))
+        span.set_attribute("assistant.stop_reason", response.stop_reason)
+        span.set_attribute("assistant.changed", response.changed)
+        span.set_attribute("assistant.preview", response.preview)
+        span.set_attribute("gen_ai.usage.input_tokens", response.prompt_tokens)
+        span.set_attribute("gen_ai.usage.output_tokens", response.completion_tokens)
+        ids = telemetry.current_ids()
+        response.trace_id = ids["trace_id"]
+        response.traceparent = ids["traceparent"]
+        logger.info("assistant turn: %d rounds, %d tools, %s, trace=%s",
+                    response.rounds, len(response.steps), response.stop_reason, response.trace_id)
+        return response
+
+
+def _run(request: AgentRequest, model: str) -> AgentResponse:
     session = TripSession(request.plan)
     current_plan = _initial_plan(session)
     before = session.itinerary
@@ -116,34 +144,40 @@ def run(request: AgentRequest) -> AgentResponse:
     stop_reason = "answered"
 
     continuations = 0
+    rounds = 0
     for _ in range(settings.agent_max_steps):
-        result = _call(messages, model, usage, request_ids, tool_choice="auto")
-        message = result.message
-        calls = message.get("tool_calls") or []
-        if not calls:
-            reply = (message.get("content") or "").strip()
-            # No tool calls is not the same as finished. A reply cut off by
-            # the token limit ends the same way, often empty when a reasoning
-            # model spent the budget thinking. Ask it to finish once.
-            if result.finish_reason == "length" and continuations < _MAX_CONTINUATIONS:
-                continuations += 1
-                logger.warning("assistant reply cut off by max_tokens (%d chars); asking it to finish", len(reply))
-                messages.append({"role": "assistant", "content": reply})
-                messages.append({"role": "user", "content": "(System: your reply was cut off. "
-                                 "Continue: call the tools you need, or answer in a few sentences.)"})
-                reply = ""
+        rounds += 1
+        round_span = telemetry.tracer.start_span("assistant.round", attributes={"assistant.round": rounds})
+        with trace.use_span(round_span, end_on_exit=True):
+            result = _call(messages, model, usage, request_ids, tool_choice="auto")
+            message = result.message
+            calls = message.get("tool_calls") or []
+            round_span.set_attribute("llm.tool_calls", len(calls))
+            if calls:
+                messages.append(_assistant_turn(message, calls))
+                for call in calls:
+                    step, content = _execute(session, call)
+                    steps.append(step)
+                    messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": content})
                 continue
-            if not reply:
-                logger.warning(
-                    "assistant returned no text (finish_reason=%s, fields=%s, gateway id=%s)",
-                    result.finish_reason, sorted(message), result.request_id,
-                )
-            break
-        messages.append(_assistant_turn(message, calls))
-        for call in calls:
-            step, content = _execute(session, call)
-            steps.append(step)
-            messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": content})
+        reply = (message.get("content") or "").strip()
+        # No tool calls is not the same as finished. A reply cut off by
+        # the token limit ends the same way, often empty when a reasoning
+        # model spent the budget thinking. Ask it to finish once.
+        if result.finish_reason == "length" and continuations < _MAX_CONTINUATIONS:
+            continuations += 1
+            logger.warning("assistant reply cut off by max_tokens (%d chars); asking it to finish", len(reply))
+            messages.append({"role": "assistant", "content": reply})
+            messages.append({"role": "user", "content": "(System: your reply was cut off. "
+                             "Continue: call the tools you need, or answer in a few sentences.)"})
+            reply = ""
+            continue
+        if not reply:
+            logger.warning(
+                "assistant returned no text (finish_reason=%s, fields=%s, gateway id=%s)",
+                result.finish_reason, sorted(message), result.request_id,
+            )
+        break
     else:
         # Out of rounds: one last call with tools switched off, so the model
         # has to say where it got to instead of starting another change.
@@ -163,7 +197,10 @@ def run(request: AgentRequest) -> AgentResponse:
             "content": "(System: no more tool calls are possible this turn. Tell the traveller "
                        "briefly what you changed and what is still to do." + final_plan + ")",
         })
-        result = _call(messages, model, usage, request_ids, tool_choice="none")
+        rounds += 1
+        with telemetry.tracer.start_as_current_span(
+                "assistant.round", attributes={"assistant.round": rounds, "assistant.final": True}):
+            result = _call(messages, model, usage, request_ids, tool_choice="none")
         reply = (result.message.get("content") or "").strip()
 
     # Whatever the model did, the plan sent back is a fresh solve of the
@@ -192,6 +229,7 @@ def run(request: AgentRequest) -> AgentResponse:
         gateway_request_ids=request_ids,
         prompt_tokens=usage["prompt_tokens"],
         completion_tokens=usage["completion_tokens"],
+        rounds=rounds,
     )
 
 
@@ -263,7 +301,11 @@ def _execute(session: TripSession, call: Dict[str, Any]):
         result = {"error": f"Arguments were not valid JSON ({error}). Send a JSON object."}
         return AgentStep(tool=name, ok=False, summary=result["error"]), json.dumps(result)
 
-    ok, result = run_tool(session, name, arguments)
+    with telemetry.tracer.start_as_current_span(f"tool.{name or 'unknown'}") as span:
+        ok, result = run_tool(session, name, arguments)
+        span.set_attribute("tool.ok", ok)
+        if not ok:
+            span.set_status(Status(StatusCode.ERROR, str(result.get("error", ""))[:200]))
     logger.info("assistant tool %s(%s) -> %s", name, arguments, "ok" if ok else result.get("error"))
     return (
         AgentStep(tool=name, arguments=arguments, ok=ok, summary=_summarise(name, ok, result)),

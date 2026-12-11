@@ -5,6 +5,8 @@ from app.api.routes import router
 from app.api.trips import merge_router
 from app.api.trips import router as trips_router
 from app.config import settings
+from app import telemetry
+from app.llm import gateway
 
 app = FastAPI(title="Smart Travel Itinerary Planner API")
 
@@ -18,3 +20,6 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(trips_router)
 app.include_router(merge_router)
+
+telemetry.setup(app, settings.otel_exporter_otlp_endpoint)
+app.router.on_shutdown.append(gateway.close)

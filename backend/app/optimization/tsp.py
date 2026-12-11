@@ -18,6 +18,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
+from app import telemetry
 from app.models.poi import POI
 from app.optimization.distance import distance_matrix
 
@@ -80,7 +81,12 @@ def _solve_exact(matrix: List[List[float]]) -> List[int]:
     )
     params.time_limit.FromMilliseconds(_SOLVER_TIME_LIMIT_MS)
 
-    solution = routing.SolveWithParameters(params)
+    # Each OR-Tools search is a span: a slow solve shows up as exactly that.
+    with telemetry.tracer.start_as_current_span("solver.ortools") as span:
+        span.set_attribute("solver.problem", "route")
+        span.set_attribute("solver.nodes", manager.GetNumberOfNodes())
+        solution = routing.SolveWithParameters(params)
+        span.set_attribute("solver.found", solution is not None)
     if solution is None:
         raise RuntimeError("OR-Tools found no route")
 

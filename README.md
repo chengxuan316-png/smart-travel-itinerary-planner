@@ -150,6 +150,43 @@ the gateway request ids of its calls, which are the ids in the gateway's logs an
 table. The assistant needs a model with function calling (`AGENT_MODEL`, e.g. DeepSeek);
 parsing uses JSON mode and validates the answer here, falling back to the keyword parser.
 
+### Where the time goes: tracing
+
+One assistant turn is one OpenTelemetry trace across this backend and the gateway. When a
+change takes twelve seconds, the trace shows which round, which upstream attempt, which tool
+or which solve took them:
+
+```
+POST /api/agent
+└─ assistant.turn
+   ├─ solver.solve ─ solver.ortools × days        the trip as it arrived
+   ├─ assistant.round 1
+   │  ├─ llm.chat                                  this backend's call
+   │  │  └─ [gateway] http post /v1/chat/completions
+   │  │     ├─ gateway.auth, gateway.quota.admit
+   │  │     ├─ gateway.upstream.attempt × n        one per upstream tried
+   │  │     └─ gateway.relay ─ gateway.settle
+   │  └─ tool.find_places
+   ├─ assistant.round 2 … tool.plan ─ solver.solve ─ solver.ortools
+   └─ …
+PUT /api/trips/{id} ─ trip.save                     the page's save of the change
+```
+
+The gateway joins the trace from the `traceparent` header on each call. The page sends the
+turn's `traceparent` (returned in the reply, with `trace_id`) on the merge and save of a change
+it applies straight away, so those land in the same tree. The page's polling is not traced.
+
+Spans are always recorded; they are sent only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. With
+the gateway's monitoring stack running (`docker compose --profile monitoring up -d` in
+llm-gateway, and the gateway started with `TRACING_EXPORT=true`):
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 uvicorn app.main:app --reload
+```
+
+Then Grafana (http://localhost:3000) → Explore → Tempo, and paste the reply's `trace_id`
+(it is also in the backend log: `assistant turn: … trace=…`).
+
 ## Status
 
 Working end to end. Tokyo is planned from a curated local dataset; any other city comes
@@ -340,4 +377,16 @@ returns, it checks:
 # in llm-gateway: docker compose up -d mysql redis
 #                 GATEWAY_ADMIN_TOKEN=e2e-admin java -jar target/llm-gateway-*.jar
 cd backend && GATEWAY_ADMIN_TOKEN=e2e-admin .venv/bin/python ../e2e/gateway_failover.py
+```
+
+`e2e/trace_check.py` runs the same turn with tracing on, fetches the trace back from Tempo
+and checks it is one tree: both services' spans under one trace id, every gateway request
+under the `llm.chat` that sent it, two upstream attempts in the round that failed over and
+one elsewhere, the `traceparent` the upstream received naming its attempt, and the tools,
+solves and merge in place. It prints the tree with durations.
+
+```bash
+# in llm-gateway: docker compose --profile monitoring up -d
+#                 TRACING_EXPORT=true GATEWAY_ADMIN_TOKEN=e2e-admin java -jar target/llm-gateway-*.jar
+cd backend && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 .venv/bin/python ../e2e/trace_check.py
 ```
