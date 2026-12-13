@@ -37,6 +37,7 @@ def _solve_request(request: ItineraryRequest) -> ItineraryResponse:
     return build_itinerary(
         request.text,
         request.days,
+        start_date=request.start_date, rainy_days=request.rainy_days,
         day_edits=request.day_edits,
         city=request.city,
         travel_mode=request.travel_mode,

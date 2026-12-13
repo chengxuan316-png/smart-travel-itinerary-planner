@@ -31,6 +31,7 @@ class POI(BaseModel):
     district: str
     category: str
     tags: List[str]
+    entry_margin: int = 0
     opening_hours: str
     avg_stay_minutes: int = Field(gt=0)
     price_tier: str

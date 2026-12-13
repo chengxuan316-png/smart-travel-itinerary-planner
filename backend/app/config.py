@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     # eval saw deepseek-flash run out on those while getting the plan right. 8 lets
     # them finish; simple requests stop well before either limit (median ~3 calls).
     agent_max_steps: int = 8
+    # Input and output across the main tool loop, including its final summary.
+    agent_token_budget: int = 90000
 
     #: Enables real walking times from the Mapbox Matrix API. Without it the
     #: planner falls back to estimating from straight-line distance.

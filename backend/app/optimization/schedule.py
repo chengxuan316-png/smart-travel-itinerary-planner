@@ -199,6 +199,8 @@ def arrival_window(
     window = poi.opening_window().clipped_to(start, end)
     earliest = window.opens_minute
     latest = window.closes_minute - poi.avg_stay_minutes
+    if poi.entry_margin:
+        latest = min(latest, poi.opening_window().closes_minute - poi.entry_margin)
     meal = rules.meals.get(poi.id)
     if meal is not None:
         earliest, latest = max(earliest, meal[0]), min(latest, meal[1])

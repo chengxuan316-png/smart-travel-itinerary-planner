@@ -1,0 +1,82 @@
+[
+  {
+    "id":"tnm-hours","place":"tokyo-national-museum","title":"东京国立博物馆 · 开放时间",
+    "terms":"Tokyo National Museum Ueno 上野 东博 休馆 闭馆 周一 Monday hours 雨天 室内 rain indoor galleries",
+    "fact":"上野的室内展厅可作为雨天备选。通常 09:30–17:00，周五、周六及次日为节假日周一的周日延至 20:00，闭馆前 30 分钟停止入场。通常周一休馆，周一遇节假日则次日休馆。特展和临时安排另查。",
+    "source":"https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+    "checked":"2026-12-13","expires":"2027-01-13"
+  },
+  {
+    "id":"tnm-dec","place":"tokyo-national-museum","title":"东京国立博物馆 · 2026 年末",
+    "terms":"Tokyo National Museum Ueno 上野 东博 December 12月 休馆 闭馆 年底 维护 closure",
+    "fact":"2026 年 12 月 15 日检修闭馆。12 月 22–25 日仅法隆寺宝物馆和黑田纪念馆开放。12 月 26–31 日全馆闭馆。",
+    "closed":[["2026-12-15","2026-12-15"],["2026-12-26","2026-12-31"]],
+    "partial":[["2026-12-22","2026-12-25"]],
+    "source":"https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+    "checked":"2026-12-13","expires":"2027-01-01"
+  },
+  {
+    "id":"tnm-price","place":"tokyo-national-museum","title":"东京国立博物馆 · 常设展门票",
+    "terms":"Tokyo National Museum Ueno 上野 东博 tickets admission price fee children 家庭 亲子 票价 多少钱 学生 优惠",
+    "fact":"常设展成人 1000 日元，大学生 500 日元。未满 18 岁者可凭年龄证明免费入场。特展票可在当日参观常设展。网上购买的常设展票自购买日起两个月内有效。",
+    "adult_jpy":1000,"university_jpy":500,
+    "source":"https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+    "checked":"2026-12-13","expires":"2027-01-13"
+  },
+  {
+    "id":"mori","place":"mori-art-museum","title":"森美术馆 · 六本木室内展览",
+    "terms":"Mori Art Museum Roppongi rainy indoor rain Tuesday hours 下雨 雨天 情侣 晚上 夜间 周二 闭馆 开放",
+    "fact":"六本木森大厦 53 层的森美术馆可作雨天室内备选。森万里子展至 2027 年 3 月 28 日，通常 10:00–22:00，周二 17:00 闭馆，2027 年 2 月 23 日例外延至 22:00。最后入场为闭馆前 30 分钟。",
+    "source":"https://www.mori.art.museum/en/news/2026/12/9192/index.html",
+    "checked":"2026-12-13","expires":"2027-03-29"
+  },
+  {
+    "id":"subway","place":null,"title":"Tokyo Subway Ticket · 东京地铁通票",
+    "terms":"Tokyo Metro Toei JR metro pass subway ticket 都营 交通 地铁券 通票 一日券 票价 多少钱 24小时 48小时 72小时",
+    "fact":"有效期从开始乘车起算，覆盖东京 Metro 和都营地铁全线，不涵盖 JR。24、48、72 小时票成人依次 1000、1500、2000 日元，儿童依次 500、750、1000 日元。",
+    "adult_jpy_by_hours":{"24":1000,"48":1500,"72":2000},
+    "source":"https://www.tokyometro.jp/en/ticket/travel/index.html",
+    "checked":"2026-12-13","expires":"2027-01-13"
+  },
+  {
+    "id":"skytree","place":"tokyo-skytree","title":"东京晴空塔 · 展望台预约",
+    "terms":"Tokyo Skytree 天空树 晴空塔 订票 预约 提前 买票 booking reserve advance tickets",
+    "fact":"普通展望台及展望回廊票通常在参观月份前两个月的 1 日开售。Enjoy Pack 在前一个月的 1 日开售，最晚前一天购买。特别营业日另查，实时库存未知。",
+    "source":"https://official-ticket.tokyo-skytree.jp/en/faq",
+    "checked":"2026-12-13","expires":"2027-01-13"
+  },
+  {
+    "id":"garden","place":null,"title":"东京国立博物馆 · Garden Terrace 咖啡厅",
+    "terms":"Hotel Okura Cafe Garden Terrace 上野 餐厅 咖啡 午餐 菜单 人均 价格 lunch sandwich",
+    "fact":"馆方 2025 年菜单列有当日三明治 1320 日元、咖啡 630 日元。按这两项估算每人 1950 日元，仅作历史预算参考，当前售价未确认。",
+    "source":"https://www.tnm.jp/common/fckeditor/editor/filemanager/connectors/php/transfer.php?file=%2FAccess%2FRestaulant%2Fuid000360_47617264656E546572726163655F6D656E755F32303235303432312E706466#page=2",
+    "checked":"2026-12-13","expires":"2027-01-01"
+  },
+  {
+    "id":"akiba","place":"yodobashi-akiba","title":"秋叶原 · 友都八喜 Akiba",
+    "terms":"Yodobashi Akiba Akihabara 秋叶原 秋葉原 ヨドバシ 购物 室内 雨天 indoor rain shopping",
+    "fact":"从 JR 秋叶原站步行约 1 分钟，可在店内逛数码商品。通常营业时间 09:30–22:00。适合作为雨天购物备选。",
+    "source":"https://www.yodobashi.com/ec/store/map/0018/",
+    "checked":"2026-12-13","expires":"2027-01-13"
+  },
+  {
+    "id":"tocho","place":"tocho-observatory","title":"东京 · 东京都厅展望室",
+    "terms":"Tokyo Metropolitan Government Observatory Shinjuku 都厅 展望台 新宿 亲子 免费 室内 雨天 indoor rain",
+    "fact":"都厅前站 A4 出口步行约 1 分钟。免费展望室通常 09:30–22:00，最后入场为闭馆前 30 分钟。南厅通常每月第一、第三个周二休，北厅第二、第四个周一休。年末年初和检修日需另查，雨天视野可能受限。",
+    "source":"https://www.gotokyo.org/en/spot/74/index.html",
+    "checked":"2026-12-13","expires":"2027-01-13"
+  },
+  {
+    "id":"mori-price","place":"mori-art-museum","title":"森美术馆 · 森万里子展票价",
+    "terms":"Mori Art Museum 六本木 Mariko Mori tickets 门票 价格 预约 现场购票",
+    "fact":"截至 2027 年 3 月 28 日，普通工作日成人现场票 2800 日元，网购 2600 日元。周末和节假日成人现场票 3000 日元，网购 2800 日元。仅余票时可现场购买。年末特殊票价另查。",
+    "source":"https://www.mori.art.museum/en/exhibitions/marikomori/index.html",
+    "checked":"2026-12-13","expires":"2027-03-29"
+  },
+  {"id": "zoo", "place": "ueno-zoo", "title": "上野动物园 · 亲子参观", "terms": "Ueno zoo 动物园 门票 时间 亲子 last entry admission children", "fact": "通常 09:30–17:00，16:00 停止入园售票，部分动物更早回舍。一般周一休园，遇节假日顺延，另有例外。12 月 29 日至 1 月 1 日休园。成人普通票 600 日元，65 岁以上 300 日元。", "source": "https://www.tokyo-zoo.net/en/ueno/visitor-info/tickets/index.html", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 600},
+  {"id": "gyoen", "place": "shinjuku-gyoen", "title": "新宿御苑 · 冬季参观", "terms": "Shinjuku Gyoen 新宿御苑 开门 门票 冬季 闭园 预约", "fact": "10 月 1 日至次年 3 月 14 日常规开放 09:00–16:30，16:00 停止入园。通常周一休园，逢公共假日顺延至下个工作日。12 月 29 日至 1 月 3 日休园。成人普通票 500 日元。", "source": "https://policies.env.go.jp/national-garden/shinjukugyoen/english/guide/information/", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 500},
+  {"id": "hama", "place": "hamarikyu-gardens", "title": "滨离宫恩赐庭园 · 潮汐池", "terms": "Hamarikyu Gardens 浜離宮 滨离宫 门票 老人 开放时间 admission hours", "fact": "园内潮汐池引入东京湾海水。通常 09:00–17:00，16:30 停止入园。12 月 29 日至 1 月 1 日休园。成人普通票 300 日元，65 岁以上 150 日元。", "source": "https://www.tokyo-park.or.jp/park/hama-rikyu/index.html", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 300},
+  {"id": "meiji", "place": "meiji-shrine", "title": "明治神宫 · 内苑冬季时间", "terms": "Meiji Jingu Shrine Harajuku 明治神宫 关门 参拜 开放时间 sunset December January", "fact": "明治神宫内苑按月份调整开关门时间。12 月常规 06:40–16:00，1 月 06:40–16:20。内苑个别设施开放时间更短，年末年初特别安排另查。", "source": "https://www.meijijingu.or.jp/en/opening/", "checked": "2026-12-13", "expires": "2027-01-13"},
+  {"id": "senso", "place": "senso-ji", "title": "浅草寺 · 本堂参拜", "terms": "Senso-ji Sensoji 浅草寺 雷门 本堂 开放时间 main hall morning", "fact": "本堂通常 06:00 开门，10 月至次年 3 月改为 06:30，17:00 闭堂。此时段只指本堂，不能据此推断周边商铺营业时间。", "source": "https://www.senso-ji.jp/visit/", "checked": "2026-12-13", "expires": "2027-01-13"},
+  {"id": "yoyogi", "place": "yoyogi-park", "title": "代代木公园 · 原宿散步", "terms": "Yoyogi Park 代代木公园 免费 亲子 散步 lawns outdoor picnic", "fact": "公园免费，有大草坪和运动设施。可把公园、相邻的明治神宫和表参道串成半日散步路线，雨天需考虑户外路段。", "source": "https://www.gotokyo.org/en/spot/21/", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 0}
+]

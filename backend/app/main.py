@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import knowledge, trip_tools
 from app.api.routes import router
 from app.api.trips import merge_router
 from app.api.trips import router as trips_router
@@ -18,6 +19,8 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(knowledge.router)
+app.include_router(trip_tools.router)
 app.include_router(trips_router)
 app.include_router(merge_router)
 

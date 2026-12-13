@@ -27,7 +27,7 @@ from app.models.hours import format_minutes
 Plan = Dict[str, Any]
 
 #: Fields holding one value each.
-SCALARS = ("text", "days", "city", "travel_mode", "hotel", "meals", "route_days")
+SCALARS = ("text", "days", "city", "travel_mode", "hotel", "meals", "route_days", "start_date", "rainy_days")
 #: Fields that are sets of poi ids.
 ID_SETS = ("added", "removed")
 #: Lists of items, each keyed by what it is about.
@@ -128,6 +128,10 @@ def describe(before: Optional[Plan], after: Plan, names: Mapping[str, str]) -> L
     name = lambda poi_id: names.get(poi_id) or _pretty(poi_id)  # noqa: E731
     out: List[str] = []
 
+    if before.get("start_date") != after.get("start_date"):
+        out.append("changed the start date")
+    if before.get("rainy_days", []) != after.get("rainy_days", []):
+        out.append("changed the rainy days")
     if before.get("city") != after.get("city"):
         out.append(f"moved the trip to {after.get('city')}")
     if before.get("days") != after.get("days"):

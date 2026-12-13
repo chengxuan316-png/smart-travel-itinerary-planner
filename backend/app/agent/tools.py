@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field, ValidationError
 from typing_extensions import Literal
 
+from app import knowledge, preview_tool, trip_tools
 from app.api.planning import PlanRequestError, place_summary, solve_request
 from app.api.schemas import (
     Booking,
@@ -123,6 +124,10 @@ class TripSession:
     def __init__(self, plan: ItineraryRequest):
         self.request = plan.model_copy(deep=True)
         #: Show the result as a what-if instead of applying it.
+        self.sources = {}
+        self.searched = False
+        self.last_edit = None
+        self.preferences = None
         self.preview = False
         self.itinerary: Optional[ItineraryResponse] = None
         #: Edited since the last solve: the final answer must be re-solved.
@@ -375,6 +380,8 @@ class TripSession:
         names = lambda ids: [self._name(i) for i in ids]  # noqa: E731
         return {
             "city": r.city,
+            "start_date": str(r.start_date) if r.start_date else None,
+            "rainy_days": r.rainy_days,
             "days": r.days,
             "stops_per_day": o.daily_intensity_cap,
             "budget": o.budget_tier,
@@ -521,6 +528,21 @@ _IDS = {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems":
 _TIME = {"type": "string", "description": "24-hour time, HH:MM"}
 
 TOOL_SPECS: List[Dict[str, Any]] = [
+    _fn("get_weather", "Tokyo weather today and daily maximum hourly precipitation probability. "
+        "Defaults to today. Use explicit trip start_date for a trip. Missing dates are unknown.",
+        trip_tools.Weather.model_json_schema()["properties"], []),
+    _fn("calculate_budget", "Estimate Tokyo group expenses in JPY from planned stops. Only use "
+        "provided amounts. Food and transport are per adult per day. Lodging is per group per night. "
+        "limit_jpy is for the whole group. Do not convert currencies.",
+        trip_tools.Costs.model_json_schema()["properties"], []),
+    _fn("preview_conditions","Preview Tokyo calendar or indoor changes with the solver. "
+        "Provide start_date only when the traveller gives the trip start. rainy_days replaces "
+        "the list of 1-based days, [] clears it. Do not change other constraints.",
+        {"start_date":{"type":"string","format":"date"},
+         "rainy_days":{"type":"array","items":{"type":"integer","minimum":1,"maximum":14}}},[]),
+    _fn("search_knowledge", "Search reviewed Tokyo facts about admission, closing dates, opening hours, "
+        "transit passes, reservations and rainy-day alternatives. Give place and topic in query.",
+        {"query":{"type":"string","maxLength":300},"visit":{"type":"string","format":"date"}},["query"]),
     _fn("find_places",
         "Search the trip city's places by name, kind or area. Search in English (place names "
         "are in English): a kind of place ('ramen', 'museum', 'beach'), an area or neighbourhood, or a "
@@ -573,6 +595,10 @@ TOOL_SPECS: List[Dict[str, Any]] = [
 
 #: name -> (argument model, method)
 TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
+    "get_weather": (trip_tools.Weather, trip_tools.get_weather),
+    "calculate_budget": (trip_tools.Costs, trip_tools.calculate_budget),
+    "preview_conditions": (preview_tool.Conditions, preview_tool.preview),
+    "search_knowledge": (knowledge.Lookup, knowledge.tool),
     "find_places": (FindPlacesArgs, TripSession.find_places),
     "update_trip": (UpdateTripArgs, TripSession.update_trip),
     "add_places": (PlaceIdsArgs, TripSession.add_places),
@@ -595,6 +621,8 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
         return False, {"error": f"No tool named {name!r}. Tools: {', '.join(TOOLS)}"}
     model, method = entry
     try:
+        if name == "calculate_budget" and session.preferences:
+            arguments = {**session.preferences.costs.model_dump(), **arguments}
         args = model.model_validate(arguments)
     except ValidationError as error:
         problems = "; ".join(
@@ -602,6 +630,13 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
         )
         return False, {"error": f"Invalid arguments for {name}: {problems}"}
     try:
-        return True, method(session, args)
+        editing = name not in {"plan","find_places","get_weather","calculate_budget","search_knowledge","show_as_preview"}
+        signature = (name, args.model_dump())
+        if editing and session.last_edit == signature:
+            return True, {"duplicate": True, "note": "Already applied in this turn."}
+        result = method(session, args)
+        if editing:
+            session.last_edit = signature
+        return True, result
     except ToolError as error:
         return False, {"error": str(error)}

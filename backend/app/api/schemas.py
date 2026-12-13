@@ -4,6 +4,7 @@ These are the wire contract with the frontend. `frontend/src/types/itinerary.ts`
 mirrors them.
 """
 
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from typing_extensions import Literal
@@ -11,6 +12,7 @@ from typing_extensions import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.models.preferences import Preferences
+from app.trip_tools import Preferences as SavedPreferences
 
 
 class DayEdit(BaseModel):
@@ -129,6 +131,8 @@ class ItineraryRequest(BaseModel):
 
     text: str = Field(default="", max_length=2000)
     days: int = Field(ge=1, le=14)
+    start_date: Optional[date] = Field(default=None, le=date(9999,12,17))
+    rainy_days: List[int] = Field(default_factory=list, max_length=14)
     day_edits: List[DayEdit] = Field(default_factory=list, max_length=14)
     #: The city picked from the location menus. Wins over any city in
     #: `text`, so a picked city is never re-read from prose.
@@ -494,6 +498,7 @@ class AgentRequest(BaseModel):
 
     message: str = Field(min_length=1, max_length=1000)
     plan: ItineraryRequest
+    preferences: Optional[SavedPreferences] = None
     history: List[AgentTurn] = Field(default_factory=list, max_length=20)
     #: "preview" always answers with a what-if the client applies only on
     #: the traveller's say-so; "auto" lets the message decide.
@@ -510,6 +515,7 @@ class AgentStep(BaseModel):
 
 
 class AgentResponse(BaseModel):
+    sources: List[Dict[str,str]] = Field(default_factory=list)
     reply: str
     #: The plan request after the assistant's changes. The client adopts it
     #: as its own, so every later edit starts from what the assistant did.

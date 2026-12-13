@@ -587,6 +587,7 @@ def build_itinerary(
     day_hours: Sequence[DayHours] = (),
     hotel: Optional[Hotel] = None,
     meals: Optional[Meals] = None,
+    start_date=None, rainy_days=(),
 ) -> ItineraryResponse:
     """Turn a free-text request into a solved, day-by-day itinerary.
 
@@ -702,6 +703,20 @@ def build_itinerary(
     )
     meals_by_day: Dict[int, Dict[str, Tuple[str, int, int]]] = {}
     meal_notes: Dict[int, List[str]] = {}
+    if start_date or rainy_days:
+        from app.conditions import adjust
+        if preferences.city.lower().split(',')[0].strip() not in ('tokyo','东京','東京'):
+            raise InvalidOverridesError("Calendar and indoor previews currently cover Tokyo only.")
+        if any(d < 1 or d > planned_days for d in rainy_days):
+            raise InvalidOverridesError("Pick a planned day within the trip, not a fixed route.")
+        if start_date and route_days:
+            raise InvalidOverridesError("Fixed routes cannot yet be verified against calendar dates.")
+        try:
+            adjust(clustered, dataset, day_prefs, start_date, rainy_days, booked_by_day,
+                   assigned_by_day, day_edits, stay_minutes, meal_notes)
+        except ValueError as exc:
+            raise InvalidOverridesError(str(exc)) from exc
+
     if meals is not None and (meals.lunch_minute is not None or meals.dinner_minute is not None):
         # Every place to eat in the city, not just those matching the
         # interests: lunch is lunch. Budget and exclusions still apply.
@@ -771,6 +786,12 @@ def build_itinerary(
         arrangement = arrangements.get(day_index, EMPTY_ARRANGEMENT)
         day = schedule_day(day_pois, matrix, day_preferences, arrangement, rules)
         ordered = day.pois
+        if day_index in rainy_days or start_date:
+            protected = set(arrangement.pinned) | set(rules.booked) | set(assigned_by_day.get(day_index, ()))
+            if protected - {p.id for p in ordered} or day.released_pins:
+                raise InvalidOverridesError(f"Day {day_index}: fixed stops cannot all be kept.")
+            if not ordered and day_pois:
+                raise InvalidOverridesError(f"Day {day_index}: no feasible stops in this time window.")
         released_ids = {poi.id for poi in day.released_pins}
         held = set(arrangement.pinned) - released_ids
         held_stops = [stop for stop in day.stops if stop.poi.id in held]
