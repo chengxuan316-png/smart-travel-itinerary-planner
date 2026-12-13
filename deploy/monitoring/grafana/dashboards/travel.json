@@ -1,0 +1,840 @@
+{
+ "uid": "travel-overview",
+ "title": "Travel planner · 全链路",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "refresh": "30s",
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "一次助手请求：旅行后端 → 网关 → 模型",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "助手单轮耗时（点样本点打开调用链）",
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(travel_assistant_turn_seconds_bucket[5m])))",
+     "legendFormat": "旅行端 P50",
+     "exemplar": true
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(travel_assistant_turn_seconds_bucket[5m])))",
+     "legendFormat": "旅行端 P95",
+     "exemplar": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "description": "每个样本点带这一轮的 trace_id，点开在 Tempo 里看完整的树：旅行后端每轮、每个工具、网关的准入、上游尝试和转发。"
+  },
+  {
+   "id": 3,
+   "type": "timeseries",
+   "title": "网关单次调用耗时与首 Token",
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(gateway_request_duration_seconds_bucket[5m])))",
+     "legendFormat": "网关 P95",
+     "exemplar": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(gateway_ttft_seconds_bucket[5m])))",
+     "legendFormat": "首 Token P95",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "一轮时间花在哪",
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(rate(gateway_request_duration_seconds_sum[5m])) / sum(rate(travel_assistant_turn_seconds_sum[5m]))",
+     "legendFormat": "等模型（网关）",
+     "exemplar": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(rate(travel_solver_seconds_sum[5m])) / sum(rate(travel_assistant_turn_seconds_sum[5m]))",
+     "legendFormat": "求解器",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "description": "网关耗时包含其他客户端的调用；只有旅行项目在用网关时这个比例才准确。"
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "每轮模型调用次数",
+   "gridPos": {
+    "x": 8,
+    "y": 9,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(rate(travel_gateway_calls_total[5m])) / sum(rate(travel_assistant_turns_total[5m]))",
+     "legendFormat": "调用/轮",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "网关失败切换与错误率",
+   "gridPos": {
+    "x": 16,
+    "y": 9,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(rate(gateway_failovers_total[5m]))",
+     "legendFormat": "失败切换/秒",
+     "exemplar": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "(sum(rate(gateway_requests_total{outcome!=\"OK\"}[5m])) or vector(0)) / sum(rate(gateway_requests_total[5m]))",
+     "legendFormat": "错误率",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 7,
+   "type": "row",
+   "title": "Token 与估算费用（网关计费为准）",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 17,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Token / 分钟：旅行端记录 vs 网关计费",
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (model, direction) (rate(travel_assistant_tokens_total[5m])) * 60",
+     "legendFormat": "旅行 {{model}} {{direction}}",
+     "exemplar": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (model, type) (rate(gateway_tokens_total[5m])) * 60",
+     "legendFormat": "网关 {{model}} {{type}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "对账差额（网关 − 旅行端，Token/分钟）",
+   "gridPos": {
+    "x": 12,
+    "y": 18,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "(sum(rate(gateway_tokens_total[5m])) - sum(rate(travel_assistant_tokens_total[5m]))) * 60",
+     "legendFormat": "差额",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "description": "应接近 0。为正：有其他客户端在用网关，或网关估算了 token（流中断时）。为负：旅行端有调用没被网关计费，需要查。"
+  },
+  {
+   "id": 10,
+   "type": "stat",
+   "title": "估算近 1 小时费用",
+   "gridPos": {
+    "x": 0,
+    "y": 26,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(increase(gateway_cost_micros_total[1h])) / 1e6",
+     "legendFormat": "USD",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "description": "网关按 deepseek-flash 官方高峰、未命中缓存单价计费（输入 $0.30、输出 $1.20 / 百万 Token）：缓存命中和非高峰时段实际更便宜，这里是上限估算。"
+  },
+  {
+   "id": 11,
+   "type": "stat",
+   "title": "估算每轮平均费用",
+   "gridPos": {
+    "x": 8,
+    "y": 26,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "(sum(increase(gateway_cost_micros_total[1h])) / 1e6) / sum(increase(travel_assistant_turns_total[1h]))",
+     "legendFormat": "USD/轮",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "description": "网关按 deepseek-flash 官方高峰、未命中缓存单价计费（输入 $0.30、输出 $1.20 / 百万 Token）：缓存命中和非高峰时段实际更便宜，这里是上限估算。"
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "估算费用 / 小时（按模型）",
+   "gridPos": {
+    "x": 16,
+    "y": 26,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (model) (rate(gateway_cost_micros_total[5m])) * 3600 / 1e6",
+     "legendFormat": "{{model}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "description": "网关按 deepseek-flash 官方高峰、未命中缓存单价计费（输入 $0.30、输出 $1.20 / 百万 Token）：缓存命中和非高峰时段实际更便宜，这里是上限估算。"
+  },
+  {
+   "id": 13,
+   "type": "row",
+   "title": "助手与工具",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 34,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 14,
+   "type": "timeseries",
+   "title": "停止原因",
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (stop_reason) (increase(travel_assistant_turns_total[5m]))",
+     "legendFormat": "{{stop_reason}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 15,
+   "type": "timeseries",
+   "title": "工具调用（按结果码）",
+   "gridPos": {
+    "x": 12,
+    "y": 35,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (tool, outcome) (increase(travel_assistant_tool_calls_total[5m]))",
+     "legendFormat": "{{tool}} {{outcome}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 16,
+   "type": "stat",
+   "title": "工具失败占比",
+   "gridPos": {
+    "x": 0,
+    "y": 43,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(rate(travel_assistant_tool_calls_total{outcome!=\"ok\"}[5m])) / sum(rate(travel_assistant_tool_calls_total[5m]))",
+     "legendFormat": "失败",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 17,
+   "type": "stat",
+   "title": "检索为空或不可用占比",
+   "gridPos": {
+    "x": 8,
+    "y": 43,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(rate(travel_knowledge_lookups_total{outcome!=\"evidence\"}[5m])) / sum(rate(travel_knowledge_lookups_total[5m]))",
+     "legendFormat": "空/不可用",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 18,
+   "type": "stat",
+   "title": "搜索达到单轮上限",
+   "gridPos": {
+    "x": 16,
+    "y": 43,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum(increase(travel_assistant_tool_calls_total{outcome=\"search_limit\"}[1h]))",
+     "legendFormat": "次/小时",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 19,
+   "type": "row",
+   "title": "服务",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 51,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 20,
+   "type": "timeseries",
+   "title": "旅行 API 请求/秒（按路由）",
+   "gridPos": {
+    "x": 0,
+    "y": 52,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (route) (rate(travel_http_requests_total[5m]))",
+     "legendFormat": "{{route}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 21,
+   "type": "timeseries",
+   "title": "旅行 API 5xx/秒",
+   "gridPos": {
+    "x": 12,
+    "y": 52,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (route) (rate(travel_http_requests_total{status=~\"5..\"}[5m]))",
+     "legendFormat": "{{route}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 22,
+   "type": "timeseries",
+   "title": "求解器 P95（按结果）",
+   "gridPos": {
+    "x": 0,
+    "y": 60,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, outcome) (rate(travel_solver_seconds_bucket[5m])))",
+     "legendFormat": "{{outcome}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   }
+  },
+  {
+   "id": 23,
+   "type": "timeseries",
+   "title": "网关请求/秒（按结果）",
+   "gridPos": {
+    "x": 12,
+    "y": 60,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (outcome) (rate(gateway_requests_total[5m]))",
+     "legendFormat": "{{outcome}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 24,
+   "type": "timeseries",
+   "title": "网关在途请求与熔断",
+   "gridPos": {
+    "x": 0,
+    "y": 68,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "gateway_inflight_requests",
+     "legendFormat": "在途",
+     "exemplar": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "sum by (name) (resilience4j_circuitbreaker_state{state=\"open\"})",
+     "legendFormat": "熔断 {{name}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 25,
+   "type": "stat",
+   "title": "抓取状态",
+   "gridPos": {
+    "x": 12,
+    "y": 68,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "travel-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "travel-prom"
+     },
+     "expr": "up{job=~\"travel-api|llm-gateway\"}",
+     "legendFormat": "{{job}} {{deployment}}",
+     "exemplar": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "description": "网关两个目标（宿主机 / Compose）只会有一个在线。"
+  },
+  {
+   "id": 26,
+   "type": "row",
+   "title": "最近的助手调用链",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 76,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 27,
+   "type": "table",
+   "title": "最近 20 轮（点 trace 打开）",
+   "datasource": {
+    "type": "tempo",
+    "uid": "gateway-tempo"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 77,
+    "w": 24,
+    "h": 10
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "tempo",
+      "uid": "gateway-tempo"
+     },
+     "queryType": "traceql",
+     "limit": 20,
+     "query": "{resource.service.name=\"travel-backend\" && name=\"assistant.turn\"}"
+    }
+   ]
+  }
+ ]
+}

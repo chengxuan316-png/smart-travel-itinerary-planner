@@ -259,6 +259,8 @@ export interface Companion {
   stops_per_day: number | null;
   must_visit: string[];
   avoid: string[];
+  /** The most walking they manage at one place; longer walks are left out unless named. */
+  walking?: 'low' | 'medium' | null;
 }
 
 export interface TravellerTally {

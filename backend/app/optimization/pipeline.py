@@ -35,6 +35,7 @@ from app.api.schemas import (
 from app.candidates.filter import _matches_any, filter_pois, is_must_visit, within_budget
 from app.candidates.group import YOU, Traveller, blend, fans_of, tally
 from app.optimization.distance import haversine_km
+from app.venue_rules import too_much_walking
 from app.models.hours import format_minutes
 from app.models.poi import POI
 from app.models.preferences import Preferences
@@ -610,6 +611,7 @@ def build_itinerary(
     stay_minutes = dict(stay_minutes or {})
     travellers: List[Traveller] = []
     group_notes: List[str] = []
+    walking_notes: List[str] = []
     if companions:
         # The planner's own settings are one traveller among the group.
         you = Traveller(
@@ -624,13 +626,18 @@ def build_itinerary(
                 name=c.name,
                 interests={tag: 2.0 for tag in c.interests},
                 must_visit=list(c.must_visit),
-                avoid=list(c.avoid),
+                avoid=[*c.avoid, *too_much_walking(c.walking)],
                 stops_per_day=c.stops_per_day,
             )
             for c in companions
         ]
+        for c in companions:
+            left_out = [p for p in too_much_walking(c.walking) if p not in added
+                        and not any(p in other.must_visit for other in companions)]
+            if left_out and (city or 'Tokyo').lower().split(',')[0].strip() in ('tokyo', '东京', '東京'):
+                walking_notes.append(f"Left out places with a lot of walking for {c.name}.")
         group = blend(travellers)
-        group_notes = group.notes
+        group_notes = group.notes + walking_notes
         base = overrides or PreferenceOverrides()
         overrides = base.model_copy(update={
             "tag_weights": group.tag_weights or base.tag_weights,

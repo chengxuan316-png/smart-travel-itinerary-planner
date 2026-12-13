@@ -1,14 +1,14 @@
 from datetime import date
 from typing import Optional, List
 from pydantic import BaseModel, Field, conint
-from app.venue_rules import DOCS, VENUES, current
+from app.venue_rules import VENUES, valid, source
 
 class Conditions(BaseModel):
     start_date: Optional[date] = Field(default=None, le=date(9999,12,17))
     rainy_days: Optional[List[conint(ge=1, le=14)]] = Field(default=None, max_length=14)
 
 def preview(session,args):
-    from app.agent.tools import ToolError, plan_summary
+    from app.agent.tools import ToolError, plan_summary, solver_error
     from app.api.planning import solve_request, PlanRequestError
     from app.optimization.pipeline import InvalidOverridesError
     from app.optimization.clustering import InsufficientCandidatesError
@@ -23,16 +23,15 @@ def preview(session,args):
         solved = solve_request(candidate)
     except (InvalidOverridesError, PlanRequestError, InsufficientCandidatesError,
             UnsupportedCityError, PlacesUnavailableError) as exc:
-        raise ToolError(str(exc)) from exc
+        raise solver_error(exc) from exc
     session.request = candidate
     session.changed = session.preview = True
     session.dirty = False
     session.itinerary = solved
     for day in solved.day_plans:
         for stop in day.stops:
-            key = VENUES.get(stop.poi_id)
-            if key and current(key):
-                session.sources[key] = {k:DOCS[key][k] for k in ('title','source','checked')}
+            if stop.poi_id in VENUES and valid(stop.poi_id):
+                session.sources["calendar:" + stop.poi_id] = source(stop.poi_id)
     return plan_summary(solved)
 
 def description(plan):
@@ -67,12 +66,9 @@ def conflict_reply(steps, message):
     """Show the last rejected preview's solver constraint even without search hits."""
     import re
     step = next((s for s in reversed(steps) if s.tool == 'preview_conditions'), None)
-    if not step or step.ok:
+    if not step or step.ok or step.code != 'booking_outside_hours':
         return None
-    match = re.fullmatch(r'Day (\d+): .+ booking conflicts with (\d\d:\d\d-\d\d:\d\d)\.', step.summary)
-    if not match:
-        return None
-    day, hours = match.groups()
+    day, hours = step.detail.get('day'), step.detail.get('hours')
     if re.search(r'[一-鿿]', message):
         return f'第 {day} 天的预约与营业时间（{hours}）冲突，无法按原预约完成参观。已保留原行程。'
     return f'The day {day} booking conflicts with visiting hours ({hours}). Your original plan is unchanged.'

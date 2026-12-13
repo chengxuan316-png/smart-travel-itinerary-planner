@@ -61,6 +61,9 @@ class Companion(BaseModel):
     must_visit: List[str] = Field(default_factory=list, max_length=10)
     #: Places they would rather skip, by poi id.
     avoid: List[str] = Field(default_factory=list, max_length=20)
+    #: The most walking they can manage at one place: "low" or "medium". Places
+    #: whose reviewed walking effort is higher are left out unless someone names them.
+    walking: Optional[Literal["low", "medium"]] = None
 
 
 class DayAssignment(BaseModel):
@@ -512,6 +515,10 @@ class AgentStep(BaseModel):
     arguments: Dict[str, Any] = Field(default_factory=dict)
     ok: bool
     summary: str
+    #: Why a failed step failed, in a fixed vocabulary (see app.agent.tools.ToolError),
+    #: with the day, place and hours it concerns when there are any.
+    code: Optional[str] = None
+    detail: Dict[str, Any] = Field(default_factory=dict)
 
 
 class AgentResponse(BaseModel):

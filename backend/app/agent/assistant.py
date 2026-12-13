@@ -12,15 +12,17 @@ nothing about trips. It also keeps no conversation: the client sends the
 recent turns and its plan request with every message.
 """
 
+from datetime import date, datetime, timedelta, timezone
 import json
 import logging
 import re
-from typing import Any, Dict, List
+import time
+from typing import Any, Dict, List, Optional
 
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
-from app import telemetry
+from app import metrics, telemetry
 from app.agent.impact import impact
 from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
 from app.api.schemas import AgentRequest, AgentResponse, AgentStep
@@ -31,6 +33,13 @@ logger = logging.getLogger(__name__)
 
 #: Turns of history sent to the model; older ones only cost tokens.
 MAX_HISTORY_TURNS = 8
+#: The most recent turns go verbatim; older ones are cut to `_OLD_TURN_CHARS`.
+_FULL_TURNS = 4
+_OLD_TURN_CHARS = 400
+#: Above this estimate, older lookup results in the turn are shortened too.
+_COMPACT_ABOVE = 12000
+#: Tools whose newest result replaces every earlier one.
+_SUPERSEDED = ("plan", "preview_conditions", "validate_itinerary")
 #: Generous on purpose: reasoning models (DeepSeek's default mode) spend
 #: output tokens thinking before they write, and a reply cut off by this
 #: limit arrives empty.
@@ -47,8 +56,17 @@ about a trip that a constraint solver plans.
 Use get_weather before answering weather questions. Never infer weather from general knowledge.
 Unavailable probabilities must be reported as unknown. If asked to adapt the plan based on weather,
 use preview_conditions only after checking the forecast. Never assume the trip starts today.
+Today in Tokyo is {today}. A date given without a year is its next occurrence on or after today.
 Use calculate_budget for trip spending estimates. Never supply invented amounts or exchange rates.
-Explain unpriced costs and the group subtotal. Missing prices are not free.
+Explain unpriced costs and the group subtotal. Missing prices are not free. Give amounts in yuan
+only with a rate the traveller stated (pass it as jpy_per_cny); otherwise give yen and say a rate is needed.
+For questions about one place's hours on a date use get_opening_hours; for how long it takes to get
+between two places use get_transit_time. After planning a trip with a start date or a companion with a
+walking limit, call validate_itinerary and fix its errors before answering. To check whether the
+plan's places are open on the trip dates, call validate_itinerary once instead of searching each place. Older or less mobile
+travellers: record set_companion with walking low or medium. When a place takes more walking than the
+group's limit (tool results mark it), say so before suggesting it. For "X instead of Y" use replace_place.
+When a tool fails, read its code and next fields: ask the traveller when a choice is theirs.
 Saved preferences are optional context only. Current requests override them. Do not change a trip
 just because defaults exist. Do not claim a restaurant can meet a dietary need without verification.
 For a rainy-day replan or an explicit trip start date, use preview_conditions. This tool
@@ -107,6 +125,7 @@ def run(request: AgentRequest) -> AgentResponse:
     a slow answer can be taken apart in Grafana: which round, which call.
     """
     model = settings.agent_model or settings.llm_model
+    started = time.monotonic()
     with telemetry.tracer.start_as_current_span("assistant.turn") as span:
         span.set_attribute("gen_ai.request.model", model)
         span.set_attribute("assistant.mode", request.mode or "")
@@ -121,8 +140,13 @@ def run(request: AgentRequest) -> AgentResponse:
         ids = telemetry.current_ids()
         response.trace_id = ids["trace_id"]
         response.traceparent = ids["traceparent"]
-        logger.info("assistant turn: %d rounds, %d tools, %s, trace=%s",
-                    response.rounds, len(response.steps), response.stop_reason, response.trace_id)
+        # One line joins the three views of a turn: Tempo (trace), the gateway's logs and
+        # usage table (request ids) and the bill (tokens).
+        logger.info("assistant turn: %d rounds, %d tools, %s, trace=%s, gateway_requests=%s, tokens=%d+%d",
+                    response.rounds, len(response.steps), response.stop_reason, response.trace_id,
+                    ",".join(response.gateway_request_ids), response.prompt_tokens, response.completion_tokens)
+        span.set_attribute("gateway.request_ids", ",".join(response.gateway_request_ids))
+        metrics.turn(response, time.monotonic() - started)
         return response
 
 
@@ -140,6 +164,7 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         {
             "role": "system",
             "content": SYSTEM_PROMPT.format(
+                today=_today().isoformat(),
                 state=json.dumps(session.state(), ensure_ascii=False),
                 plan=current_plan,
             ),
@@ -148,8 +173,12 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
     session.preferences = request.preferences
     if request.preferences:
         messages[0]["content"] += "\nOpted-in preferences: " + request.preferences.model_dump_json()
-    for turn in request.history[-MAX_HISTORY_TURNS:]:
-        messages.append({"role": turn.role, "content": turn.content})
+    history = request.history[-MAX_HISTORY_TURNS:]
+    for index, turn in enumerate(history):
+        content = turn.content
+        if index < len(history) - _FULL_TURNS and len(content) > _OLD_TURN_CHARS:
+            content = content[:_OLD_TURN_CHARS] + "…(earlier turn shortened)"
+        messages.append({"role": turn.role, "content": content})
     messages.append({"role": "user", "content": request.message})
     if forced_preview:
         messages[0]["content"] += (
@@ -169,6 +198,7 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         rounds += 1
         round_span = telemetry.tracer.start_span("assistant.round", attributes={"assistant.round": rounds})
         with trace.use_span(round_span, end_on_exit=True):
+            compact(messages)
             result = _call(messages, model, usage, request_ids, tool_choice="auto")
             if result is None:
                 stop_reason = "token_limit"
@@ -241,11 +271,13 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
 
     # Whatever the model did, the plan sent back is a fresh solve of the
     # request sent back, so the two can never disagree.
+    unsolved: Optional[ToolError] = None
     if session.dirty or session.itinerary is None:
         try:
             session.plan(None)
         except ToolError as error:
             logger.info("assistant's final request could not be solved: %s", error)
+            unsolved = error
             if not reply:
                 reply = str(error)
 
@@ -253,14 +285,19 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         session.request = request.plan
         session.itinerary = before
         session.changed = False
-        reply = ("无法完成改排，已保留原行程。" if re.search(r"[一-鿿]",request.message)
-                 else "I could not solve those changes. Your original plan was kept.")
+        reply = _unsolved_reply(unsolved.code if unsolved else None, unsolved.detail if unsolved else {},
+                                bool(re.search(r"[一-鿿]", request.message)))
     if not reply:
         reply = _fallback_reply(request.message, session.changed)
 
     if session.searched and not session.sources and not session.changed:
-        reply = ("没有查到可靠资料，暂时无法确认。" if re.search(r"[一-鿿]", request.message)
-                 else "I couldn't verify this from the available sources.")
+        chinese = bool(re.search(r"[一-鿿]", request.message))
+        notice = ("没有查到可靠资料，暂时无法确认。" if chinese
+                  else "I couldn't verify this from the available sources.")
+        # A turn that only looked things up has nothing else to say. A turn that also
+        # checked the weather or the budget keeps that answer, under the notice.
+        lookups_only = all(s.tool in ("search_knowledge", "find_places") for s in steps)
+        reply = notice if lookups_only or not reply else notice + "\n" + reply
     if not session.changed:
         from app.preview_tool import conflict_reply
         reply = conflict_reply(steps, request.message) or reply
@@ -288,6 +325,46 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
     )
 
 
+def compact(messages: List[Dict[str, Any]]) -> None:
+    """Shrink a turn's working context in place, oldest tool results first.
+
+    Always: an earlier plan, preview or validation result is replaced once a newer one
+    exists; the model only ever acts on the latest solve. Over `_COMPACT_ABOVE` tokens:
+    find_places results older than the last round keep only ids and names. Knowledge
+    evidence is kept whole: the reply cites it. The system
+    prompt, the traveller's words and the model's own turns (whose reasoning some
+    providers need echoed back) are never touched.
+    """
+    names = {call.get("id"): (call.get("function") or {}).get("name")
+             for m in messages if m.get("role") == "assistant" for call in m.get("tool_calls") or []}
+    results = [(i, names.get(m.get("tool_call_id"))) for i, m in enumerate(messages) if m.get("role") == "tool"]
+    latest = {}
+    for i, name in results:
+        if name in _SUPERSEDED:
+            latest[name] = i
+    for i, name in results:
+        if name in _SUPERSEDED and i != latest[name] and not messages[i]["content"].startswith('{"superseded"'):
+            messages[i]["content"] = json.dumps({"superseded": f"a later {name} result replaces this one"})
+    if _reserve(messages) <= _COMPACT_ABOVE:
+        return
+    last_round = max((i for i, m in enumerate(messages) if m.get("role") == "assistant"), default=len(messages))
+    for i, name in results:
+        if i > last_round or name in _SUPERSEDED:
+            continue
+        try:
+            data = json.loads(messages[i]["content"])
+        except ValueError:
+            continue
+        if not isinstance(data, dict) or data.get("compacted"):
+            continue
+        if name == "find_places":
+            data = {"places": [{"poi_id": p.get("poi_id"), "name": p.get("name")} for p in data.get("places", [])]}
+        else:
+            continue
+        data["compacted"] = True
+        messages[i]["content"] = json.dumps(data, ensure_ascii=False)
+
+
 def _initial_plan(session: TripSession) -> str:
     """Solve the trip as it arrived, so the model starts from the real days."""
     if not session.request.city:
@@ -299,10 +376,20 @@ def _initial_plan(session: TripSession) -> str:
     return json.dumps(plan_summary(session.itinerary), ensure_ascii=False)
 
 
+_WIDE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]")
+
+
 def _reserve(value):
-    # No provider tokenizer is assumed. Reserve one token per UTF-8 byte
-    # plus framing, then reconcile with the gateway's reported usage.
-    return len(json.dumps(value,ensure_ascii=False,separators=(',',':')).encode('utf8')) + 128
+    """Tokens to reserve for a request before the gateway reports real usage.
+
+    No provider tokenizer is assumed. One token per UTF-8 byte (the old rule) counted a
+    Chinese character as three; BPE vocabularies give roughly one token per CJK
+    character and four ASCII characters per token. Rounded up by a quarter, plus
+    framing, so it stays an over-estimate; the gateway's reported usage then replaces it.
+    """
+    text = json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+    wide = len(_WIDE.findall(text))
+    return int((wide + (len(text) - wide) / 3) * 1.25) + 128
 
 
 def _call(messages, model, usage, request_ids, tool_choice):
@@ -348,6 +435,22 @@ def _assistant_turn(message: Dict[str, Any], calls: List[Dict[str, Any]]) -> Dic
     return turn
 
 
+def _unsolved_reply(code: Optional[str], detail: Dict[str, Any], chinese: bool) -> str:
+    """Why the changes were dropped, from the planner's code rather than its wording."""
+    day = detail.get("day")
+    if code == "booking_outside_hours" and day:
+        return (f"第 {day} 天的预约时间不在营业时间（{detail.get('hours')}）内，改动没有应用，原行程保留。请换个时间或日期。"
+                if chinese else f"The day {day} booking falls outside opening hours ({detail.get('hours')}). "
+                "Nothing was changed; pick another time or day.")
+    if code == "fixed_stop_closed" and day:
+        return (f"你指定在第 {day} 天的地点当天不开放，改动没有应用，原行程保留。可以换一天，或换一个地点。"
+                if chinese else f"A place you fixed on day {day} is closed that day. Nothing was changed; "
+                "choose another day or another place.")
+    return ("无法完成改排，已保留原行程。可以减少当天的地点、放宽时间，或告诉我哪项要求可以调整。" if chinese
+            else "I could not solve those changes. Your original plan was kept. Fewer stops, longer days, "
+            "or one less fixed time would help.")
+
+
 def _fallback_reply(message: str, changed: bool) -> str:
     """Said when the model gave no text, in the traveller's script at least."""
     chinese = any("\u4e00" <= ch <= "\u9fff" for ch in message)
@@ -367,8 +470,14 @@ def _execute(session: TripSession, call: Dict[str, Any]):
             raise ValueError("arguments must be a JSON object")
     except (ValueError, TypeError) as error:
         result = {"error": f"Arguments were not valid JSON ({error}). Send a JSON object."}
-        return AgentStep(tool=name, ok=False, summary=result["error"]), json.dumps(result)
+        return AgentStep(tool=name, ok=False, summary=result["error"], code="invalid_arguments"), json.dumps(result)
 
+    past = _past_date(arguments)
+    if past:
+        result = {"error": f"{past} is in the past (today is {_today()}). A date without a year means its "
+                           "next occurrence; ask the traveller if unsure.", "code": "date_in_past"}
+        return AgentStep(tool=name, arguments=arguments, ok=False, summary=result["error"],
+                         code="date_in_past"), json.dumps(result)
     with telemetry.tracer.start_as_current_span(f"tool.{name or 'unknown'}") as span:
         ok, result = run_tool(session, name, arguments)
         span.set_attribute("tool.ok", ok)
@@ -376,9 +485,36 @@ def _execute(session: TripSession, call: Dict[str, Any]):
             span.set_status(Status(StatusCode.ERROR, str(result.get("error", ""))[:200]))
     logger.info("assistant tool %s -> %s", name, "ok" if ok else "failed")
     return (
-        AgentStep(tool=name, arguments=arguments, ok=ok, summary=_summarise(name, ok, result)),
+        AgentStep(tool=name, arguments=arguments, ok=ok, summary=_summarise(name, ok, result),
+                  code=None if ok else result.get("code"),
+                  detail={} if ok else {k: result[k] for k in ("day", "place", "hours") if k in result}),
         json.dumps(result, ensure_ascii=False),
     )
+
+
+_TOKYO = timezone(timedelta(hours=9))  # no daylight saving in Japan
+
+
+def _today() -> date:
+    return datetime.now(_TOKYO).date()
+
+
+def _past_date(arguments: Dict[str, Any]) -> Optional[str]:
+    """A trip date the model filled in that has already passed.
+
+    Seen in evaluation: "12月27日出发" came back as 2025-12-27, a year the model
+    guessed. Checked here, on the model's path only, so the page can still preview
+    any date it sends and a wrong guess costs one round instead of a wrong plan.
+    """
+    for field in ("start_date", "date"):
+        value = arguments.get(field)
+        if isinstance(value, str):
+            try:
+                if date.fromisoformat(value) < _today():
+                    return value
+            except ValueError:
+                pass
+    return None
 
 
 def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
@@ -393,6 +529,15 @@ def _summarise(name: str, ok: bool, result: Dict[str, Any]) -> str:
         return f"Group subtotal: ¥{result['subtotal']:,}"
     if name == "preview_conditions":
         return "Checked dates and indoor alternatives"
+    if name == "get_opening_hours":
+        return f"{result['name']}: {result.get('hours') or result.get('usual_hours')}" + (
+            "" if result.get("verified") else " (unverified)")
+    if name == "get_transit_time":
+        return f"{result['from']} → {result['to']}: about {result['minutes']} min"
+    if name == "validate_itinerary":
+        return "Plan checked: no problems" if result["ok"] else f"Plan checked: {result['errors']} problems"
+    if "replaced" in result:
+        return f"Replaced {result['replaced']} with {result['with']}"
     if name == "search_knowledge":
         return f"Found {len(result.get('evidence', []))} reviewed records"
     if name == "find_places":

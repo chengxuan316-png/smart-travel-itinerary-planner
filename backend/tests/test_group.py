@@ -58,7 +58,8 @@ def test_a_stop_is_for_whoever_named_it_or_shares_its_interest():
 
 
 def plan(**fields):
-    return solve_request(ItineraryRequest(days=2, city="Tokyo", **fields))
+    fields.setdefault("days", 2)
+    return solve_request(ItineraryRequest(city="Tokyo", **fields))
 
 
 def stop_ids(response):
@@ -121,3 +122,22 @@ def test_alone_nothing_changes():
 
     assert alone.travellers == [] and alone.group_notes == []
     assert all(s.for_travellers == [] for d in alone.day_plans for s in d.stops)
+
+
+def test_a_walking_limit_leaves_out_long_walks_unless_someone_names_them():
+    response = plan(
+        days=4,
+        overrides=PreferenceOverrides(daily_intensity_cap=6, tag_weights={"park": 2.0, "nature": 2.0}),
+        companions=[Companion(name="Mum", walking="low"), Companion(name="Dad", must_visit=["shinjuku-gyoen"])],
+    )
+
+    ids = set(stop_ids(response))
+    assert not ids & {"ueno-zoo", "yoyogi-park", "ueno-park", "hamarikyu-gardens"}
+    assert "shinjuku-gyoen" in ids  # medium walking, but Dad asked for it
+    assert any("a lot of walking for Mum" in note for note in response.group_notes)
+
+
+def test_walking_limits_are_ordered_low_medium_high():
+    from app.venue_rules import too_much_walking
+    assert too_much_walking(None) == []
+    assert "ueno-zoo" in too_much_walking("medium") and "ueno-park" not in too_much_walking("medium")

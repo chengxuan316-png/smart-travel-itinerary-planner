@@ -4,6 +4,8 @@ Raises domain errors only; turning them into HTTP status codes is the route's
 job, and the assistant turns them into text the model can act on.
 """
 
+import time
+
 from app import telemetry
 from app.api.schemas import ItineraryRequest, ItineraryResponse, PlaceSummary
 from app.day_routes import catalog as day_routes
@@ -16,10 +18,21 @@ class PlanRequestError(ValueError):
 
 
 def solve_request(request: ItineraryRequest) -> ItineraryResponse:
+    from app.metrics import SOLVES
+    started = time.monotonic()
+    outcome = "error"
     with telemetry.tracer.start_as_current_span("solver.solve") as span:
         span.set_attribute("trip.city", request.city or "")
         span.set_attribute("trip.days", request.days)
-        return _solve_request(request)
+        try:
+            response = _solve_request(request)
+            outcome = "ok"
+            return response
+        except ValueError as error:
+            outcome = type(error).__name__
+            raise
+        finally:
+            SOLVES.labels(outcome).observe(time.monotonic() - started)
 
 
 def _solve_request(request: ItineraryRequest) -> ItineraryResponse:

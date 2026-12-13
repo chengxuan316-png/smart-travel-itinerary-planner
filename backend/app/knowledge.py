@@ -1,5 +1,6 @@
 """Bounded read-only tool. No provider keys or trip history sent to retrieval."""
 from datetime import date
+import os
 from app.venue_rules import DOCS, calendar, current
 from typing import Optional
 
@@ -8,6 +9,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 router = APIRouter()
+#: The retrieval service (deploy/compose.yaml). Unreachable means the tool says it cannot verify.
+KNOWLEDGE_URL = os.environ.get("KNOWLEDGE_URL", "http://knowledge:8010")
 
 class Lookup(BaseModel):
     query: str = Field(min_length=1, max_length=300)
@@ -43,7 +46,7 @@ def reviewed_results(rows, city, visit):
 
 def lookup(city, args):
     try:
-        response = httpx.post("http://knowledge:8010/search", timeout=8, trust_env=False,
+        response = httpx.post(KNOWLEDGE_URL + "/search", timeout=8, trust_env=False,
                               json={**args.model_dump(mode="json"), "city":city})
         response.raise_for_status()
         return reviewed_results(response.json()["results"],city,args.visit)
@@ -55,21 +58,49 @@ def search(req: Request):
     results = lookup(req.city,req)
     return {"results":results,"reason":None if results else "No reliable matching Tokyo records"}
 
+from app.metrics import LOOKUPS
+
+
+#: Searches per assistant turn. Evaluation showed turns spending 13 searches checking
+#: each stop's hours one by one; validate_itinerary and get_opening_hours do that in one call.
+SEARCHES_PER_TURN = 6
+
+
 def tool(session, args):
     session.searched = True
+    key = " ".join(args.query.lower().split()) + "|" + str(args.visit or "")
+    lookups = getattr(session, "lookups", None)
+    if lookups is not None:
+        if key in lookups:
+            return {**lookups[key], "note": "Same search as earlier this turn; same evidence."}
+        if len(lookups) >= SEARCHES_PER_TURN:
+            from app.agent.tools import ToolError
+            raise ToolError(f"{SEARCHES_PER_TURN} knowledge searches already this turn.", "search_limit")
+    result = _search(session, args)
+    if lookups is not None:
+        lookups[key] = result
+    return result
+
+
+def _search(session, args):
     try:
         rows = lookup(session.request.city, args)
     except HTTPException:
+        LOOKUPS.labels("unavailable").inc()
         return {"evidence": [], "reason":"Knowledge service unavailable. Say you cannot verify."}
     evidence = []
     for row in rows:
         key = row["id"]
         if key not in session.sources:
-            session.sources[key] = {k:row[k] for k in ("title","source","checked")}
+            # The fact travels with its source so a reply's cited numbers can be checked
+            # against what was actually retrieved (evaluation/agent_v2).
+            session.sources[key] = {k:row[k] for k in ("title","source","checked","fact")}
         evidence.append({"ref":list(session.sources).index(key)+1, "fact":row["fact"],
                          "place":row["place"],"visit_status":row.get("visit_status"),"visit_hours":row.get("visit_hours")})
     if not evidence:
+        LOOKUPS.labels("empty").inc()
         return {"evidence": [], "reason":"No reliable evidence. Do not guess."}
+    LOOKUPS.labels("evidence").inc()
     return {"evidence":evidence}
 
 from app.api.schemas import ItineraryRequest, AgentResponse, AgentStep

@@ -9,9 +9,13 @@ services:
     env_file: ../backend/.env
     environment:
       LLM_GATEWAY_URL: ${TRAVEL_GATEWAY_URL:-http://host.docker.internal:8080/v1}
+      # Spans go to the gateway's Tempo when this is set (deploy/README.md, 全链路监控).
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${TRAVEL_OTLP_ENDPOINT:-}
       PREFER_LIVE_PLACES: "false"
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - state:/srv/data
     healthcheck:
@@ -66,6 +70,77 @@ services:
     image: redis:7.4-alpine
     networks: [search]
     command: ["redis-server","--save","","--maxmemory","32mb","--maxmemory-policy","allkeys-lru"]
+  # Metrics: docker compose --profile monitoring up -d (Grafana on 127.0.0.1:3001).
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--enable-feature=exemplar-storage"]
+    ports:
+      - "127.0.0.1:9091:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [monitoring]
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+  # The LLM gateway as part of this stack, built from its own repository without changes:
+  #   GATEWAY_ADMIN_TOKEN=... DEEPSEEK_API_KEY=... TRAVEL_GATEWAY_URL=http://gateway:8080/v1 \
+  #     docker compose --profile gateway up -d --build
+  # Its database is separate from the gateway you run by hand, so it needs its own key
+  # for the planner (deploy/README.md). Admin API on 127.0.0.1:8090 only.
+  gateway:
+    profiles: [gateway]
+    build:
+      context: ${GATEWAY_REPO:-../../llm-gateway}
+    environment:
+      MYSQL_HOST: gateway-db
+      REDIS_HOST: gateway-cache
+      GATEWAY_ADMIN_TOKEN: ${GATEWAY_ADMIN_TOKEN:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TRACING_EXPORT: ${GATEWAY_TRACING_EXPORT:-false}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://host.docker.internal:4318/v1/traces
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - gateway_journal:/app/data
+    depends_on:
+      gateway-db:
+        condition: service_healthy
+      gateway-cache:
+        condition: service_started
+  gateway-db:
+    image: mysql:8.4
+    profiles: [gateway]
+    environment:
+      MYSQL_DATABASE: llm_gateway
+      MYSQL_USER: gateway
+      MYSQL_PASSWORD: gateway
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - gateway_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ugateway", "-pgateway"]
+      interval: 5s
+      retries: 30
+  gateway-cache:
+    image: redis:7.4-alpine
+    profiles: [gateway]
 networks:
   search:
     internal: true
@@ -75,3 +150,5 @@ secrets:
 volumes:
   knowledge_db:
   state:
+  gateway_db:
+  gateway_journal:

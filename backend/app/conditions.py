@@ -1,8 +1,18 @@
 """Adjust only the affected clusters, before travel matrices and OR-Tools."""
 from datetime import timedelta
-from app.venue_rules import calendar, ROOMS, VENUES, current
+from app.venue_rules import calendar, ROOMS, VENUES, valid
 from app.candidates.filter import is_must_visit, score_poi, within_budget, _matches_any
 from app.optimization.distance import haversine_km
+
+class CalendarConflict(ValueError):
+    """A fixed stop the calendar rules out. `code` says which rule, for callers that
+    must not parse the message: fixed_stop_closed, booking_outside_hours,
+    no_indoor_replacement."""
+
+    def __init__(self, code, day, message, place=None, hours=None):
+        super().__init__(message)
+        self.code, self.day, self.place, self.hours = code, day, place, hours
+
 
 def adjust(clusters, dataset, prefs, start, rainy, bookings, assignments, edits, stays, notes):
     used = {p.id for group in clusters.values() for p in group}
@@ -30,7 +40,8 @@ def adjust(clusters, dataset, prefs, start, rainy, bookings, assignments, edits,
             if status in ('closed','partial'):
                 reason = 'closed' if status=='closed' else 'only selected galleries open'
                 if p.id in fixed:
-                    raise ValueError(f"Day {day}: {p.name} · {reason} on {when}. Review the fixed stop first.")
+                    raise CalendarConflict('fixed_stop_closed', day, f"Day {day}: {p.name} · {reason} on {when}. "
+                                           "Review the fixed stop first.", place=p.id)
                 messages.append(f"{p.name} omitted · {reason} on {when}.")
                 removed.append(p)
                 continue
@@ -40,7 +51,9 @@ def adjust(clusters, dataset, prefs, start, rainy, bookings, assignments, edits,
             if booked is not None and status=='regular':
                 w = p.opening_window()
                 if not w.opens_minute <= booked <= w.closes_minute-max(p.entry_margin,p.avg_stay_minutes):
-                    raise ValueError(f"Day {day}: {p.name} booking conflicts with {p.opening_hours}.")
+                    raise CalendarConflict('booking_outside_hours', day,
+                                           f"Day {day}: {p.name} booking conflicts with {p.opening_hours}.",
+                                           place=p.id, hours=p.opening_hours)
             if day in rainy and p.id not in ROOMS:
                 if not protected:
                     removed.append(p)
@@ -50,7 +63,7 @@ def adjust(clusters, dataset, prefs, start, rainy, bookings, assignments, edits,
         # Reserve other days' venues. Never move a booking to fill a gap.
         options = []
         for poi in dataset:
-            if poi.id in used or poi.id not in ROOMS or not current(ROOMS[poi.id],when):
+            if poi.id in used or poi.id not in ROOMS or not valid(poi.id,when):
                 continue
             if not within_budget(poi,pref.budget_tier) or _matches_any(poi,pref.exclude):
                 continue
@@ -73,5 +86,6 @@ def adjust(clusters, dataset, prefs, start, rainy, bookings, assignments, edits,
         if removed and len(kept)<len(group):
             messages.append("Fewer stops · not enough eligible indoor alternatives.")
         if not kept and group:
-            raise ValueError(f"Day {day}: no eligible replacements. Keep the original plan or relax constraints.")
+            raise CalendarConflict('no_indoor_replacement', day,
+                                   f"Day {day}: no eligible replacements. Keep the original plan or relax constraints.")
         clusters[day] = kept

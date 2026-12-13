@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field, ValidationError
 from typing_extensions import Literal
 
 from app import knowledge, preview_tool, trip_tools
+from app.agent import checks
+from app.venue_rules import VENUES, WALKING
 from app.api.planning import PlanRequestError, place_summary, solve_request
 from app.api.schemas import (
     Booking,
@@ -42,13 +44,36 @@ _HHMM = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
 class ToolError(ValueError):
-    """A tool could not do what it was asked; the message goes to the model."""
+    """A tool could not do what it was asked; the message goes to the model.
+
+    `code` is for code, so nothing downstream parses the message:
+    invalid_request, invalid_arguments, unknown_tool, no_city, unsupported_city,
+    places_unavailable, unknown_place, unknown_companion, no_such_day, bad_time, unsolvable,
+    and the calendar codes of app.conditions.CalendarConflict. `detail` carries the
+    day, place and hours a calendar code concerns.
+    """
+
+    def __init__(self, message: str, code: str = "invalid_request", **detail: Any):
+        super().__init__(message)
+        self.code = code
+        self.detail = {k: v for k, v in detail.items() if v is not None}
+
+
+def solver_error(error: Exception, prefix: str = "") -> ToolError:
+    """A planner failure as a ToolError, keeping a calendar conflict's code."""
+    from app.conditions import CalendarConflict
+    cause = error
+    while cause is not None and not isinstance(cause, CalendarConflict):
+        cause = cause.__cause__
+    if cause is not None:
+        return ToolError(prefix + str(error), cause.code, day=cause.day, place=cause.place, hours=cause.hours)
+    return ToolError(prefix + str(error), "unsolvable")
 
 
 def _minutes(value: str, field: str) -> int:
     match = _HHMM.match(value.strip())
     if not match:
-        raise ToolError(f"{field} must be a time like 09:30, got {value!r}")
+        raise ToolError(f"{field} must be a time like 09:30, got {value!r}", "bad_time")
     return int(match.group(1)) * 60 + int(match.group(2))
 
 
@@ -78,12 +103,18 @@ class MoveToDayArgs(BaseModel):
     day: int = Field(ge=1, le=MAX_DAYS)
 
 
+class ReplaceArgs(BaseModel):
+    old_poi_id: str
+    new_poi_id: str
+
+
 class CompanionArgs(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     interests: Optional[List[str]] = None
     stops_per_day: Optional[int] = Field(default=None, ge=1, le=12)
     must_visit: Optional[List[str]] = None
     avoid: Optional[List[str]] = None
+    walking: Optional[Literal["low", "medium"]] = None
 
 
 class CompanionNameArgs(BaseModel):
@@ -126,6 +157,8 @@ class TripSession:
         #: Show the result as a what-if instead of applying it.
         self.sources = {}
         self.searched = False
+        #: Knowledge searches this turn, by normalised query, for the per-turn budget.
+        self.lookups: Dict[str, Any] = {}
         self.last_edit = None
         self.preferences = None
         self.preview = False
@@ -141,11 +174,11 @@ class TripSession:
     def city_places(self) -> Dict[str, PlaceSummary]:
         if self._city_places is None:
             if not self.request.city:
-                raise ToolError("The trip has no city yet. Ask the traveller where they are going.")
+                raise ToolError("The trip has no city yet. Ask the traveller where they are going.", "no_city")
             try:
                 places = places_for_city(self.request.city)
             except (UnsupportedCityError, PlacesUnavailableError) as error:
-                raise ToolError(str(error)) from error
+                raise ToolError(str(error), "places_unavailable") from error
             self._city_places = {poi.id: place_summary(poi) for poi in places.pois}
         return self._city_places
 
@@ -153,7 +186,8 @@ class TripSession:
         known = self.city_places().get(poi_id) or self._found.get(poi_id)
         if known is None:
             raise ToolError(
-                f"Unknown poi_id {poi_id!r}. Use an id returned by find_places or shown in the plan."
+                f"Unknown poi_id {poi_id!r}. Use an id returned by find_places or shown in the plan.",
+                "unknown_place",
             )
         return known
 
@@ -171,6 +205,16 @@ class TripSession:
 
     # -- tools ---------------------------------------------------------------
 
+    def walking_limit(self) -> Optional[str]:
+        """The tightest walking limit among the companions, if any."""
+        limits = [c.walking for c in self.request.companions if c.walking]
+        return min(limits, key=WALKING.index) if limits else None
+
+    def too_much_walking(self, poi_id: str) -> bool:
+        limit = self.walking_limit()
+        return bool(limit and poi_id in VENUES
+                    and WALKING.index(VENUES[poi_id]["walking"]) > WALKING.index(limit))
+
     def find_places(self, args: FindPlacesArgs) -> Dict[str, Any]:
         candidates = {**self.city_places(), **self._found}
         matches = _rank(candidates.values(), args.query)[: args.limit]
@@ -179,7 +223,7 @@ class TripSession:
             try:
                 found = google_places.search_places(args.query, self.request.city)
             except google_places.PlacesApiError as error:
-                raise ToolError(f"Google search failed: {error}") from error
+                raise ToolError(f"Google search failed: {error}", "places_unavailable") from error
             for poi in found:
                 self._found[poi.id] = place_summary(poi)
             matches = [self._found[poi.id] for poi in found][: args.limit]
@@ -189,6 +233,12 @@ class TripSession:
             "source": source,
             "places": [_brief(place, scheduled.get(place.poi_id)) for place in matches],
         }
+        limit = self.walking_limit()
+        if limit:
+            result["group_walking_limit"] = limit
+            for brief in result["places"]:
+                if self.too_much_walking(brief["poi_id"]):
+                    brief["too_much_walking"] = True
         if not matches:
             # An empty list alone sends a model off trying synonyms one search at a
             # time (the agent eval saw ten in a row). Say what can be found instead.
@@ -218,7 +268,7 @@ class TripSession:
         start = overrides.day_start_minute
         end = overrides.day_end_minute
         if start is not None and end is not None and end <= start:
-            raise ToolError("day_end must be after day_start")
+            raise ToolError("day_end must be after day_start", "bad_time")
         if args.interests is not None:
             unknown = [tag for tag in args.interests if tag not in KNOWN_TAGS]
             if unknown:
@@ -240,7 +290,13 @@ class TripSession:
         added = list(dict.fromkeys([*self.request.added, *ids]))
         removed = [poi_id for poi_id in self.request.removed if poi_id not in ids]
         self._edit(added=added, removed=removed)
-        return {"ok": True, "added": [p.name for p in places]}
+        result: Dict[str, Any] = {"ok": True, "added": [p.name for p in places]}
+        heavy = [p.name for p in places if self.too_much_walking(p.poi_id)]
+        if heavy:
+            # Named places stay even past a walking limit; the traveller should hear about it.
+            result["walking_warning"] = (f"{', '.join(heavy)}: more walking than {self.walking_limit()} "
+                                         "for this group. Kept because asked for; tell the traveller.")
+        return result
 
     def remove_places(self, args: PlaceIdsArgs) -> Dict[str, Any]:
         names = [self.place(poi_id).name for poi_id in args.poi_ids]
@@ -263,7 +319,7 @@ class TripSession:
 
     def move_to_day(self, args: MoveToDayArgs) -> Dict[str, Any]:
         if args.day > self.request.days:
-            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.")
+            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.", "no_such_day")
         places = [self.place(poi_id) for poi_id in args.poi_ids]
         for place in places:
             self._keep_extra(place)
@@ -279,6 +335,40 @@ class TripSession:
             removed=[p for p in self.request.removed if p not in ids],
         )
         return {"ok": True, "moved": [p.name for p in places], "day": args.day}
+
+    def replace_place(self, args: ReplaceArgs) -> Dict[str, Any]:
+        """Swap one stop for another in one step, keeping the day it was on.
+
+        A booking was for the old place's time, so the new place keeps the day but not
+        the time. Companions who named the old place now name the new one.
+        """
+        old, new = self.place(args.old_poi_id), self.place(args.new_poi_id)
+        if old.poi_id == new.poi_id:
+            raise ToolError("Pick a different place to replace it with.")
+        day = next((b.day_index for b in self.request.bookings if b.poi_id == old.poi_id), None) \
+            or next((a.day_index for a in self.request.day_assignments if a.poi_id == old.poi_id), None) \
+            or self._scheduled_days().get(old.poi_id)
+        booked = any(b.poi_id == old.poi_id for b in self.request.bookings)
+        self._keep_extra(new)
+        swap = lambda ids: list(dict.fromkeys(new.poi_id if i == old.poi_id else i for i in ids))  # noqa: E731
+        assignments = [a for a in self.request.day_assignments if a.poi_id not in (old.poi_id, new.poi_id)]
+        if day:
+            assignments.append(DayAssignment(poi_id=new.poi_id, day_index=day))
+        self._edit(
+            added=[i for i in dict.fromkeys([*self.request.added, new.poi_id]) if i != old.poi_id],
+            removed=[i for i in dict.fromkeys([*self.request.removed, old.poi_id]) if i != new.poi_id],
+            bookings=[b for b in self.request.bookings if b.poi_id not in (old.poi_id, new.poi_id)],
+            day_assignments=assignments,
+            stay_minutes={k: v for k, v in self.request.stay_minutes.items() if k != old.poi_id},
+            companions=[c.model_copy(update={"must_visit": swap(c.must_visit),
+                                             "avoid": [i for i in c.avoid if i != new.poi_id]})
+                        for c in self.request.companions],
+            day_edits=[e.model_copy(update={"order": swap(e.order), "pinned": swap(e.pinned)})
+                       for e in self.request.day_edits],
+        )
+        return {"ok": True, "replaced": old.name, "with": new.name, "day": day,
+                "note": "The booked time was not carried over; book the new place if it needs a time."
+                        if booked else None}
 
     def set_companion(self, args: CompanionArgs) -> Dict[str, Any]:
         """Add someone to the group, or update them: only the fields sent change."""
@@ -297,6 +387,7 @@ class TripSession:
                 "stops_per_day": args.stops_per_day,
                 "must_visit": args.must_visit,
                 "avoid": args.avoid,
+                "walking": args.walking,
             }.items()
             if value is not None
         })
@@ -310,14 +401,14 @@ class TripSession:
         kept = [c for c in self.request.companions if c.name.lower() != args.name.lower()]
         if len(kept) == len(self.request.companions):
             names = ", ".join(c.name for c in self.request.companions) or "none"
-            raise ToolError(f"No companion named {args.name!r}. Companions: {names}")
+            raise ToolError(f"No companion named {args.name!r}. Companions: {names}", "unknown_companion")
         self._edit(companions=kept)
         return {"ok": True, "removed_companion": args.name}
 
     def book(self, args: BookArgs) -> Dict[str, Any]:
         place = self.place(args.poi_id)
         if args.day > self.request.days:
-            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.")
+            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.", "no_such_day")
         minute = _minutes(args.time, "time")
         self._keep_extra(place)
         bookings = [b for b in self.request.bookings if b.poi_id != place.poi_id]
@@ -330,10 +421,10 @@ class TripSession:
 
     def set_day_hours(self, args: DayHoursArgs) -> Dict[str, Any]:
         if args.day > self.request.days:
-            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.")
+            raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.", "no_such_day")
         start, end = _minutes(args.start, "start"), _minutes(args.end, "end")
         if end <= start:
-            raise ToolError("end must be after start")
+            raise ToolError("end must be after start", "bad_time")
         hours = [h for h in self.request.day_hours if h.day_index != args.day]
         hours.append(DayHours(day_index=args.day, start_minute=start, end_minute=end))
         self._edit(day_hours=sorted(hours, key=lambda h: h.day_index))
@@ -358,7 +449,7 @@ class TripSession:
             UnsupportedCityError,
             PlacesUnavailableError,
         ) as error:
-            raise ToolError(f"The planner could not solve this trip: {error}") from error
+            raise solver_error(error, "The planner could not solve this trip: ") from error
         self.dirty = False
         return plan_summary(self.itinerary)
 
@@ -410,6 +501,7 @@ class TripSession:
                     "stops_per_day": c.stops_per_day,
                     "must_visit": [self._name(p) for p in c.must_visit],
                     "avoid": [self._name(p) for p in c.avoid],
+                    "walking": c.walking,
                 }
                 for c in r.companions
             ],
@@ -475,6 +567,8 @@ def _brief(place: PlaceSummary, day: Optional[int]) -> Dict[str, Any]:
     if place.rating is not None:
         brief["rating"] = place.rating
         brief["reviews"] = place.rating_count
+    if place.poi_id in VENUES:
+        brief["walking"] = VENUES[place.poi_id]["walking"]
     brief["in_plan"] = f"day {day}" if day else "no"
     return brief
 
@@ -533,8 +627,9 @@ TOOL_SPECS: List[Dict[str, Any]] = [
         trip_tools.Weather.model_json_schema()["properties"], []),
     _fn("calculate_budget", "Estimate Tokyo group expenses in JPY from planned stops. Only use "
         "provided amounts. Food and transport are per adult per day. Lodging is per group per night. "
-        "limit_jpy is for the whole group. Do not convert currencies.",
-        trip_tools.Costs.model_json_schema()["properties"], []),
+        "limit_jpy is for the whole group. jpy_per_cny only when the traveller stated an exchange "
+        "rate in this conversation; never supply one yourself.",
+        trip_tools.BudgetArgs.model_json_schema()["properties"], []),
     _fn("preview_conditions","Preview Tokyo calendar or indoor changes with the solver. "
         "Provide start_date only when the traveller gives the trip start. rainy_days replaces "
         "the list of 1-based days, [] clears it. Do not change other constraints.",
@@ -571,7 +666,9 @@ TOOL_SPECS: List[Dict[str, Any]] = [
         {"name": {"type": "string"},
          "interests": {"type": "array", "items": {"type": "string", "enum": list(KNOWN_TAGS)}},
          "stops_per_day": {"type": "integer", "minimum": 1, "maximum": 12},
-         "must_visit": _IDS, "avoid": _IDS},
+         "must_visit": _IDS, "avoid": _IDS,
+         "walking": {"type": "string", "enum": ["low", "medium"],
+                     "description": "Most walking they manage at one place, e.g. older parents: low"}},
         ["name"]),
     _fn("remove_companion", "Take a companion out of the group.", {"name": {"type": "string"}}, ["name"]),
     _fn("book", "Hold a place on a given day at a set arrival time (a ticket or reservation). "
@@ -584,6 +681,22 @@ TOOL_SPECS: List[Dict[str, Any]] = [
     _fn("set_stay", "Set how long to stay at one place, in minutes.",
         {"poi_id": {"type": "string"}, "minutes": {"type": "integer", "minimum": 15, "maximum": 600}},
         ["poi_id", "minutes"]),
+    _fn("replace_place", "Swap one place in the trip for another in one step, on the same day. Use it "
+        "for 'instead of X', and to fix a stop validate_itinerary flags.",
+        {"old_poi_id": {"type": "string"}, "new_poi_id": {"type": "string"}}, ["old_poi_id", "new_poi_id"]),
+    _fn("get_opening_hours", "A place's hours on a date from the reviewed Tokyo calendar (holidays, "
+        "closures, special hours). Give day (a trip day; needs the start date) or date. Places without "
+        "a reviewed calendar come back unverified.",
+        {"poi_id": {"type": "string", "description": "poi_id, or the name of a reviewed Tokyo venue "
+                    "(e.g. 江户东京博物馆) that find_places does not list"},
+         "day": {"type": "integer", "minimum": 1, "maximum": 14},
+         "date": {"type": "string", "format": "date"}}, ["poi_id"]),
+    _fn("get_transit_time", "Travel time between two places: the planned leg if they are consecutive "
+        "in the plan, otherwise a routed or estimated time.",
+        {"from_poi_id": {"type": "string"}, "to_poi_id": {"type": "string"}}, ["from_poi_id", "to_poi_id"]),
+    _fn("validate_itinerary", "Check the solved plan before you present it: closures and hours on the "
+        "trip's dates, last entry, and the group's walking limits. Call after plan when the trip has a "
+        "start date or a companion with a walking limit, and fix any errors.", {}, []),
     _fn("show_as_preview",
         "Mark this turn's changes as a what-if: the traveller sees the result and decides whether "
         "to use it. Call it when they ask what would happen ('what if', 'would we miss', "
@@ -596,7 +709,7 @@ TOOL_SPECS: List[Dict[str, Any]] = [
 #: name -> (argument model, method)
 TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
     "get_weather": (trip_tools.Weather, trip_tools.get_weather),
-    "calculate_budget": (trip_tools.Costs, trip_tools.calculate_budget),
+    "calculate_budget": (trip_tools.BudgetArgs, trip_tools.calculate_budget),
     "preview_conditions": (preview_tool.Conditions, preview_tool.preview),
     "search_knowledge": (knowledge.Lookup, knowledge.tool),
     "find_places": (FindPlacesArgs, TripSession.find_places),
@@ -609,8 +722,30 @@ TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
     "book": (BookArgs, TripSession.book),
     "set_day_hours": (DayHoursArgs, TripSession.set_day_hours),
     "set_stay": (StayArgs, TripSession.set_stay),
+    "replace_place": (ReplaceArgs, TripSession.replace_place),
+    "get_opening_hours": (checks.HoursArgs, checks.get_opening_hours),
+    "get_transit_time": (checks.TransitArgs, checks.get_transit_time),
+    "validate_itinerary": (checks.NoArgs, checks.validate_itinerary),
     "show_as_preview": (NoArgs, TripSession.show_as_preview),
     "plan": (NoArgs, TripSession.plan),
+}
+
+
+#: Tools that leave the plan request as it was.
+READ_ONLY = {"plan", "find_places", "get_weather", "calculate_budget", "search_knowledge", "show_as_preview",
+             "get_opening_hours", "get_transit_time", "validate_itinerary"}
+
+#: What to do after a failure, by code. The model reads it with the error; nothing parses it.
+NEXT = {
+    "booking_outside_hours": "Tell the traveller the hours and ask for another time or day; do not move the booking yourself.",
+    "fixed_stop_closed": "Offer another day (move_to_day) or a replacement (replace_place); ask which they prefer.",
+    "no_indoor_replacement": "Say there are not enough reviewed indoor places for that day; offer fewer stops or keep the plan.",
+    "unsolvable": "Undo or narrow the last change (fewer stops, longer day hours, fewer fixed times), plan again, "
+                  "and if it still fails ask the traveller which constraint to relax.",
+    "unknown_place": "Call find_places and use an id it returns.",
+    "no_start_date": "Ask the traveller for the trip's start date.",
+    "search_limit": "Answer from the evidence you already have. For one place's hours on a date use "
+                    "get_opening_hours; to check every stop of a plan use validate_itinerary.",
 }
 
 
@@ -618,7 +753,7 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
     """Call one tool. Never raises for a bad call: the error is the result."""
     entry = TOOLS.get(name)
     if entry is None:
-        return False, {"error": f"No tool named {name!r}. Tools: {', '.join(TOOLS)}"}
+        return False, {"error": f"No tool named {name!r}. Tools: {', '.join(TOOLS)}", "code": "unknown_tool"}
     model, method = entry
     try:
         if name == "calculate_budget" and session.preferences:
@@ -628,9 +763,9 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
         problems = "; ".join(
             f"{'.'.join(str(p) for p in e['loc']) or 'arguments'}: {e['msg']}" for e in error.errors()
         )
-        return False, {"error": f"Invalid arguments for {name}: {problems}"}
+        return False, {"error": f"Invalid arguments for {name}: {problems}", "code": "invalid_arguments"}
     try:
-        editing = name not in {"plan","find_places","get_weather","calculate_budget","search_knowledge","show_as_preview"}
+        editing = name not in READ_ONLY
         signature = (name, args.model_dump())
         if editing and session.last_edit == signature:
             return True, {"duplicate": True, "note": "Already applied in this turn."}
@@ -639,4 +774,7 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
             session.last_edit = signature
         return True, result
     except ToolError as error:
-        return False, {"error": str(error)}
+        result = {"error": str(error), "code": error.code, **error.detail}
+        if error.code in NEXT:
+            result["next"] = NEXT[error.code]
+        return False, result

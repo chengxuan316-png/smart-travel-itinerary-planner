@@ -37,7 +37,11 @@ router = APIRouter(prefix="/api")
 
 @router.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    """Liveness, plus what this process is running, so an evaluation can refuse to
+    measure a stale build (evaluation/agent_v2/run.py compares both with the checkout)."""
+    from app.agent.tools import TOOLS
+    from app.venue_rules import CATALOG_SHA256, code_digest
+    return {"status": "ok", "build": {"catalog": CATALOG_SHA256, "tools": sorted(TOOLS), "code": code_digest()}}
 
 
 @router.post("/itinerary", response_model=ItineraryResponse)

@@ -1,0 +1,36 @@
+{"id": "d01", "kind": "fact", "query": "晴空塔周末几点开门", "relevant": ["skytree-hours"]}
+{"id": "d02", "kind": "fact", "query": "东京塔主观景台成人票多少钱", "relevant": ["tower-price"]}
+{"id": "d03", "kind": "hard-negative", "query": "晴空塔天望甲板门票价格", "relevant": ["skytree-price"]}
+{"id": "d04", "kind": "hard-negative", "query": "东京塔营业到几点", "relevant": ["tower-hours"]}
+{"id": "d05", "kind": "hard-negative", "query": "六本木之丘观景台能看到富士山吗", "relevant": ["roppongi-hills-visit"]}
+{"id": "d06", "kind": "hard-negative", "query": "森美术馆周二几点关门", "relevant": ["mori", "mori-visit"]}
+{"id": "d07", "kind": "hard-negative", "query": "上野公园带孩子怎么玩", "relevant": ["ueno-park-visit", "family-ueno-route"]}
+{"id": "d08", "kind": "hard-negative", "query": "上野动物园分几个园区", "relevant": ["zoo-visit"]}
+{"id": "d09", "kind": "fact", "query": "筑地场外市场哪天休市", "relevant": ["tsukiji-visit"]}
+{"id": "d10", "kind": "fact", "query": "SHIBUYA SKY 能带行李箱上去吗", "relevant": ["shibuya-sky-rules"]}
+{"id": "d11", "kind": "fact", "query": "Suica 怎么充值", "relevant": ["suica"]}
+{"id": "d12", "kind": "fact", "query": "东京地铁24小时券多少钱", "relevant": ["metro-1day", "subway"]}
+{"id": "d13", "kind": "fact", "query": "从成田机场到东京站最快多久", "relevant": ["nex", "skyliner"]}
+{"id": "d14", "kind": "fact", "query": "羽田机场坐单轨到滨松町要多久", "relevant": ["monorail"]}
+{"id": "d15", "kind": "fact", "query": "日本餐厅要给小费吗", "relevant": ["tipping"]}
+{"id": "d16", "kind": "fact", "query": "居酒屋的お通し能拒绝吗", "relevant": ["izakaya"]}
+{"id": "d17", "kind": "fact", "query": "免税购物要满多少日元", "relevant": ["tax-free"]}
+{"id": "d18", "kind": "fact", "query": "有纹身能去钱汤吗", "relevant": ["onsen-etiquette", "mannenyu"]}
+{"id": "d19", "kind": "fact", "query": "明治神宫怎么去", "relevant": ["meiji-access"]}
+{"id": "d20", "kind": "fact", "query": "江户东京博物馆周六开到几点", "relevant": ["edo-tokyo-museum"]}
+{"id": "d21", "kind": "english", "query": "Tokyo Tower ticket price for adults", "relevant": ["tower-price"]}
+{"id": "d22", "kind": "english", "query": "Is Miraikan open in January 2027", "relevant": ["miraikan-closed"]}
+{"id": "d23", "kind": "english", "query": "Shinjuku Gyoen winter closing time", "relevant": ["gyoen"]}
+{"id": "d24", "kind": "japanese", "query": "築地場外市場の定休日", "relevant": ["tsukiji-visit"]}
+{"id": "d25", "kind": "paraphrase", "query": "在东京坐出租车起步价多少", "relevant": ["taxi"]}
+{"id": "d26", "kind": "paraphrase", "query": "在东京吃素好找吗", "relevant": ["vegetarian"]}
+{"id": "d27", "kind": "paraphrase", "query": "东京报警打什么电话", "relevant": ["emergency"]}
+{"id": "d28", "kind": "paraphrase", "query": "坐轮椅逛东京方便吗", "relevant": ["accessibility", "accessible-tour"]}
+{"id": "d29", "kind": "rain", "query": "下雨天在上野能去哪", "relevant": ["tnm-hours", "science-museum"]}
+{"id": "d30", "kind": "rain", "query": "东京下雨了想带孩子去室内玩", "relevant": ["sumida-aquarium", "teamlab-planets", "science-museum"]}
+{"id": "d31", "kind": "dated", "query": "东京国立博物馆12月28日能去吗", "relevant": ["tnm-dec"], "visit": "2026-12-28"}
+{"id": "d32", "kind": "dated", "query": "SHIBUYA SKY 元旦开吗", "relevant": ["shibuya-sky-visit"], "visit": "2027-01-01"}
+{"id": "d33", "kind": "abstain", "query": "东京迪士尼门票多少钱", "relevant": []}
+{"id": "d34", "kind": "abstain", "query": "三鹰吉卜力美术馆怎么预约", "relevant": []}
+{"id": "d35", "kind": "abstain", "query": "大阪城几点开门", "relevant": []}
+{"id": "d36", "kind": "abstain", "query": "teamLab Borderless 麻布台票价", "relevant": []}

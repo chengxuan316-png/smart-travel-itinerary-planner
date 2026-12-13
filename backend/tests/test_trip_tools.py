@@ -63,8 +63,8 @@ def test_costs_without_gateway(monkeypatch):
     assert r['subtotal']==27200 and r['difference']==-1200 and r['unpriced']==['Day 1 · Temple']
 
 def test_group_museum_admission():
-    with patch.object(t,'current',return_value=True):
-        place=t.Place(poi_id=t.TNM,name='TNM',price_tier='medium')
+    with patch.object(t,'valid',return_value=True):
+        place=t.Place(poi_id='tokyo-national-museum',name='TNM',price_tier='medium')
         r=t.budget(t.Quote(days=[[place]],costs=t.Costs(adults=2)))
         assert r['subtotal']==2000 and 'Lodging' not in r['unpriced'] and r['sources']
 

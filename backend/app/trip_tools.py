@@ -8,7 +8,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 
-from app.venue_rules import DOCS, current, TNM, MORI, TOCHO, OUTDOOR
+from app.venue_rules import VENUES, valid, price, source
 
 router = APIRouter()
 JST = ZoneInfo('Asia/Tokyo')
@@ -106,6 +106,10 @@ class Costs(Strict):
     lodging_nightly: Optional[int] = Field(default=None,ge=0,le=10000000)
     limit_jpy: Optional[int] = Field(default=None,ge=0,le=1000000000)
 
+class BudgetArgs(Costs):
+    #: Only from the traveller: the assistant never supplies a rate.
+    jpy_per_cny: Optional[float] = Field(default=None,gt=1,le=1000)
+
 class Place(Strict):
     poi_id: str = Field(max_length=200)
     name: str = Field(max_length=200)
@@ -139,27 +143,16 @@ def budget(req:Quote):
             if stop.meal:
                 continue  # Covered once by the daily food allowance or the missing Food line.
             label=f'Day {index+1} · {stop.name}'
-            if stop.poi_id==TNM and current('tnm-price',visit):
-                cost=DOCS['tnm-price']['adult_jpy']
-                key='tnm-price'
-                label+=' (collection)'
-            elif stop.poi_id==MORI and current('mori-price',visit):
-                cost=3000
-                key='mori-price'
-                label+=' (upper estimate)'
-            elif stop.poi_id==TOCHO and current('tocho',visit):
-                cost=0
-                key='tocho'
-            elif stop.poi_id in OUTDOOR and 'adult_jpy' in DOCS[OUTDOOR[stop.poi_id]] and current(OUTDOOR[stop.poi_id],visit):
-                key=OUTDOOR[stop.poi_id]
-                cost=DOCS[key]['adult_jpy']
-            elif stop.price_tier=='free' and stop.poi_id not in (TNM,MORI,TOCHO):
+            cost,upper=price(stop.poi_id,'adult_jpy',visit) if valid(stop.poi_id,visit) else (None,False)
+            if cost is not None:
+                note=VENUES[stop.poi_id].get('price_label')
+                label+=(f' ({note})' if note else '')+(' (upper estimate)' if upper else '')
+                items.append(dict(label=label,count=c.adults,unit_jpy=cost))
+                sources[stop.poi_id]=source(stop.poi_id)
+            elif stop.price_tier=='free' and stop.poi_id not in VENUES:
                 continue
             else:
                 missing.append(label)
-                continue
-            items.append(dict(label=label,count=c.adults,unit_jpy=cost))
-            sources[key]={k:DOCS[key][k] for k in ('source','title','checked')}
     total=sum(item['count']*item['unit_jpy'] for item in items)
     return dict(currency='JPY',subtotal=total,items=items,unpriced=missing,
                 difference=None if c.limit_jpy is None else c.limit_jpy-total,
@@ -168,7 +161,7 @@ def budget(req:Quote):
 def require_tokyo(session):
     from app.agent.tools import ToolError
     if (session.request.city or '').split(',')[0].strip().lower() not in ('tokyo','东京','東京'):
-        raise ToolError('Only Tokyo is supported.')
+        raise ToolError('Only Tokyo is supported.', 'unsupported_city')
 
 def get_weather(session,args):
     from app.agent.tools import ToolError
@@ -186,9 +179,16 @@ def calculate_budget(session,args):
         session.plan(None)
     days=[[Place(poi_id=s.poi_id,name=s.name,price_tier=s.price_tier,meal=s.meal) for s in d.stops]
           for d in session.itinerary.day_plans]
-    result=budget(Quote(costs=args,start_date=session.request.start_date,days=days))
+    rate=getattr(args,'jpy_per_cny',None)
+    costs=Costs(**args.model_dump(exclude={'jpy_per_cny'}))
+    result=budget(Quote(costs=costs,start_date=session.request.start_date,days=days))
     for source in result['sources']:
         session.sources[source['title']]=source
+    if rate:
+        result['subtotal_cny']=round(result['subtotal']/rate)
+        result['exchange_rate']=f'1 CNY = {rate:g} JPY, as given by the traveller'
+    else:
+        result['exchange_rate']='none given: report JPY only and ask for the rate if CNY is wanted'
     return result
 
 class Preferences(Strict):

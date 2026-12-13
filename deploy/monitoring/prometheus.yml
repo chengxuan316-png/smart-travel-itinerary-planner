@@ -1,0 +1,16 @@
+# One Prometheus for both halves of a request: the planner and the LLM gateway.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: travel-api
+    static_configs:
+      - targets: ["api:8000"]
+  # The gateway run by hand on the host (./mvnw spring-boot:run, port 8080), or the
+  # `gateway` profile of this Compose file. Whichever is not running shows as down.
+  - job_name: llm-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels: {deployment: host}
+      - targets: ["gateway:8080"]
+        labels: {deployment: compose}

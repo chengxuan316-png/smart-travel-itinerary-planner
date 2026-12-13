@@ -1,0 +1,37 @@
+{"id": "h01", "kind": "fact", "query": "晴空塔售票处买票要加钱吗", "relevant": ["skytree-price"]}
+{"id": "h02", "kind": "fact", "query": "东京塔顶层观景台之旅最后入场几点", "relevant": ["tower-hours"]}
+{"id": "h03", "kind": "hard-negative", "query": "东京塔网购和现场票价一样吗", "relevant": ["tower-price"]}
+{"id": "h04", "kind": "hard-negative", "query": "晴空塔下面的水族馆", "relevant": ["sumida-aquarium", "skytree-town"]}
+{"id": "h05", "kind": "hard-negative", "query": "国立科学博物馆常设展门票", "relevant": ["science-museum"]}
+{"id": "h06", "kind": "hard-negative", "query": "北之丸的科学技术馆票价", "relevant": ["science-museum-kitanomaru"]}
+{"id": "h07", "kind": "hard-negative", "query": "歌舞伎座一幕见是什么", "relevant": ["kabukiza-visit", "kabukiza-bento"]}
+{"id": "h08", "kind": "hard-negative", "query": "歌舞伎町晚上有什么好玩", "relevant": ["kabukicho-visit", "shinjuku-night-tour"]}
+{"id": "h09", "kind": "hard-negative", "query": "新宿黄金街适合几个人去", "relevant": ["golden-gai"]}
+{"id": "h10", "kind": "hard-negative", "query": "回忆横丁吃什么", "relevant": ["omoide-visit"]}
+{"id": "h11", "kind": "fact", "query": "银座步行者天国是哪几天", "relevant": ["ginza-dori"]}
+{"id": "h12", "kind": "fact", "query": "秋叶原周日步行者天国几点", "relevant": ["akihabara-visit"]}
+{"id": "h13", "kind": "fact", "query": "浅草寺本堂冬天几点开门", "relevant": ["senso", "senso-services"]}
+{"id": "h14", "kind": "fact", "query": "神田明神怎么去", "relevant": ["kanda-visit"]}
+{"id": "h15", "kind": "fact", "query": "皇居东御苑哪天休园", "relevant": ["east-gardens"]}
+{"id": "h16", "kind": "fact", "query": "1月2日皇居新年参贺几点", "relevant": ["new-year-palace"]}
+{"id": "h17", "kind": "fact", "query": "旧岩崎邸门票", "relevant": ["kyu-iwasaki"]}
+{"id": "h18", "kind": "fact", "query": "车站储物柜大号多少钱", "relevant": ["lockers"]}
+{"id": "h19", "kind": "fact", "query": "JR东京广域周游券多少钱", "relevant": ["jr-passes"]}
+{"id": "h20", "kind": "fact", "query": "百合海鸥线一日券价格", "relevant": ["yurikamome-keikyu"]}
+{"id": "h21", "kind": "english", "query": "Can I bring food to the Shibuya Sky rooftop", "relevant": ["shibuya-sky-rules"]}
+{"id": "h22", "kind": "english", "query": "Tsukiji Outer Market best time to visit", "relevant": ["tsukiji-visit"]}
+{"id": "h23", "kind": "english", "query": "Edo-Tokyo Museum closed on Mondays?", "relevant": ["edo-tokyo-museum"]}
+{"id": "h24", "kind": "japanese", "query": "東京タワーの営業時間", "relevant": ["tower-hours"]}
+{"id": "h25", "kind": "paraphrase", "query": "带爸妈去巢鸭", "relevant": ["togenuki"]}
+{"id": "h26", "kind": "paraphrase", "query": "在东京吃拉面一碗多少钱", "relevant": ["ramen"]}
+{"id": "h27", "kind": "paraphrase", "query": "东京冬天穿什么", "relevant": ["winter-tips"]}
+{"id": "h28", "kind": "paraphrase", "query": "神社门口的鸟居要怎么过", "relevant": ["shrine-etiquette"]}
+{"id": "h29", "kind": "paraphrase", "query": "丸之内圣诞灯饰几号开始", "relevant": ["winter-lights"]}
+{"id": "h30", "kind": "rain", "query": "雨天在台场玩什么", "relevant": ["odaiba-rain"]}
+{"id": "h31", "kind": "rain", "query": "新宿下雨在哪逛", "relevant": ["subnade"]}
+{"id": "h32", "kind": "dated", "query": "国立科学博物馆2027年2月1日开吗", "relevant": ["science-museum"], "visit": "2027-02-01"}
+{"id": "h33", "kind": "dated", "query": "日本科学未来馆2027年1月7日能去吗", "relevant": ["miraikan-closed"], "visit": "2027-01-07"}
+{"id": "h34", "kind": "abstain", "query": "富士急乐园过山车票价", "relevant": []}
+{"id": "h35", "kind": "abstain", "query": "京都清水寺开放时间", "relevant": []}
+{"id": "h36", "kind": "abstain", "query": "东京迪士尼海洋几点开门", "relevant": []}
+{"id": "h37", "kind": "abstain", "query": "三丽鸥彩虹乐园门票", "relevant": []}

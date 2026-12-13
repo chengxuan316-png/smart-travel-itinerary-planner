@@ -25,7 +25,12 @@ python3 evaluation/summary.py --log "$run_dir/run.log" --audit "$run_dir/audit.j
 
 最后一步会覆盖开发集结果和报告，先保留需要比较的版本。
 
-## 检索
+## 第二轮
+
+- 助手：[agent_v2/README.md](agent_v2/README.md)，带父母五日游场景，每题 3 次，含引用数字核对和网关实际费用。
+- 检索：[retrieval/README.md](retrieval/README.md)，102 条资料上的新题集与六种配置消融。
+
+## 检索（第一轮）
 
 在本机预览里运行（不读写线上索引）：
 

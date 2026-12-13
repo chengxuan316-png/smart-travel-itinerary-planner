@@ -14,6 +14,13 @@ interface Props {
   onChange: (next: Companion[]) => void;
 }
 
+/** Tokyo's reviewed places say how much walking each takes; elsewhere this has no effect. */
+const WALKING: { label: string; value: Companion['walking'] }[] = [
+  { label: 'Any', value: null },
+  { label: 'Some', value: 'medium' },
+  { label: 'Little', value: 'low' },
+];
+
 const EMPTY: Companion = { name: '', interests: [], stops_per_day: null, must_visit: [], avoid: [] };
 
 /**
@@ -201,6 +208,24 @@ function CompanionEditor({
               </button>
             ),
           )}
+        </div>
+      </fieldset>
+
+      <fieldset className="companion-field">
+        <legend>Walking</legend>
+        <div className="companion-pace" role="radiogroup">
+          {WALKING.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              role="radio"
+              aria-checked={(draft.walking ?? null) === option.value}
+              className={(draft.walking ?? null) === option.value ? 'is-selected' : ''}
+              onClick={() => setDraft((d) => ({ ...d, walking: option.value }))}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       </fieldset>
 

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Companion, DayHours, ItineraryResponse, PlaceSummary, PlanControls } from '../types/itinerary';
 import { TRAVEL_MODES, isRoutedTravel, nluLabel } from '../types/itinerary';
+import { downloadItinerary } from '../data/downloadItinerary';
 import DayCard from './DayCard';
 import PlanSettings from './PlanSettings';
 import CompanionsPanel from './CompanionsPanel';
@@ -104,6 +105,9 @@ export default function ItineraryPanel({
             <span>{mode.label}</span>
           </p>
           <div className="plan-head-actions">
+            <button type="button" className="btn-small" onClick={() => downloadItinerary(itinerary)} disabled={isPlanning}>
+              Download itinerary
+            </button>
             <button type="button" className="btn-small" onClick={onAddPlace} disabled={isPlanning}>
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M8 3v10M3 8h10" />

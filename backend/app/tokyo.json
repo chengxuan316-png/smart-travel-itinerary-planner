@@ -1,82 +1,2887 @@
-[
+{
+ "version": 2,
+ "holidays": {
+  "source": "https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html",
+  "checked": "2026-12-13",
+  "dates": [
+   "2026-01-01",
+   "2026-01-12",
+   "2026-02-11",
+   "2026-02-23",
+   "2026-03-20",
+   "2026-04-29",
+   "2026-05-03",
+   "2026-05-04",
+   "2026-05-05",
+   "2026-05-06",
+   "2026-07-20",
+   "2026-08-11",
+   "2026-09-21",
+   "2026-09-22",
+   "2026-09-23",
+   "2026-10-12",
+   "2026-11-03",
+   "2026-11-23",
+   "2027-01-01",
+   "2027-01-11",
+   "2027-02-11",
+   "2027-02-23",
+   "2027-03-21",
+   "2027-03-22",
+   "2027-04-29",
+   "2027-05-03",
+   "2027-05-04",
+   "2027-05-05",
+   "2027-07-19",
+   "2027-08-11",
+   "2027-09-20",
+   "2027-09-23",
+   "2027-10-11",
+   "2027-11-03",
+   "2027-11-23"
+  ],
+  "through": "2027-12-31"
+ },
+ "query_synonyms": {
+  "price": [
+   "票价",
+   "门票",
+   "多少钱",
+   "价格",
+   "费用",
+   "price",
+   "ticket",
+   "admission",
+   "fee",
+   "cost"
+  ],
+  "hours": [
+   "开放时间",
+   "营业时间",
+   "几点",
+   "开门",
+   "关门",
+   "闭馆",
+   "hours",
+   "open",
+   "close"
+  ],
+  "booking": [
+   "预约",
+   "订票",
+   "提前",
+   "booking",
+   "reserve",
+   "advance"
+  ]
+ },
+ "indoor_intent": [
+  "下雨",
+  "雨天",
+  "室内",
+  "避雨",
+  "rain",
+  "rainy",
+  "indoor"
+ ],
+ "venues": {
+  "tokyo-national-museum": {
+   "title": "东京国立博物馆",
+   "aliases": [
+    "东京国立博物馆",
+    "東京国立博物館",
+    "国立博物馆",
+    "东博",
+    "Tokyo National Museum",
+    "TNM"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:30",
+     "close": "20:00",
+     "weekdays": [
+      4,
+      5
+     ]
+    },
+    {
+     "open": "09:30",
+     "close": "20:00",
+     "weekdays": [
+      6
+     ],
+     "before_holiday": true
+    },
+    {
+     "open": "09:30",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "weekly_closed": [
+    0
+   ],
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-15",
+      "2026-12-15"
+     ],
+     "status": "closed"
+    },
+    {
+     "dates": [
+      "2026-12-22",
+      "2026-12-25"
+     ],
+     "status": "partial"
+    },
+    {
+     "dates": [
+      "2026-12-26",
+      "2026-12-31"
+     ],
+     "status": "closed"
+    },
+    {
+     "dates": [
+      "2027-01-01",
+      "2027-01-01"
+     ],
+     "hours": "12:00-20:00"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 1000,
+    "university_jpy": 500,
+    "under18_jpy": 0
+   },
+   "source": "https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13",
+   "price_label": "collection",
+   "holiday_shift": true
+  },
+  "mori-art-museum": {
+   "title": "森美术馆",
+   "aliases": [
+    "森美术馆",
+    "森美術館",
+    "Mori Art Museum",
+    "森万里子",
+    "森萬里子",
+    "Mariko Mori"
+   ],
+   "indoor": true,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "10:00",
+     "close": "17:00",
+     "weekdays": [
+      1
+     ]
+    },
+    {
+     "open": "10:00",
+     "close": "22:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "exceptions": [
+    {
+     "dates": [
+      "2027-02-23",
+      "2027-02-23"
+     ],
+     "hours": "10:00-22:00"
+    }
+   ],
+   "prices": {
+    "adult_jpy": {
+     "weekday": 2800,
+     "weekend_holiday": 3000
+    },
+    "adult_online_jpy": {
+     "weekday": 2600,
+     "weekend_holiday": 2800
+    }
+   },
+   "source": "https://www.mori.art.museum/en/exhibitions/marikomori/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-29"
+  },
+  "tocho-observatory": {
+   "title": "东京都厅展望室",
+   "aliases": [
+    "东京都厅",
+    "都厅",
+    "都庁",
+    "Tokyo Metropolitan Government",
+    "Tocho"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "09:30",
+     "close": "22:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-28",
+      "2027-01-04"
+     ],
+     "status": "unverified"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/spot/74/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  "yodobashi-akiba": {
+   "title": "友都八喜 Akiba",
+   "aliases": [
+    "友都八喜",
+    "ヨドバシ",
+    "Yodobashi",
+    "Yodobashi Akiba",
+    "Yodobashi Camera"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:30",
+     "close": "22:00"
+    }
+   ],
+   "last_entry_min": 0,
+   "source": "https://www.yodobashi.com/ec/store/map/0018/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  "ueno-zoo": {
+   "title": "上野动物园",
+   "aliases": [
+    "上野动物园",
+    "上野動物園",
+    "Ueno Zoo"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors"
+   ],
+   "walking": "high",
+   "hours": [
+    {
+     "open": "09:30",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 60,
+   "weekly_closed": [
+    0
+   ],
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-29",
+      "2027-01-01"
+     ],
+     "status": "closed"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 600,
+    "senior_jpy": 300
+   },
+   "source": "https://www.tokyo-zoo.net/en/ueno/visitor-info/tickets/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13",
+   "holiday_shift": true
+  },
+  "shinjuku-gyoen": {
+   "title": "新宿御苑",
+   "aliases": [
+    "新宿御苑",
+    "Shinjuku Gyoen"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "16:30",
+     "season": [
+      "10-01",
+      "03-14"
+     ]
+    }
+   ],
+   "last_entry_min": 30,
+   "weekly_closed": [
+    0
+   ],
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-29",
+      "2027-01-03"
+     ],
+     "status": "closed"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 500
+   },
+   "source": "https://policies.env.go.jp/national-garden/shinjukugyoen/english/guide/information/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13",
+   "holiday_shift": true
+  },
+  "hamarikyu-gardens": {
+   "title": "滨离宫恩赐庭园",
+   "aliases": [
+    "滨离宫",
+    "浜離宮",
+    "Hamarikyu",
+    "Hama-rikyu",
+    "Hama Rikyu"
+   ],
+   "indoor": false,
+   "audience": [
+    "seniors",
+    "couples"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-29",
+      "2027-01-01"
+     ],
+     "status": "closed"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 300,
+    "senior_jpy": 150
+   },
+   "source": "https://www.tokyo-park.or.jp/park/hama-rikyu/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  "meiji-shrine": {
+   "title": "明治神宫",
+   "aliases": [
+    "明治神宫",
+    "明治神宮",
+    "Meiji Jingu",
+    "Meiji Shrine"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "06:40",
+     "close": "16:00",
+     "season": [
+      "12-01",
+      "12-31"
+     ]
+    },
+    {
+     "open": "06:40",
+     "close": "16:20",
+     "season": [
+      "01-01",
+      "01-31"
+     ]
+    }
+   ],
+   "last_entry_min": 0,
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-31",
+      "2027-01-03"
+     ],
+     "status": "unverified"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.meijijingu.or.jp/en/opening/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  "senso-ji": {
+   "title": "浅草寺",
+   "aliases": [
+    "浅草寺",
+    "Senso-ji",
+    "Sensoji",
+    "Senso ji"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "06:30",
+     "close": "17:00",
+     "season": [
+      "10-01",
+      "03-31"
+     ]
+    },
+    {
+     "open": "06:00",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 0,
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.senso-ji.jp/visit/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13",
+   "related": [
+    "nakamise-street"
+   ]
+  },
+  "yoyogi-park": {
+   "title": "代代木公园",
+   "aliases": [
+    "代代木公园",
+    "代々木公園",
+    "Yoyogi Park"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "couples",
+    "solo"
+   ],
+   "walking": "high",
+   "hours": null,
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/spot/21/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  "tokyo-skytree": {
+   "title": "东京晴空塔",
+   "aliases": [
+    "东京晴空塔",
+    "晴空塔",
+    "天空树",
+    "スカイツリー",
+    "Tokyo Skytree",
+    "Skytree"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "22:00",
+     "weekdays": [
+      5,
+      6
+     ]
+    },
+    {
+     "open": "09:00",
+     "close": "22:00",
+     "holiday": true
+    },
+    {
+     "open": "10:00",
+     "close": "22:00"
+    }
+   ],
+   "last_entry_min": 60,
+   "prices": {
+    "adult_jpy": 1800
+   },
+   "price_label": "Tembo Deck, from",
+   "source": "https://www.gotokyo.org/en/spot/6/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13",
+   "related": [
+    "sumida-aquarium"
+   ]
+  },
+  "kabuki-za": {
+   "title": "歌舞伎座",
+   "aliases": [
+    "歌舞伎座",
+    "歌舞伎",
+    "Kabukiza",
+    "Kabuki-za",
+    "Kabuki"
+   ],
+   "indoor": true,
+   "audience": [
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/29/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "roppongi-hills": {
+   "title": "六本木之丘 · 东京城市观景台",
+   "aliases": [
+    "六本木之丘",
+    "六本木ヒルズ",
+    "Roppongi Hills",
+    "Tokyo City View",
+    "东京城市观景台",
+    "Mori Tower",
+    "森大厦"
+   ],
+   "indoor": true,
+   "audience": [
+    "couples",
+    "solo",
+    "family"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/81/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13",
+   "related": [
+    "mori-art-museum"
+   ]
+  },
+  "kanda-myojin-shrine": {
+   "title": "神田明神",
+   "aliases": [
+    "神田明神",
+    "神田神社",
+    "Kanda Myojin",
+    "Kanda Shrine"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/spot/17/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "tokyo-tower": {
+   "title": "东京塔",
+   "aliases": [
+    "东京塔",
+    "東京タワー",
+    "Tokyo Tower"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "23:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "prices": {
+    "adult_jpy": 1500,
+    "high_school_jpy": 1200,
+    "child_jpy": 900
+   },
+   "price_label": "Main Deck",
+   "source": "https://www.tokyotower.co.jp/fee/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "shibuya-sky": {
+   "title": "SHIBUYA SKY",
+   "aliases": [
+    "SHIBUYA SKY",
+    "Shibuya Sky",
+    "涩谷天空",
+    "澀谷SKY",
+    "渋谷スカイ",
+    "涩谷观景台"
+   ],
+   "indoor": false,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "10:00",
+     "close": "22:30"
+    }
+   ],
+   "last_entry_min": 70,
+   "exceptions": [
+    {
+     "dates": [
+      "2027-01-01",
+      "2027-01-01"
+     ],
+     "status": "closed"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 3400
+   },
+   "price_label": "online from 15:00; 2700 before 15:00",
+   "source": "https://www.gotokyo.org/en/spot/1749/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "ameyoko-market": {
+   "title": "阿美横商店街",
+   "aliases": [
+    "阿美横",
+    "阿美橫",
+    "アメ横",
+    "Ameyoko",
+    "Ameya Yokocho"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/71/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "ginza-department-store": {
+   "title": "银座三越",
+   "aliases": [
+    "银座三越",
+    "銀座三越",
+    "三越",
+    "Ginza Mitsukoshi",
+    "Mitsukoshi"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/678/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "shibuya-crossing": {
+   "title": "涩谷十字路口",
+   "aliases": [
+    "涩谷十字路口",
+    "澀谷十字路口",
+    "全向十字路口",
+    "渋谷スクランブル交差点",
+    "Shibuya Crossing",
+    "Scramble Crossing"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "00:00",
+     "close": "24:00"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/spot/78/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "akihabara-electric-town": {
+   "title": "秋叶原电器街",
+   "aliases": [
+    "秋叶原电器街",
+    "秋葉原電気街",
+    "电器街",
+    "Akihabara Electric Town",
+    "Electric Town",
+    "秋叶原",
+    "秋葉原",
+    "Akihabara"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/55/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13",
+   "related": [
+    "yodobashi-akiba"
+   ]
+  },
+  "national-museum-nature-science": {
+   "title": "国立科学博物馆",
+   "aliases": [
+    "国立科学博物馆",
+    "国立科学博物館",
+    "科博",
+    "National Museum of Nature and Science"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "weekly_closed": [
+    0
+   ],
+   "exceptions": [
+    {
+     "dates": [
+      "2026-12-28",
+      "2027-01-01"
+     ],
+     "status": "unverified"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 630
+   },
+   "source": "https://www.gotokyo.org/en/spot/140/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "sumida-aquarium": {
+   "title": "墨田水族馆",
+   "aliases": [
+    "墨田水族馆",
+    "すみだ水族館",
+    "Sumida Aquarium"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "couples"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/67/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "teamlab-planets": {
+   "title": "teamLab Planets",
+   "aliases": [
+    "teamLab Planets",
+    "teamlab planets",
+    "チームラボプラネッツ",
+    "teamLab 丰洲",
+    "teamLab豐洲"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/story/guide/rainy-day-activities/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "tsukiji-outer-market": {
+   "title": "筑地场外市场",
+   "aliases": [
+    "筑地场外市场",
+    "筑地市场",
+    "築地場外市場",
+    "筑地",
+    "築地",
+    "Tsukiji Outer Market",
+    "Tsukiji"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "couples",
+    "solo",
+    "seniors"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "13:00",
+     "weekdays": [
+      0,
+      1,
+      3,
+      4,
+      5
+     ]
+    }
+   ],
+   "weekly_closed": [
+    2,
+    6
+   ],
+   "holiday_closed": true,
+   "source": "https://www.gotokyo.org/en/spot/65/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "miraikan": {
+   "title": "日本科学未来馆",
+   "aliases": [
+    "日本科学未来馆",
+    "日本科学未来館",
+    "未来馆",
+    "Miraikan"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "10:00",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "weekly_closed": [
+    1
+   ],
+   "holiday_shift": true,
+   "exceptions": [
+    {
+     "dates": [
+      "2026-10-01",
+      "2027-03-13"
+     ],
+     "status": "closed"
+    }
+   ],
+   "source": "https://www.gotokyo.org/en/spot/5/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "golden-gai": {
+   "title": "新宿黄金街",
+   "aliases": [
+    "黄金街",
+    "ゴールデン街",
+    "Golden Gai",
+    "Golden-Gai"
+   ],
+   "indoor": false,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/62/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "imperial-palace-east-gardens": {
+   "title": "皇居东御苑",
+   "aliases": [
+    "皇居东御苑",
+    "皇居東御苑",
+    "东御苑",
+    "East Gardens",
+    "Imperial Palace East Gardens",
+    "皇居",
+    "Imperial Palace"
+   ],
+   "indoor": false,
+   "audience": [
+    "seniors",
+    "couples",
+    "solo",
+    "family"
+   ],
+   "walking": "medium",
+   "hours": null,
+   "weekly_closed": [
+    0,
+    4
+   ],
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/story/guide/a-noble-look-at-tokyos-imperial-palace-a-guide-to-the-royal-residence/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "ueno-park": {
+   "title": "上野恩赐公园",
+   "aliases": [
+    "上野恩赐公园",
+    "上野公园",
+    "上野恩賜公園",
+    "上野公園",
+    "Ueno Park"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "05:00",
+     "close": "23:00"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/spot/542/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13",
+   "related": [
+    "ueno-zoo",
+    "tokyo-national-museum",
+    "national-museum-nature-science"
+   ]
+  },
+  "nakamise-street": {
+   "title": "仲见世商店街",
+   "aliases": [
+    "仲见世",
+    "仲見世",
+    "Nakamise",
+    "雷门",
+    "雷門",
+    "Kaminarimon"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/story/walks-and-tours/best-of-tokyo/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "takeshita-street": {
+   "title": "竹下通",
+   "aliases": [
+    "竹下通",
+    "竹下通り",
+    "Takeshita Street",
+    "Takeshita"
+   ],
+   "indoor": false,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/destinations/western-tokyo/harajuku/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "kabukicho": {
+   "title": "歌舞伎町",
+   "aliases": [
+    "歌舞伎町",
+    "Kabukicho"
+   ],
+   "indoor": false,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/story/walks-and-tours/shinjuku/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "omoide-yokocho": {
+   "title": "回忆横丁",
+   "aliases": [
+    "回忆横丁",
+    "思い出横丁",
+    "Omoide Yokocho",
+    "Memory Lane"
+   ],
+   "indoor": false,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/english/agent/citypromotion/mailnewsletter/mn_64.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "ginza-crossing": {
+   "title": "银座四丁目十字路口",
+   "aliases": [
+    "银座四丁目",
+    "銀座四丁目",
+    "Ginza Crossing",
+    "银座通",
+    "銀座通り",
+    "Ginza Dori"
+   ],
+   "indoor": false,
+   "audience": [
+    "family",
+    "seniors",
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "00:00",
+     "close": "24:00"
+    }
+   ],
+   "prices": {
+    "adult_jpy": 0
+   },
+   "source": "https://www.gotokyo.org/en/spot/43/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13",
+   "related": [
+    "ginza-department-store"
+   ]
+  },
+  "edo-tokyo-museum": {
+   "title": "江户东京博物馆",
+   "aliases": [
+    "江户东京博物馆",
+    "江戸東京博物館",
+    "Edo-Tokyo Museum"
+   ],
+   "indoor": true,
+   "audience": [
+    "family",
+    "seniors",
+    "solo"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:30",
+     "close": "19:30",
+     "weekdays": [
+      5
+     ]
+    },
+    {
+     "open": "09:30",
+     "close": "17:30"
+    }
+   ],
+   "last_entry_min": 30,
+   "weekly_closed": [
+    0
+   ],
+   "holiday_shift": true,
+   "source": "https://www.gotokyo.org/en/spot/1745/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "kyu-shiba-rikyu": {
+   "title": "旧芝离宫恩赐庭园",
+   "aliases": [
+    "旧芝离宫",
+    "旧芝離宮",
+    "Kyu-Shiba-rikyu"
+   ],
+   "indoor": false,
+   "audience": [
+    "seniors",
+    "couples"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "prices": {
+    "adult_jpy": 150
+   },
+   "source": "https://www.gotokyo.org/en/spot/19/index.html?PageSpeed=noscript",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "togenuki-jizo": {
+   "title": "巢鸭 · 拔刺地藏高岩寺",
+   "aliases": [
+    "拔刺地藏",
+    "とげぬき地蔵",
+    "高岩寺",
+    "巢鸭",
+    "巣鴨",
+    "Sugamo",
+    "Togenuki Jizo"
+   ],
+   "indoor": false,
+   "audience": [
+    "seniors"
+   ],
+   "walking": "low",
+   "hours": null,
+   "source": "https://www.gotokyo.org/en/spot/46/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "science-museum-kitanomaru": {
+   "title": "科学技术馆（北之丸公园）",
+   "aliases": [
+    "科学技术馆",
+    "科学技術館",
+    "Science Museum Kitanomaru",
+    "Science Museum"
+   ],
+   "indoor": true,
+   "audience": [
+    "family"
+   ],
+   "walking": "medium",
+   "hours": [
+    {
+     "open": "09:30",
+     "close": "16:50"
+    }
+   ],
+   "last_entry_min": 50,
+   "prices": {
+    "adult_jpy": 950
+   },
+   "source": "https://www.gotokyo.org/en/spot/435/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "photographic-art-museum": {
+   "title": "东京都写真美术馆",
+   "aliases": [
+    "东京都写真美术馆",
+    "東京都写真美術館",
+    "Tokyo Photographic Art Museum",
+    "TOP Museum"
+   ],
+   "indoor": true,
+   "audience": [
+    "couples",
+    "solo"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "10:00",
+     "close": "20:00",
+     "weekdays": [
+      3,
+      4
+     ]
+    },
+    {
+     "open": "10:00",
+     "close": "18:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "weekly_closed": [
+    0
+   ],
+   "holiday_shift": true,
+   "source": "https://www.gotokyo.org/en/spot/1744/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  "kyu-iwasaki-tei": {
+   "title": "旧岩崎邸庭园",
+   "aliases": [
+    "旧岩崎邸",
+    "旧岩崎邸庭園",
+    "Kyu-Iwasaki-tei"
+   ],
+   "indoor": false,
+   "audience": [
+    "seniors",
+    "couples"
+   ],
+   "walking": "low",
+   "hours": [
+    {
+     "open": "09:00",
+     "close": "17:00"
+    }
+   ],
+   "last_entry_min": 30,
+   "prices": {
+    "adult_jpy": 400
+   },
+   "source": "https://www.gotokyo.org/en/spot/420/index.html?PageSpeed=noscript",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  }
+ },
+ "docs": [
   {
-    "id":"tnm-hours","place":"tokyo-national-museum","title":"东京国立博物馆 · 开放时间",
-    "terms":"Tokyo National Museum Ueno 上野 东博 休馆 闭馆 周一 Monday hours 雨天 室内 rain indoor galleries",
-    "fact":"上野的室内展厅可作为雨天备选。通常 09:30–17:00，周五、周六及次日为节假日周一的周日延至 20:00，闭馆前 30 分钟停止入场。通常周一休馆，周一遇节假日则次日休馆。特展和临时安排另查。",
-    "source":"https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
-    "checked":"2026-12-13","expires":"2027-01-13"
+   "id": "tnm-hours",
+   "place": "tokyo-national-museum",
+   "title": "东京国立博物馆 · 开放时间",
+   "terms": "Tokyo National Museum Ueno 上野 东博 休馆 闭馆 周一 Monday hours 雨天 室内 rain indoor galleries",
+   "fact": "上野的室内展厅可作为雨天备选。通常 09:30–17:00，周五、周六及次日为节假日周一的周日延至 20:00，闭馆前 30 分钟停止入场。通常周一休馆，周一遇节假日则次日休馆。特展和临时安排另查。",
+   "source": "https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
   },
   {
-    "id":"tnm-dec","place":"tokyo-national-museum","title":"东京国立博物馆 · 2026 年末",
-    "terms":"Tokyo National Museum Ueno 上野 东博 December 12月 休馆 闭馆 年底 维护 closure",
-    "fact":"2026 年 12 月 15 日检修闭馆。12 月 22–25 日仅法隆寺宝物馆和黑田纪念馆开放。12 月 26–31 日全馆闭馆。",
-    "closed":[["2026-12-15","2026-12-15"],["2026-12-26","2026-12-31"]],
-    "partial":[["2026-12-22","2026-12-25"]],
-    "source":"https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
-    "checked":"2026-12-13","expires":"2027-01-01"
+   "id": "tnm-dec",
+   "place": "tokyo-national-museum",
+   "title": "东京国立博物馆 · 2026 年末",
+   "terms": "Tokyo National Museum Ueno 上野 东博 December 12月 休馆 闭馆 年底 维护 closure",
+   "fact": "2026 年 12 月 15 日检修闭馆。12 月 22–25 日仅法隆寺宝物馆和黑田纪念馆开放。12 月 26–31 日全馆闭馆。",
+   "source": "https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+   "checked": "2026-12-13",
+   "expires": "2027-01-01",
+   "dates": [
+    "2026-12-15",
+    "2026-12-31"
+   ]
   },
   {
-    "id":"tnm-price","place":"tokyo-national-museum","title":"东京国立博物馆 · 常设展门票",
-    "terms":"Tokyo National Museum Ueno 上野 东博 tickets admission price fee children 家庭 亲子 票价 多少钱 学生 优惠",
-    "fact":"常设展成人 1000 日元，大学生 500 日元。未满 18 岁者可凭年龄证明免费入场。特展票可在当日参观常设展。网上购买的常设展票自购买日起两个月内有效。",
-    "adult_jpy":1000,"university_jpy":500,
-    "source":"https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
-    "checked":"2026-12-13","expires":"2027-01-13"
+   "id": "tnm-price",
+   "place": "tokyo-national-museum",
+   "title": "东京国立博物馆 · 常设展门票",
+   "terms": "Tokyo National Museum Ueno 上野 东博 tickets admission price fee children 家庭 亲子 票价 多少钱 学生 优惠",
+   "fact": "常设展成人 1000 日元，大学生 500 日元。未满 18 岁者可凭年龄证明免费入场。特展票可在当日参观常设展。网上购买的常设展票自购买日起两个月内有效。",
+   "source": "https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
   },
   {
-    "id":"mori","place":"mori-art-museum","title":"森美术馆 · 六本木室内展览",
-    "terms":"Mori Art Museum Roppongi rainy indoor rain Tuesday hours 下雨 雨天 情侣 晚上 夜间 周二 闭馆 开放",
-    "fact":"六本木森大厦 53 层的森美术馆可作雨天室内备选。森万里子展至 2027 年 3 月 28 日，通常 10:00–22:00，周二 17:00 闭馆，2027 年 2 月 23 日例外延至 22:00。最后入场为闭馆前 30 分钟。",
-    "source":"https://www.mori.art.museum/en/news/2026/12/9192/index.html",
-    "checked":"2026-12-13","expires":"2027-03-29"
+   "id": "mori",
+   "place": "mori-art-museum",
+   "title": "森美术馆 · 六本木室内展览",
+   "terms": "Mori Art Museum Roppongi rainy indoor rain Tuesday hours 下雨 雨天 情侣 晚上 夜间 周二 闭馆 开放",
+   "fact": "六本木森大厦 53 层的森美术馆可作雨天室内备选。森万里子展至 2027 年 3 月 28 日，通常 10:00–22:00，周二 17:00 闭馆，2027 年 2 月 23 日例外延至 22:00。最后入场为闭馆前 30 分钟。",
+   "source": "https://www.mori.art.museum/en/news/2026/12/9192/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-29"
   },
   {
-    "id":"subway","place":null,"title":"Tokyo Subway Ticket · 东京地铁通票",
-    "terms":"Tokyo Metro Toei JR metro pass subway ticket 都营 交通 地铁券 通票 一日券 票价 多少钱 24小时 48小时 72小时",
-    "fact":"有效期从开始乘车起算，覆盖东京 Metro 和都营地铁全线，不涵盖 JR。24、48、72 小时票成人依次 1000、1500、2000 日元，儿童依次 500、750、1000 日元。",
-    "adult_jpy_by_hours":{"24":1000,"48":1500,"72":2000},
-    "source":"https://www.tokyometro.jp/en/ticket/travel/index.html",
-    "checked":"2026-12-13","expires":"2027-01-13"
+   "id": "subway",
+   "place": null,
+   "title": "Tokyo Subway Ticket · 东京地铁通票",
+   "terms": "Tokyo Metro Toei JR metro pass subway ticket 都营 交通 地铁券 通票 一日券 票价 多少钱 24小时 48小时 72小时",
+   "fact": "有效期从开始乘车起算，覆盖东京 Metro 和都营地铁全线，不涵盖 JR。24、48、72 小时票成人依次 1000、1500、2000 日元，儿童依次 500、750、1000 日元。",
+   "source": "https://www.tokyometro.jp/en/ticket/travel/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13",
+   "aliases": [
+    "地铁",
+    "地鐵",
+    "通票",
+    "都营",
+    "都営",
+    "Tokyo Metro",
+    "Toei",
+    "subway",
+    "metro pass",
+    "Tokyo Subway Ticket",
+    "东京地铁通票",
+    "地铁通票",
+    "72小时券",
+    "48小时券"
+   ]
   },
   {
-    "id":"skytree","place":"tokyo-skytree","title":"东京晴空塔 · 展望台预约",
-    "terms":"Tokyo Skytree 天空树 晴空塔 订票 预约 提前 买票 booking reserve advance tickets",
-    "fact":"普通展望台及展望回廊票通常在参观月份前两个月的 1 日开售。Enjoy Pack 在前一个月的 1 日开售，最晚前一天购买。特别营业日另查，实时库存未知。",
-    "source":"https://official-ticket.tokyo-skytree.jp/en/faq",
-    "checked":"2026-12-13","expires":"2027-01-13"
+   "id": "skytree",
+   "place": "tokyo-skytree",
+   "title": "东京晴空塔 · 展望台预约",
+   "terms": "Tokyo Skytree 天空树 晴空塔 订票 预约 提前 买票 booking reserve advance tickets",
+   "fact": "普通展望台及展望回廊票通常在参观月份前两个月的 1 日开售。Enjoy Pack 在前一个月的 1 日开售，最晚前一天购买。特别营业日另查，实时库存未知。",
+   "source": "https://official-ticket.tokyo-skytree.jp/en/faq",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
   },
   {
-    "id":"garden","place":null,"title":"东京国立博物馆 · Garden Terrace 咖啡厅",
-    "terms":"Hotel Okura Cafe Garden Terrace 上野 餐厅 咖啡 午餐 菜单 人均 价格 lunch sandwich",
-    "fact":"馆方 2025 年菜单列有当日三明治 1320 日元、咖啡 630 日元。按这两项估算每人 1950 日元，仅作历史预算参考，当前售价未确认。",
-    "source":"https://www.tnm.jp/common/fckeditor/editor/filemanager/connectors/php/transfer.php?file=%2FAccess%2FRestaulant%2Fuid000360_47617264656E546572726163655F6D656E755F32303235303432312E706466#page=2",
-    "checked":"2026-12-13","expires":"2027-01-01"
+   "id": "garden",
+   "place": null,
+   "title": "东京国立博物馆 · Garden Terrace 咖啡厅",
+   "terms": "Hotel Okura Cafe Garden Terrace 上野 餐厅 咖啡 午餐 菜单 人均 价格 lunch sandwich",
+   "fact": "馆方 2025 年菜单列有当日三明治 1320 日元、咖啡 630 日元。按这两项估算每人 1950 日元，仅作历史预算参考，当前售价未确认。",
+   "source": "https://www.tnm.jp/common/fckeditor/editor/filemanager/connectors/php/transfer.php?file=%2FAccess%2FRestaulant%2Fuid000360_47617264656E546572726163655F6D656E755F32303235303432312E706466#page=2",
+   "checked": "2026-12-13",
+   "expires": "2027-01-01",
+   "aliases": [
+    "Garden Terrace",
+    "Hotel Okura",
+    "上野咖啡",
+    "博物馆咖啡",
+    "博物馆午餐",
+    "博物馆餐厅"
+   ],
+   "related": [
+    "tokyo-national-museum"
+   ]
   },
   {
-    "id":"akiba","place":"yodobashi-akiba","title":"秋叶原 · 友都八喜 Akiba",
-    "terms":"Yodobashi Akiba Akihabara 秋叶原 秋葉原 ヨドバシ 购物 室内 雨天 indoor rain shopping",
-    "fact":"从 JR 秋叶原站步行约 1 分钟，可在店内逛数码商品。通常营业时间 09:30–22:00。适合作为雨天购物备选。",
-    "source":"https://www.yodobashi.com/ec/store/map/0018/",
-    "checked":"2026-12-13","expires":"2027-01-13"
+   "id": "akiba",
+   "place": "yodobashi-akiba",
+   "title": "秋叶原 · 友都八喜 Akiba",
+   "terms": "Yodobashi Akiba Akihabara 秋叶原 秋葉原 ヨドバシ 购物 室内 雨天 indoor rain shopping",
+   "fact": "从 JR 秋叶原站步行约 1 分钟，可在店内逛数码商品。通常营业时间 09:30–22:00。适合作为雨天购物备选。",
+   "source": "https://www.yodobashi.com/ec/store/map/0018/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13",
+   "related": [
+    "akihabara-electric-town"
+   ]
   },
   {
-    "id":"tocho","place":"tocho-observatory","title":"东京 · 东京都厅展望室",
-    "terms":"Tokyo Metropolitan Government Observatory Shinjuku 都厅 展望台 新宿 亲子 免费 室内 雨天 indoor rain",
-    "fact":"都厅前站 A4 出口步行约 1 分钟。免费展望室通常 09:30–22:00，最后入场为闭馆前 30 分钟。南厅通常每月第一、第三个周二休，北厅第二、第四个周一休。年末年初和检修日需另查，雨天视野可能受限。",
-    "source":"https://www.gotokyo.org/en/spot/74/index.html",
-    "checked":"2026-12-13","expires":"2027-01-13"
+   "id": "tocho",
+   "place": "tocho-observatory",
+   "title": "东京 · 东京都厅展望室",
+   "terms": "Tokyo Metropolitan Government Observatory Shinjuku 都厅 展望台 新宿 亲子 免费 室内 雨天 indoor rain",
+   "fact": "都厅前站 A4 出口步行约 1 分钟。免费展望室通常 09:30–22:00，最后入场为闭馆前 30 分钟。南厅通常每月第一、第三个周二休，北厅第二、第四个周一休。年末年初和检修日需另查，雨天视野可能受限。",
+   "source": "https://www.gotokyo.org/en/spot/74/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
   },
   {
-    "id":"mori-price","place":"mori-art-museum","title":"森美术馆 · 森万里子展票价",
-    "terms":"Mori Art Museum 六本木 Mariko Mori tickets 门票 价格 预约 现场购票",
-    "fact":"截至 2027 年 3 月 28 日，普通工作日成人现场票 2800 日元，网购 2600 日元。周末和节假日成人现场票 3000 日元，网购 2800 日元。仅余票时可现场购买。年末特殊票价另查。",
-    "source":"https://www.mori.art.museum/en/exhibitions/marikomori/index.html",
-    "checked":"2026-12-13","expires":"2027-03-29"
+   "id": "mori-price",
+   "place": "mori-art-museum",
+   "title": "森美术馆 · 森万里子展票价",
+   "terms": "Mori Art Museum 六本木 Mariko Mori tickets 门票 价格 预约 现场购票",
+   "fact": "截至 2027 年 3 月 28 日，普通工作日成人现场票 2800 日元，网购 2600 日元。周末和节假日成人现场票 3000 日元，网购 2800 日元。仅余票时可现场购买。年末特殊票价另查。",
+   "source": "https://www.mori.art.museum/en/exhibitions/marikomori/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-29"
   },
-  {"id": "zoo", "place": "ueno-zoo", "title": "上野动物园 · 亲子参观", "terms": "Ueno zoo 动物园 门票 时间 亲子 last entry admission children", "fact": "通常 09:30–17:00，16:00 停止入园售票，部分动物更早回舍。一般周一休园，遇节假日顺延，另有例外。12 月 29 日至 1 月 1 日休园。成人普通票 600 日元，65 岁以上 300 日元。", "source": "https://www.tokyo-zoo.net/en/ueno/visitor-info/tickets/index.html", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 600},
-  {"id": "gyoen", "place": "shinjuku-gyoen", "title": "新宿御苑 · 冬季参观", "terms": "Shinjuku Gyoen 新宿御苑 开门 门票 冬季 闭园 预约", "fact": "10 月 1 日至次年 3 月 14 日常规开放 09:00–16:30，16:00 停止入园。通常周一休园，逢公共假日顺延至下个工作日。12 月 29 日至 1 月 3 日休园。成人普通票 500 日元。", "source": "https://policies.env.go.jp/national-garden/shinjukugyoen/english/guide/information/", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 500},
-  {"id": "hama", "place": "hamarikyu-gardens", "title": "滨离宫恩赐庭园 · 潮汐池", "terms": "Hamarikyu Gardens 浜離宮 滨离宫 门票 老人 开放时间 admission hours", "fact": "园内潮汐池引入东京湾海水。通常 09:00–17:00，16:30 停止入园。12 月 29 日至 1 月 1 日休园。成人普通票 300 日元，65 岁以上 150 日元。", "source": "https://www.tokyo-park.or.jp/park/hama-rikyu/index.html", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 300},
-  {"id": "meiji", "place": "meiji-shrine", "title": "明治神宫 · 内苑冬季时间", "terms": "Meiji Jingu Shrine Harajuku 明治神宫 关门 参拜 开放时间 sunset December January", "fact": "明治神宫内苑按月份调整开关门时间。12 月常规 06:40–16:00，1 月 06:40–16:20。内苑个别设施开放时间更短，年末年初特别安排另查。", "source": "https://www.meijijingu.or.jp/en/opening/", "checked": "2026-12-13", "expires": "2027-01-13"},
-  {"id": "senso", "place": "senso-ji", "title": "浅草寺 · 本堂参拜", "terms": "Senso-ji Sensoji 浅草寺 雷门 本堂 开放时间 main hall morning", "fact": "本堂通常 06:00 开门，10 月至次年 3 月改为 06:30，17:00 闭堂。此时段只指本堂，不能据此推断周边商铺营业时间。", "source": "https://www.senso-ji.jp/visit/", "checked": "2026-12-13", "expires": "2027-01-13"},
-  {"id": "yoyogi", "place": "yoyogi-park", "title": "代代木公园 · 原宿散步", "terms": "Yoyogi Park 代代木公园 免费 亲子 散步 lawns outdoor picnic", "fact": "公园免费，有大草坪和运动设施。可把公园、相邻的明治神宫和表参道串成半日散步路线，雨天需考虑户外路段。", "source": "https://www.gotokyo.org/en/spot/21/", "checked": "2026-12-13", "expires": "2027-01-13", "adult_jpy": 0}
-]
+  {
+   "id": "zoo",
+   "place": "ueno-zoo",
+   "title": "上野动物园 · 亲子参观",
+   "terms": "Ueno zoo 动物园 门票 时间 亲子 last entry admission children",
+   "fact": "通常 09:30–17:00，16:00 停止入园售票，部分动物更早回舍。一般周一休园，遇节假日顺延，另有例外。12 月 29 日至 1 月 1 日休园。成人普通票 600 日元，65 岁以上 300 日元。",
+   "source": "https://www.tokyo-zoo.net/en/ueno/visitor-info/tickets/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  {
+   "id": "gyoen",
+   "place": "shinjuku-gyoen",
+   "title": "新宿御苑 · 冬季参观",
+   "terms": "Shinjuku Gyoen 新宿御苑 开门 门票 冬季 闭园 预约",
+   "fact": "10 月 1 日至次年 3 月 14 日常规开放 09:00–16:30，16:00 停止入园。通常周一休园，逢公共假日顺延至下个工作日。12 月 29 日至 1 月 3 日休园。成人普通票 500 日元。",
+   "source": "https://policies.env.go.jp/national-garden/shinjukugyoen/english/guide/information/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  {
+   "id": "hama",
+   "place": "hamarikyu-gardens",
+   "title": "滨离宫恩赐庭园 · 潮汐池",
+   "terms": "Hamarikyu Gardens 浜離宮 滨离宫 门票 老人 开放时间 admission hours",
+   "fact": "园内潮汐池引入东京湾海水。通常 09:00–17:00，16:30 停止入园。12 月 29 日至 1 月 1 日休园。成人普通票 300 日元，65 岁以上 150 日元。",
+   "source": "https://www.tokyo-park.or.jp/park/hama-rikyu/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  {
+   "id": "meiji",
+   "place": "meiji-shrine",
+   "title": "明治神宫 · 内苑冬季时间",
+   "terms": "Meiji Jingu Shrine Harajuku 明治神宫 关门 参拜 开放时间 sunset December January",
+   "fact": "明治神宫内苑按月份调整开关门时间。12 月常规 06:40–16:00，1 月 06:40–16:20。内苑个别设施开放时间更短，年末年初特别安排另查。",
+   "source": "https://www.meijijingu.or.jp/en/opening/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  {
+   "id": "senso",
+   "place": "senso-ji",
+   "title": "浅草寺 · 本堂参拜",
+   "terms": "Senso-ji Sensoji 浅草寺 雷门 本堂 开放时间 main hall morning",
+   "fact": "本堂通常 06:00 开门，10 月至次年 3 月改为 06:30，17:00 闭堂。此时段只指本堂，不能据此推断周边商铺营业时间。",
+   "source": "https://www.senso-ji.jp/visit/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  {
+   "id": "yoyogi",
+   "place": "yoyogi-park",
+   "title": "代代木公园 · 原宿散步",
+   "terms": "Yoyogi Park 代代木公园 免费 亲子 散步 lawns outdoor picnic",
+   "fact": "公园免费，有大草坪和运动设施。可把公园、相邻的明治神宫和表参道串成半日散步路线，雨天需考虑户外路段。",
+   "source": "https://www.gotokyo.org/en/spot/21/",
+   "checked": "2026-12-13",
+   "expires": "2027-01-13"
+  },
+  {
+   "id": "skytree-hours",
+   "place": "tokyo-skytree",
+   "title": "东京晴空塔 · 开放时间",
+   "terms": "Tokyo Skytree hours open close last entry 营业时间 几点 最后入场 室内 雨天 indoor",
+   "fact": "展望台周一至周五 10:00–22:00，周六、周日和节假日 9:00–22:00，随季节和时期调整；闭馆前 60 分钟停止入场；全年无休。天望甲板在 350 米，天望回廊在 450 米，到天望甲板的电梯约 50 秒。",
+   "source": "https://www.gotokyo.org/en/spot/6/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "skytree-price",
+   "place": "tokyo-skytree",
+   "title": "东京晴空塔 · 票价",
+   "terms": "Tokyo Skytree tickets price Tembo Deck Galleria combo 门票 票价 多少钱 儿童 counter fee",
+   "fact": "天望甲板（350 层）成人 1800 日元起、儿童（6–14 岁）900 日元起；天望甲板加天望回廊套票成人 3000 日元起、儿童 1500 日元起；天望回廊加购成人 1400 日元、儿童 700 日元。5 岁及以下免费。在 4 层售票处或售票机购买每张加收 500 日元，当天价格以网上预约为准。",
+   "source": "https://en.tokyo-skytree.jp/ticket/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "skytree-access",
+   "place": "tokyo-skytree",
+   "title": "东京晴空塔 · 交通与无障碍",
+   "terms": "Tokyo Skytree access station Oshiage wheelchair stroller 轮椅 婴儿车 无障碍 老人 亲子 交通",
+   "fact": "东武晴空塔线东京晴空塔站，或押上站（半藏门线、都营浅草线、东武、京成）步行约 1 分钟。设有无障碍电梯、多功能厕所、尿布台和哺乳室，可借轮椅和婴儿车。",
+   "source": "https://www.gotokyo.org/en/spot/6/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kabukiza-visit",
+   "place": "kabuki-za",
+   "title": "歌舞伎座 · 一幕见与参观",
+   "terms": "Kabukiza Kabuki-za single act ticket hitomaku 一幕见 当日票 字幕 subtitle guide 银座 东银座 室内 雨天",
+   "fact": "与东银座站（日比谷线、都营浅草线）直接相连。演出时间随剧目变化。当天另留一幕见座位，可只看一幕，适合初次观看；可租借字幕导览。木挽町广场可买歌舞伎周边。馆内有电梯、多功能厕所，可借轮椅。",
+   "source": "https://www.gotokyo.org/en/spot/29/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "roppongi-hills-visit",
+   "place": "roppongi-hills",
+   "title": "六本木之丘 · 东京城市观景台",
+   "terms": "Roppongi Hills Tokyo City View observation deck 52F Mori Tower Mt Fuji 六本木 观景台 展望 富士山 交通 无障碍",
+   "fact": "森大厦 52 层的东京城市观景台天气晴朗时可远眺富士山，53 层是森美术馆。日比谷线六本木站 1C 出口直通，大江户线六本木站 3 号出口步行约 4 分钟。各设施营业时间不同，以官网为准。可借轮椅和婴儿车。",
+   "source": "https://www.gotokyo.org/en/spot/81/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kanda-visit",
+   "place": "kanda-myojin-shrine",
+   "title": "神田明神 · 参拜",
+   "terms": "Kanda Myojin shrine Akihabara 神田明神 秋叶原 参拜 祭 Kanda Matsuri 交通",
+   "fact": "约 1300 年历史，是包括秋叶原、筑地在内 108 个町的总镇守。银座线末广町站步行约 5 分钟。全年开放，开放时间随季节变化。奇数年 5 月举行日本三大祭之一的神田祭。",
+   "source": "https://www.gotokyo.org/en/spot/17/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tower-hours",
+   "place": "tokyo-tower",
+   "title": "东京塔 · 开放时间",
+   "terms": "Tokyo Tower hours Main Deck Top Deck last entry 东京塔 营业时间 最后入场 夜景",
+   "fact": "主观景台（150 米）9:00–23:00，最后入场 22:30；顶层观景台之旅（150 米加 250 米）9:00–22:45，最后入场 22:15。",
+   "source": "https://www.tokyotower.co.jp/en/ticket/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tower-price",
+   "place": "tokyo-tower",
+   "title": "东京塔 · 票价",
+   "terms": "Tokyo Tower tickets price Main Deck Top Deck 门票 票价 多少钱 高中生 儿童",
+   "fact": "主观景台成人 1500 日元、高中生 1200 日元、中小学生 900 日元、4 岁以上幼儿 600 日元，网购与现场同价。顶层观景台之旅网购/现场：成人 3300/3500 日元、高中生 3100/3300 日元、中小学生 2100/2300 日元、幼儿 1500/1700 日元。",
+   "source": "https://www.tokyotower.co.jp/fee/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "shibuya-sky-visit",
+   "place": "shibuya-sky",
+   "title": "SHIBUYA SKY · 时间与天气",
+   "terms": "Shibuya Sky rooftop hours last admission weather closure 涩谷 天台 观景 最后入场 下雨 关闭 元旦",
+   "fact": "露天屋顶观景台，高 229 米，与涩谷站直接相连。通常 10:00–22:30，最后入场 21:20，元旦休息；恶劣天气时观景区可能关闭，也可能临时缩短营业时间。网购成人票 14:59 前 2700 日元、15:00 后 3400 日元；儿童票只在当天柜台出售，5 岁以下免费。",
+   "source": "https://www.gotokyo.org/en/spot/1749/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tower-access",
+   "place": "tokyo-tower",
+   "title": "东京塔 · 顶层观景台之旅",
+   "terms": "Tokyo Tower Top Deck Tour Diamond Tour 东京塔 顶层 夜景 情侣 亲子 室内 雨天",
+   "fact": "东京钻石之旅每天限 70 人，12:00 至 18:00 每小时一场。主观景台与顶层观景台都是室内观景空间，可作雨天备选；户外楼梯可能因当天情况关闭。",
+   "source": "https://www.tokyotower.co.jp/en/ticket/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "ameyoko-visit",
+   "place": "ameyoko-market",
+   "title": "阿美横商店街 · 逛吃",
+   "terms": "Ameyoko market Ueno Okachimachi street food seafood snacks bargains 阿美横 上野 御徒町 小吃 海鲜 便宜 购物 人均",
+   "fact": "从上野站到御徒町站约 500 米，约 500 家店铺和摊位，卖海鲜、零食、各国料理、服饰和化妆品，以便宜著称。上野站、御徒町站都可步行到达，适合在上野观光间隙顺路逛。战后黑市起家，至今保留热闹的叫卖氛围。",
+   "source": "https://www.gotokyo.org/en/spot/71/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "mitsukoshi-visit",
+   "place": "ginza-department-store",
+   "title": "银座三越 · 购物与地下美食",
+   "terms": "Ginza Mitsukoshi department store depachika duty free tax refund cosmetics 银座 三越 百货 免税 退税 地下美食 室内 雨天",
+   "fact": "银座四丁目的老牌百货，设免税店、语言礼宾服务、自有游客信息中心和退税柜台，对外国游客友好；化妆品品牌在银座最多之一，地下食品馆（デパ地下）是东京最好的之一。室内购物，可作雨天备选。",
+   "source": "https://www.gotokyo.org/en/spot/678/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "ginza-dori",
+   "place": "ginza-crossing",
+   "title": "银座通 · 步行者天国",
+   "terms": "Ginza Dori pedestrian paradise weekend 银座 步行街 周末 步行者天国 百货 和光",
+   "fact": "银座通全长约 1.2 公里，经过三越、和光等百货和奢侈品牌店。周末和公共假日道路改为步行者天国，可在街中拍照，并摆出临时座椅。",
+   "source": "https://www.gotokyo.org/en/spot/43/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "shibuya-crossing-visit",
+   "place": "shibuya-crossing",
+   "title": "涩谷十字路口",
+   "terms": "Shibuya Scramble Crossing 涩谷 十字路口 全向 拍照 免费 24小时",
+   "fact": "东京标志性路口，一次绿灯可有上千人从各个方向同时过马路，昼夜都很热闹。从涩谷站一侧出发即可体验，免费。",
+   "source": "https://www.gotokyo.org/en/spot/78/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "nakamise-visit",
+   "place": "nakamise-street",
+   "title": "仲见世商店街 · 浅草",
+   "terms": "Nakamise shopping street Asakusa Kaminarimon snacks souvenirs 仲见世 浅草 雷门 小吃 伴手礼 购物",
+   "fact": "穿过雷门通往浅草寺的参道，长约 250 米，两侧是伴手礼和点心店，周边街道还有传统工艺品、小吃和和服租赁店。",
+   "source": "https://www.gotokyo.org/en/story/walks-and-tours/best-of-tokyo/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "takeshita-visit",
+   "place": "takeshita-street",
+   "title": "竹下通 · 原宿",
+   "terms": "Takeshita Street Harajuku crepes kawaii fashion 竹下通 原宿 可丽饼 购物 年轻人",
+   "fact": "原宿站出来几步就到，是原宿最有代表性的步行街，几乎每天都很拥挤，店铺从舞台服装、朋克 T 恤到便宜的甜可丽饼都有。",
+   "source": "https://www.gotokyo.org/en/destinations/western-tokyo/harajuku/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kabukicho-visit",
+   "place": "kabukicho",
+   "title": "歌舞伎町 · 新宿夜生活",
+   "terms": "Kabukicho Shinjuku nightlife neon Godzilla 歌舞伎町 新宿 夜生活 霓虹 哥斯拉 拉面 居酒屋",
+   "fact": "新宿站步行约 9 分钟，东京最大的娱乐区之一，餐厅、酒吧、游戏中心和卡拉 OK 密集。近年增加了主题餐厅、东宝影城和带哥斯拉的 Hotel Gracery，霓虹街景适合拍照。",
+   "source": "https://www.gotokyo.org/en/story/walks-and-tours/shinjuku/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "omoide-visit",
+   "place": "omoide-yokocho",
+   "title": "回忆横丁 · 新宿西口",
+   "terms": "Omoide Yokocho Shinjuku yakitori izakaya 回忆横丁 思い出横丁 新宿 烤鸡串 居酒屋 便宜 人均",
+   "fact": "新宿站西口一侧，聚集许多小店，供应烤鸡串等便宜好吃的料理，是体验东京横丁饮酒文化的代表地之一。",
+   "source": "https://www.gotokyo.org/english/agent/citypromotion/mailnewsletter/mn_64.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "ueno-park-visit",
+   "place": "ueno-park",
+   "title": "上野恩赐公园 · 亲子",
+   "terms": "Ueno Park kids family museums pond zoo cherry blossom 上野公园 亲子 博物馆 不忍池 动物园 樱花",
+   "fact": "紧邻上野站，园内有多座博物馆、可划船的池塘、带五重塔的神社和日本最早的动物园，4 月是赏樱热点。带孩子可绕池塘看乌龟和鲤鱼，再去上野动物园或国立科学博物馆。",
+   "source": "https://www.gotokyo.org/en/see-and-do/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "suica",
+   "place": null,
+   "title": "Suica 交通卡",
+   "terms": "Suica PASMO IC card prepaid deposit refund charge top up 交通卡 西瓜卡 押金 充值 退卡 便利店 地铁 公交",
+   "aliases": [
+    "Suica",
+    "PASMO",
+    "西瓜卡",
+    "交通卡",
+    "IC卡",
+    "IC card",
+    "Welcome Suica",
+    "Suica卡",
+    "パスモ",
+    "スイカ"
+   ],
+   "fact": "预付式 IC 卡，进出闸机刷卡扣费，可乘电车、地铁、公交、单轨并在贴有标识的便利店等消费。新卡含 500 日元押金，面额 1000–10000 日元；只能用现金在售票机充值，余额上限 20000 日元。新干线、特急和绿色车厢需另买票。JR 东日本发行的卡可在其车站退卡，扣 220 日元手续费并退还押金。Welcome Suica 面向访日游客，无押金，有效期 28 天。",
+   "source": "https://www.jreast.co.jp/multi/en/pass/suica.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "metro-1day",
+   "place": null,
+   "title": "东京地铁 · 一日券",
+   "terms": "Tokyo Metro 24-hour ticket common one-day ticket Toei combination ticket 一日券 24小时 都营 地铁 通票 票价 儿童",
+   "aliases": [
+    "一日券",
+    "24小时券",
+    "Tokyo Metro 24-hour",
+    "Common One-day Ticket",
+    "Tokyo Combination Ticket",
+    "共通一日券",
+    "东京一日通票"
+   ],
+   "fact": "东京 Metro 24 小时券成人 700 日元、儿童 350 日元，只限 Metro 线，从首次使用起 24 小时有效。Metro 与都营地铁共通一日券成人 1100 日元、儿童 550 日元。东京一日通票（Tokyo Combination Ticket）成人 1720 日元、儿童 860 日元，覆盖 Metro、都营地铁、都电、都营巴士、日暮里舍人线和东京 23 区内 JR。",
+   "source": "https://www.tokyometro.jp/en/ticket/value/1day/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "nex",
+   "place": null,
+   "title": "成田特快 N'EX",
+   "terms": "Narita Express NEX airport train Tokyo Shinjuku Shibuya round trip 成田 机场 特快 往返票 东京站 新宿",
+   "aliases": [
+    "成田特快",
+    "N'EX",
+    "NEX",
+    "Narita Express",
+    "成田机场",
+    "成田空港",
+    "Narita Airport",
+    "N'EX东京往返票",
+    "成田特快往返票",
+    "成田エクスプレス"
+   ],
+   "fact": "成田机场至东京站最快 53 分钟，开往新宿方向的列车经停东京、品川、涩谷、新宿。N'EX 东京往返票 5200 日元，14 天内可乘两次，去程必须是成田往东京方向；只能在成田机场站的 JR 东日本旅行服务中心、绿色窗口或读护照的售票机领取。行李区先到先得。",
+   "source": "https://www.jreast.co.jp/multi/en/nex/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "jr-passes",
+   "place": null,
+   "title": "JR 东日本周游券",
+   "terms": "JR EAST PASS JR TOKYO Wide Pass rail pass price 周游券 JR 通票 东京广域",
+   "aliases": [
+    "JR EAST PASS",
+    "JR TOKYO Wide Pass",
+    "JR周游券",
+    "JR东日本通票",
+    "JR东京广域周游券",
+    "东京广域周游券",
+    "JR东京广域",
+    "Tokyo Wide Pass",
+    "JR東京ワイド・パス",
+    "JR东日本周游券",
+    "JR東日本パス"
+   ],
+   "fact": "JR TOKYO Wide Pass 3 天 16000 日元；JR EAST PASS 5 天 35000 日元、10 天 50000 日元，有效期内不限次数乘坐覆盖范围内的 JR 线。",
+   "source": "https://www.jreast.co.jp/multi/en/nex/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "skyliner",
+   "place": null,
+   "title": "京成 Skyliner",
+   "terms": "Keisei Skyliner Narita Ueno Nippori airport train 京成 成田 上野 日暮里 机场",
+   "aliases": [
+    "Skyliner",
+    "京成",
+    "Keisei",
+    "京成Skyliner",
+    "Keisei Skyliner",
+    "スカイライナー",
+    "京成上野"
+   ],
+   "fact": "京成 Skyliner 连接成田机场与京成上野、日暮里，官网称成田机场到京成上野最快约 41 分钟，需对号入座。票价以官网和售票页面为准，本资料未收录。",
+   "source": "https://www.keisei.co.jp/keisei/tetudou/skyliner/us/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tnm-access",
+   "place": "tokyo-national-museum",
+   "title": "东京国立博物馆 · 交通与无障碍",
+   "terms": "Tokyo National Museum access Ueno Park exit wheelchair stroller elevator 东博 上野 公园口 轮椅 婴儿车 无障碍 老人 亲子 交通",
+   "fact": "上野站公园口出站步行约 10 分钟（JR、银座线、日比谷线、京成线）。设有电梯、轮椅升降机、多功能厕所、尿布台和哺乳室，可借轮椅和婴儿车。本馆展日本美术与历史，东洋馆展亚洲美术与考古，建议早到留出一整天。",
+   "source": "https://www.gotokyo.org/en/spot/123/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "mori-visit",
+   "place": "mori-art-museum",
+   "title": "森美术馆 · 交通与套票",
+   "terms": "Mori Art Museum combination ticket Tokyo City View access wheelchair 森美术馆 套票 观景台 交通 无障碍 六本木",
+   "fact": "日比谷线六本木站 1C 出口步行约 3 分钟。展期内每天开放，通常 10:00–22:00，周二 10:00–17:00，闭馆前 30 分钟停止入场。有可同时参观森美术馆和东京城市观景台的套票；馆内有无障碍电梯、多功能厕所，可借轮椅。",
+   "source": "https://www.gotokyo.org/en/spot/37/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "akihabara-visit",
+   "place": "akihabara-electric-town",
+   "title": "秋叶原电器街 · 周日步行者天国",
+   "terms": "Akihabara Electric Town pedestrian paradise Sunday anime electronics 秋叶原 电器街 步行者天国 周日 动漫 下雨 取消",
+   "fact": "秋叶原站电器街口步行约 5 分钟。周日中央通实行步行者天国：4–9 月 13:00–18:00，10–3 月 13:00–17:00，预计下雨或大风时可能取消。可逛中央通沿街店铺和小巷里的专门店，并顺路去神田明神。",
+   "source": "https://www.gotokyo.org/en/spot/55/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "zoo-visit",
+   "place": "ueno-zoo",
+   "title": "上野动物园 · 东园与西园",
+   "terms": "Ueno Zoo east west garden animals gorilla tiger shoebill 上野动物园 东园 西园 熊猫 亲子 老人",
+   "fact": "1882 年开园的日本第一座动物园，约 300 种 2500 只动物，可看到鲸头鹳、苏门答腊虎和大猩猩等。园区分东园和西园，由桥连接，位于上野公园北侧。",
+   "source": "https://www.gotokyo.org/en/spot/41/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "hatsumode",
+   "place": null,
+   "title": "新年参拜（初诣）",
+   "terms": "hatsumode New Year shrine visit crowds January Meiji Jingu Sensoji 初诣 新年 参拜 拥挤 元旦 一月",
+   "aliases": [
+    "初诣",
+    "初詣",
+    "hatsumode",
+    "新年参拜"
+   ],
+   "related": [
+    "meiji-shrine",
+    "senso-ji"
+   ],
+   "fact": "明治神宫和浅草寺是东京最热门的两处初诣（新年参拜）地点，元旦前后人流极大，行程要预留排队时间。",
+   "source": "https://www.gotokyo.org/en/story/guide/january/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "meiji-access",
+   "place": "meiji-shrine",
+   "title": "明治神宫 · 交通",
+   "terms": "Meiji Jingu access Harajuku station forest walk 明治神宫 原宿站 森林 步行 交通 老人",
+   "fact": "位于森林中，从 JR 原宿站步行几分钟即到入口；神社为纪念明治天皇和昭宪皇太后而建，林木由全国捐献。与代代木公园相邻，可串联散步。",
+   "source": "https://www.gotokyo.org/en/see-and-do/attractions/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kabukiza-bento",
+   "place": "kabuki-za",
+   "title": "歌舞伎座 · 一幕见与幕之内便当",
+   "terms": "Kabukiza makunouchi bento single act hitomaku four hours 歌舞伎 便当 幕之内 一幕见 时长 第一次",
+   "fact": "东京是唯一全年都能看歌舞伎的城市。一个完整节目通常三到四幕，总长约四小时；主要在当天出售的一幕见席只看一幕，适合观光途中顺便体验。幕之内便当起源于江户时代的看戏文化。",
+   "source": "https://www.gourmet.gotokyo.org/article/133.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "gyoen-visit",
+   "place": "shinjuku-gyoen",
+   "title": "新宿御苑 · 交通与园规",
+   "terms": "Shinjuku Gyoen access gate alcohol prohibited picnic cherry wheelchair 新宿御苑 交通 禁止饮酒 野餐 樱花 轮椅 老人 亲子",
+   "fact": "丸之内线新宿御苑前站步行约 5 分钟，JR 新宿站南口步行约 10 分钟。园内禁止饮酒、吸烟、使用运动器材和乐器，野餐不要带酒。约 900 棵樱花树，秋有红叶和菊花展。设多功能厕所和哺乳室，可借轮椅。",
+   "source": "https://www.gotokyo.org/en/spot/75/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tocho-access",
+   "place": "tocho-observatory",
+   "title": "东京都厅展望室 · 交通与无障碍",
+   "terms": "Tocho observatory access Tochomae A4 wheelchair projection mapping night free 都厅 交通 轮椅 无障碍 光雕 夜景 免费 老人 亲子",
+   "fact": "都营大江户线都厅前站 A4 出口步行约 1 分钟。两座展望室均在 45 层，免费，9:30–22:00，21:30 前入场；年末年初休息，南展望室每月第一、第三个周二休，北展望室第二、第四个周一休，另有法定检查日。设电梯、多功能厕所，可借轮椅。入夜外墙有免费光雕秀 TOKYO Night & Light。",
+   "source": "https://www.gotokyo.org/en/spot/74/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "yoyogi-visit",
+   "place": "yoyogi-park",
+   "title": "代代木公园 · 交通与设施",
+   "terms": "Yoyogi Park access Yoyogi-koen station picnic cycling bicycle rental 代代木公园 交通 野餐 自行车 免费 亲子 情侣",
+   "fact": "千代田线代代木公园站步行约 3 分钟。全天开放，无固定开闭园时间，免费。周末很多家庭和情侣在此野餐，可租自行车骑园内自行车道。设多功能厕所和哺乳室，可借轮椅。",
+   "source": "https://www.gotokyo.org/en/spot/21/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "science-museum",
+   "place": "national-museum-nature-science",
+   "title": "国立科学博物馆 · 上野室内备选",
+   "terms": "National Museum of Nature and Science Ueno dinosaurs space kids Theater 36 科学博物馆 上野 恐龙 亲子 室内 雨天 门票",
+   "fact": "上野站公园口步行约 5 分钟。9:00–17:00，闭馆前 30 分钟停止入场，周一和年末年初休馆，6 月下旬有熏蒸休馆期。常设展成人 630 日元。有宇宙和生物展、Theater 36◯，光与电波的动手实验适合孩子。可借轮椅和婴儿车，设无障碍电梯。",
+   "source": "https://www.gotokyo.org/en/spot/140/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "hama-access",
+   "place": "hamarikyu-gardens",
+   "title": "滨离宫恩赐庭园 · 交通与优惠",
+   "terms": "Hamarikyu access gate Shiodome Shimbashi water bus Tokyo Cruise Asakusa free admission seniors wheelchair 滨离宫 交通 水上巴士 浅草 汐留 新桥 免费 老人 轮椅 抹茶 茶屋",
+   "fact": "大手门：大江户线筑地市场站或汐留站、百合海鸥线汐留站步行约 7 分钟，新桥站步行约 12 分钟；中之御门：汐留站步行约 5 分钟。可从浅草乘东京水上巴士在滨离宫码头下船。小学生及以下免费（需监护人陪同），65 岁以上 150 日元，5 月 4 日和 10 月 1 日免费开放。中岛御茶屋可喝抹茶。推婴儿车或坐轮椅建议走地面路线。",
+   "source": "https://www.tokyo-park.or.jp/park/hama-rikyu/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "monorail",
+   "place": null,
+   "title": "东京单轨电车 · 羽田机场",
+   "terms": "Tokyo Monorail Haneda airport Hamamatsucho Yamanote transfer 羽田 机场 单轨 滨松町 山手线",
+   "aliases": [
+    "东京单轨",
+    "单轨电车",
+    "Tokyo Monorail",
+    "羽田机场",
+    "羽田空港",
+    "Haneda Airport",
+    "Haneda",
+    "東京モノレール",
+    "单轨",
+    "Monorail",
+    "滨松町"
+   ],
+   "fact": "羽田机场到滨松町约 13 分钟；单轨电车与 JR 山手线平均约每 5 分钟一班，换乘方便。票价以官网为准，本资料未收录。",
+   "source": "https://www.tokyo-monorail.co.jp/english/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "accessibility",
+   "place": null,
+   "title": "东京无障碍出行",
+   "terms": "Tokyo accessibility wheelchair elevator station staff assistance stroller family seniors 无障碍 轮椅 电梯 车站 协助 婴儿车 老人 父母 腿脚不便",
+   "aliases": [
+    "无障碍",
+    "轮椅",
+    "坐轮椅",
+    "腿脚不便",
+    "行动不便",
+    "accessibility",
+    "wheelchair",
+    "barrier-free"
+   ],
+   "fact": "东京公共交通、大型车站和主要景点普遍设有无障碍设施，多数车站有电梯和无障碍厕所，但站台和通道可能拥挤狭窄；需要时可请车站工作人员协助轮椅乘客上下车。新宿高速巴士总站 3 层的东京旅游信息中心可借用轮椅和婴儿车。东京都另出有景点无障碍指南和无障碍餐厅指南。",
+   "source": "https://www.gotokyo.org/en/plan/accessibility/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "accessible-tour",
+   "place": null,
+   "title": "东京志愿导游 · 无障碍路线",
+   "terms": "accessible tour guide service volunteer wheelchair Imperial Palace route 14 无障碍 导游 志愿者 皇居 轮椅",
+   "aliases": [
+    "志愿导游",
+    "无障碍导游",
+    "Accessible Tour Guide",
+    "volunteer guide"
+   ],
+   "fact": "东京志愿导游的无障碍路线（Route 14）欢迎轮椅和婴儿车使用者，由两名志愿者陪同。1–6 月和 10–12 月 13:00 出发、约 3 小时，7–9 月 10:00 出发、约 2 小时；费用 1300 日元（每人 260 日元加两名导游 1040 日元），集合于新宿高速巴士总站 3 层游客中心，前一天 16:00 前预约。皇居东御苑周一、周五关闭。",
+   "source": "https://www.gotokyo.org/en/guide-services/imperial-palace-accessible/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "rain-tips",
+   "place": null,
+   "title": "东京雨天出行建议",
+   "terms": "rainy day Tokyo umbrella convenience store underground mall observation deck tsuyu rainy season 下雨 雨天 雨伞 便利店 地下街 梅雨 室内",
+   "aliases": [
+    "梅雨",
+    "雨伞",
+    "雨具",
+    "rainy season",
+    "umbrella"
+   ],
+   "fact": "东京下雨也能照常出门：便利店有透明塑料伞，约 500–1500 日元。想待在室内，可去东京站、新宿站、涩谷站的大型地下街，晴空塔、东京塔等观景台，美术馆，或有顶棚的居酒屋横丁。梅雨季大约在 6 月上旬到 7 月下旬，建议带折叠伞、轻便雨衣和速干鞋。",
+   "source": "https://www.gotokyo.org/cn/story/guide/rainy-day-activities/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "teamlab-planets",
+   "place": "teamlab-planets",
+   "title": "teamLab Planets（丰洲）",
+   "terms": "teamLab Planets Toyosu immersive digital art indoor rainy 丰洲 沉浸式 数字艺术 室内 雨天 情侣 亲子",
+   "fact": "丰洲的沉浸式美术馆，作品融合科技与自然、会随参观者动作变化，曾获吉尼斯认证为参观人数最多的单一艺术团体美术馆。大部分体验在室内，适合雨天。开放时间和票价请以官网为准，本资料未收录。",
+   "source": "https://www.gotokyo.org/tc/story/guide/rainy-day-activities/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "sumida-aquarium",
+   "place": "sumida-aquarium",
+   "title": "墨田水族馆 · 晴空塔城",
+   "terms": "Sumida Aquarium Skytree Town penguins fur seals jellyfish 墨田水族馆 晴空塔 企鹅 海狗 水母 亲子 室内 雨天",
+   "fact": "位于东京晴空塔城内，有日本最大级的室内开放式水池，可近距离看企鹅和海狗；水母展的椭圆形开放水槽是亮点，还有原创饮品的企鹅咖啡馆。适合雨天和亲子。开放时间和票价以官网为准，本资料未收录。",
+   "source": "https://www.gotokyo.org/en/spot/67/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "taxi",
+   "place": null,
+   "title": "东京出租车",
+   "terms": "taxi fare start meter airport fixed fare GO app 出租车 打车 起步价 机场 定额 叫车 app 老人 行李",
+   "aliases": [
+    "出租车",
+    "打车",
+    "的士",
+    "taxi",
+    "GO app",
+    "GO 打车"
+   ],
+   "fact": "东京出租车多数起步价 500 日元，按计价器收费；从成田、羽田机场出发可按目的地所在区域选定额车费。车窗标识「空車」表示空车。语言可能不通，最好准备日文写的目的地。GO 打车 App 可叫附近出租车、显示预计到达时间，可用海外手机号注册并绑定信用卡支付。",
+   "source": "https://www.gotokyo.org/en/plan/getting-around/taxis/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "yurikamome-keikyu",
+   "place": null,
+   "title": "百合海鸥线与京急一日券",
+   "terms": "Yurikamome EnjoyPass Keikyu Tokyo 1-Day Ticket Odaiba discount ticket 百合海鸥 台场 京急 一日券 票价",
+   "aliases": [
+    "百合海鸥",
+    "ゆりかもめ",
+    "Yurikamome",
+    "京急",
+    "Keikyu",
+    "百合海鸥一日券",
+    "EnjoyPass",
+    "ゆりかもめ一日乗車券",
+    "京急一日券",
+    "京急线"
+   ],
+   "fact": "百合海鸥线 EnjoyPass：一日券成人 820 日元、儿童 410 日元，24 小时券成人 900 日元、儿童 450 日元，只在网上出售。京急线东京一日券：品川站购买成人 910 日元、儿童 450 日元，横滨站购买成人 1190 日元、儿童 500 日元，在京急各站（泉岳寺站除外）出售。",
+   "source": "https://gotokyo.org/en/plan/ic-card/index.html?PageSpeed=noscript",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "senso-services",
+   "place": "senso-ji",
+   "title": "浅草寺 · 本堂法会与繁忙日",
+   "terms": "Senso-ji main hall services morning crowded New Year weekends 浅草寺 本堂 法会 早课 拥挤 元旦 周末 七五三",
+   "fact": "本堂每天早课 6:00（10 月至次年 3 月为 6:30）、10:00 和 14:00 各有法会，本堂开放 6:00–17:00（10–3 月 6:30 起）。新年、缘日、周末和公休日可能加办法会，人多时可能不受理加持；11 月 15 日七五三、4 月 13 日十三参拜是重要日子。",
+   "source": "https://www.senso-ji.jp/visit/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tsukiji-visit",
+   "place": "tsukiji-outer-market",
+   "title": "筑地场外市场 · 早餐寿司",
+   "terms": "Tsukiji Outer Market sushi breakfast tamagoyaki closed Wednesday Sunday holiday no eating while walking 筑地 场外市场 寿司 早餐 玉子烧 周三 周日 休市 边走边吃 人均",
+   "fact": "约 460 家店，最热闹在 9:00–13:00，多数店傍晚前关门；市场周三、周日和国定假日休市，很多店同样休息。禁止边走边吃，请在购买店铺前等指定区域吃完。9:00 前为进货限制入场，但三楼餐饮 7:00 起营业。可吃寿司、刺身、拉面，玉子烧串是人气小吃，筑地鱼河岸可看职人分解整条金枪鱼。从银座可步行前往，大江户线筑地市场站出站即到。",
+   "source": "https://www.gotokyo.org/en/spot/65/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "family-tips",
+   "place": null,
+   "title": "带孩子游东京",
+   "terms": "family kids children under six free public transport stroller department store rooftop playground depachika diaper 亲子 带孩子 儿童 六岁以下 免费 婴儿车 百货 屋顶 尿布",
+   "aliases": [
+    "带孩子",
+    "亲子",
+    "小孩",
+    "儿童",
+    "宝宝",
+    "婴儿",
+    "family",
+    "kids",
+    "children"
+   ],
+   "fact": "6 岁以下儿童乘坐公共交通免费，较大的孩子通常为半价左右的儿童票。尽量避开早晚高峰。夏季闷热时优先安排室内活动。百货公司对带孩子很友好：地下食品馆可试吃，各层有换尿布和厕所，屋顶常有游乐场或花园。大型商场常可借婴儿车并设幼儿游戏区，带大一点的孩子吃饭可选菜单丰富的家庭餐厅。",
+   "source": "https://www.gotokyo.org/en/story/guide/sightseeing-spots-for-the-family/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "family-ueno-route",
+   "place": null,
+   "title": "亲子一日路线 · 上野",
+   "terms": "kids one-day route National Museum of Nature and Science Ueno Park Tocho night view 亲子 一日 路线 科学博物馆 上野公园 都厅 夜景",
+   "aliases": [
+    "亲子路线",
+    "带娃路线"
+   ],
+   "related": [
+    "national-museum-nature-science",
+    "ueno-park",
+    "tocho-observatory"
+   ],
+   "fact": "官方亲子一日路线以国立科学博物馆为核心，建议留出几小时参观，有时间再顺路去上野公园；倒着走可在傍晚到东京都厅看夜景。出行避开早晚高峰。",
+   "source": "https://www.gotokyo.org/en/story/walks-and-tours/enjoy-tokyo-with-your-kids/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "izakaya",
+   "place": null,
+   "title": "居酒屋 · 座位费与礼仪",
+   "terms": "izakaya otoshi cover charge nomihodai hours yokocho etiquette 居酒屋 座位费 小菜 お通し 喝到饱 营业时间 横丁 人均 小费",
+   "aliases": [
+    "居酒屋",
+    "お通し",
+    "otoshi",
+    "座位费",
+    "喝到饱",
+    "飲み放題",
+    "nomihodai",
+    "横丁",
+    "yokocho"
+   ],
+   "fact": "居酒屋大约 17:00 营业到午夜，有的开到末班车后。入座会上一小碟お通し（otoshi），作为座位费计入账单，通常每人 200–1000 日元，一般不能拒绝。很多店有饮み放题（喝到饱）套餐，通常限时 1–2 小时。横丁小店多，避免大团体前往，账单多在门口收银台结。",
+   "source": "https://www.gotokyo.org/en/story/guide/pub-grub-decoded-a-guide-to-japanese-izakaya/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tipping",
+   "place": null,
+   "title": "日本不收小费",
+   "terms": "tipping not customary restaurant taxi thank you 小费 给小费 餐厅 出租车 结账",
+   "aliases": [
+    "小费",
+    "tipping",
+    "tip"
+   ],
+   "fact": "日本餐厅、出租车都没有给小费的习惯，给了通常也会被谢绝；用一句「ごちそうさまでした」表达感谢即可。餐厅一般每人至少点一份；结账可能在桌边，也可能拿账单到门口收银台，可以问店员。",
+   "source": "https://www.gotokyo.org/en/plan/diverse-culinary-culture/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "lockers",
+   "place": null,
+   "title": "寄存行李 · 投币储物柜与行李配送",
+   "terms": "coin locker luggage storage delivery airport hotel Suica 储物柜 寄存 行李 配送 机场 酒店 价格",
+   "aliases": [
+    "储物柜",
+    "寄存",
+    "行李寄存",
+    "coin locker",
+    "luggage storage",
+    "行李"
+   ],
+   "fact": "车站投币储物柜参考价：小号约 400–500 日元，中号约 500–600 日元，大号约 700–800 日元，特大号约 800–1000 日元，可用 Suica、PASMO 支付，取物时刷同一张卡开柜。羽田、成田机场都有把行李直接送到酒店的柜台；羽田的行李寄存柜台最长保管两周，储物柜最长一周，成田储物柜最长 8 天。",
+   "source": "https://www.gotokyo.org/en/plan/luggage-storage/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "emergency",
+   "place": null,
+   "title": "紧急电话",
+   "terms": "emergency police ambulance fire 110 119 medical helpline Japan Helpline koban 紧急 报警 救护车 急救 医院 生病 受伤 派出所",
+   "aliases": [
+    "紧急电话",
+    "报警",
+    "救护车",
+    "急救",
+    "生病",
+    "受伤",
+    "emergency",
+    "110",
+    "119"
+   ],
+   "fact": "警察（交通事故、失窃）110，英语 03-3501-0110；火灾、救护车 119。东京都医疗机构信息 03-5285-8181（9:00–20:00，提供中、英、韩等语言的就医咨询）。Japan Helpline 0570-000-911，24 小时紧急援助。街角的派出所（交番）可问路、报失物。观光厅监修的 Safety Tips App 推送地震、海啸预警。",
+   "source": "https://www.gotokyo.org/cn/plan/health-safety/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "winter-lights",
+   "place": null,
+   "title": "东京冬季灯饰 2026–2027",
+   "terms": "winter illumination Christmas lights Marunouchi Keyakizaka Roppongi Midtown December 灯饰 圣诞 丸之内 榉坂 六本木 冬天 夜景 情侣",
+   "aliases": [
+    "灯饰",
+    "圣诞灯",
+    "illumination",
+    "Christmas lights",
+    "丸之内",
+    "丸の内",
+    "Marunouchi",
+    "榉坂",
+    "けやき坂",
+    "Keyakizaka"
+   ],
+   "related": [
+    "roppongi-hills"
+   ],
+   "fact": "丸之内灯饰 2026 年 11 月 12 日至 2027 年 2 月 14 日，丸之内仲通以香槟金色 LED 装饰，12 月点灯 16:00–24:00。六本木之丘圣诞 2026 年 11 月 5 日至 12 月 25 日，榉坂约 400 米林荫道点亮约 97 万颗 Snow & Blue LED。东京中城圣诞 11 月 26 日至 12 月 25 日。夜里冷，备好外套和围巾。",
+   "source": "https://www.gotokyo.org/en/story/guide/winter-illuimnation-guide/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "winter-tips",
+   "place": null,
+   "title": "东京冬季旅行提示",
+   "terms": "winter Tokyo weather temperature New Year closures observation deck clear sky 冬天 气温 穿衣 新年 闭馆 年末年初 观景 晴天",
+   "aliases": [
+    "冬天",
+    "冬季",
+    "年末年初",
+    "winter",
+    "New Year holidays"
+   ],
+   "fact": "12 月至 2 月东京平均气温约 6–9℃，夜间和背阴处更冷，需厚外套、围巾和帽子。冬季空气清、少雨，适合上观景台。新年期间很多博物馆、商店和餐厅休息或缩短营业，出发前查官网。",
+   "source": "https://www.gotokyo.org/en/story/guide/winter/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "shrine-etiquette",
+   "place": null,
+   "title": "神社寺庙参拜礼仪",
+   "terms": "shrine temple etiquette torii bow sando purification temizu 神社 寺庙 鸟居 鞠躬 参道 礼仪 洗手 参拜方法",
+   "aliases": [
+    "参拜礼仪",
+    "神社礼仪",
+    "鸟居",
+    "torii",
+    "shrine etiquette",
+    "参道"
+   ],
+   "fact": "神社参道正中被视为神明通行的道路，尽量走两侧；穿过鸟居前先鞠一躬。整体规矩比较宽松，了解基本礼节即可。",
+   "source": "https://www.gotokyo.org/en/plan/customs-manners/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "onsen-etiquette",
+   "place": null,
+   "title": "温泉与钱汤礼仪",
+   "terms": "onsen sento public bath tattoo swimsuit kakeyu rinse towel 温泉 钱汤 澡堂 纹身 泳衣 冲洗 礼仪",
+   "aliases": [
+    "温泉",
+    "钱汤",
+    "澡堂",
+    "泡汤",
+    "onsen",
+    "sento",
+    "纹身",
+    "tattoo"
+   ],
+   "fact": "公共浴场除非另有说明，不能穿泳衣，基本规矩是裸浴；入池前先用热水冲身（かけ湯）。大部分温泉和不少钱汤谢绝有纹身的客人，有纹身要提前向店家确认，也有明确欢迎纹身的店。储物柜钥匙套在手腕上。很多钱汤不提供毛巾香皂，可自带或现场买。",
+   "source": "https://www.gotokyo.org/en/plan/customs-manners/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "money",
+   "place": null,
+   "title": "现金、信用卡与汇率",
+   "terms": "cash credit card ATM currency yen exchange rate Visa Mastercard JCB 现金 信用卡 刷卡 换钱 日元 汇率",
+   "aliases": [
+    "现金",
+    "信用卡",
+    "刷卡",
+    "换钱",
+    "日元",
+    "ATM",
+    "credit card",
+    "cash"
+   ],
+   "fact": "日本货币是日元。近年约 150 日元兑 1 美元（2025 年平均），汇率随时变化。美国运通、Visa、Mastercard、大来、JCB 等主要信用卡在很多店铺可用，但部分个体小店不收卡，东京仍偏现金社会，要带些现金。",
+   "source": "https://www.gotokyo.org/en/plan/money-in-tokyo/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tax-free",
+   "place": null,
+   "title": "免税购物（2026 年 11 月起新制度）",
+   "terms": "tax free shopping refund customs departure 5000 yen passport 免税 退税 护照 出境 海关 5000日元",
+   "aliases": [
+    "免税",
+    "退税",
+    "tax free",
+    "tax-free",
+    "tax refund"
+   ],
+   "fact": "2026 年 11 月 1 日起实行新免税制度：购物时先付消费税，出境通过海关后再退还。条件是同一天在同一家店购买的商品不含税合计 5000 日元以上，不再按商品类别设购买上限。买东西带上护照。",
+   "source": "https://www.gotokyo.org/en/plan/tax-free-shopping/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "wifi",
+   "place": null,
+   "title": "上网 · 免费 Wi-Fi 与随身 Wi-Fi",
+   "terms": "free Wi-Fi pocket wifi airport station connectivity 上网 免费 WiFi 随身 Wi-Fi 机场 车站",
+   "aliases": [
+    "WiFi",
+    "Wi-Fi",
+    "上网",
+    "随身Wi-Fi",
+    "pocket wifi"
+   ],
+   "fact": "羽田、成田航站楼和许多铁路、巴士公司提供免费 Wi-Fi，不少公园、博物馆、动物园和庭园也有；可用 Japan Wi-Fi auto-connect 等 App 找热点。最方便的是租随身 Wi-Fi，提前预订通常更便宜。",
+   "source": "https://www.gotokyo.org/en/plan/wifi-connectivity/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "water-bus",
+   "place": null,
+   "title": "隅田川水上巴士",
+   "terms": "water bus Sumida River Line Asakusa Hinode Hamarikyu Odaiba cruise boat 水上巴士 隅田川 浅草 日出 滨离宫 台场 游船",
+   "aliases": [
+    "水上巴士",
+    "水上バス",
+    "water bus",
+    "Tokyo Cruise",
+    "东京水上巴士",
+    "隅田川",
+    "Sumida River"
+   ],
+   "related": [
+    "senso-ji",
+    "hamarikyu-gardens"
+   ],
+   "fact": "隅田川线从浅草吾妻桥出发，经滨离宫到日出栈桥约 40 分钟，途经 13 座桥；浅草至台场的直达船每天班次很少，要提前查时刻表并早到。截至 2026 年 2 月，滨离宫码头只能下船不能上船。浅草码头靠近浅草站。",
+   "source": "https://www.gotokyo.org/en/plan/getting-around/cruise-ships-waterbuses/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tokyo-station-malls",
+   "place": null,
+   "title": "东京站地下街 · 拉面街与动漫街",
+   "terms": "Tokyo Station First Avenue Character Street Ramen Street Yaesu underground mall Okashi Land 东京站 一番街 拉面街 动漫街 八重洲 地下街 雨天 室内 伴手礼",
+   "aliases": [
+    "东京站",
+    "東京駅",
+    "Tokyo Station",
+    "一番街",
+    "拉面街",
+    "Ramen Street",
+    "Character Street",
+    "八重洲地下街",
+    "Yaesu Chikagai"
+   ],
+   "fact": "东京站八重洲地下中央口外的东京站一番街有动漫角色商店街（Tokyo Character Street）、东京拉面街（一排 10 家各具特色的拉面店）和东京零食乐园。八重洲地下街是日本最大的地下街之一，约 180 家店，其中约 60 家餐厅咖啡馆。都在室内，下雨也方便。",
+   "source": "https://www.gotokyo.org/en/spot/660/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "ramen",
+   "place": null,
+   "title": "在东京吃拉面",
+   "terms": "ramen price ticket vending machine shoyu tonkotsu miso shio how to order 拉面 价格 多少钱 食券机 酱油 豚骨 人均",
+   "aliases": [
+    "拉面",
+    "ラーメン",
+    "ramen"
+   ],
+   "fact": "拉面是东京的快餐式一餐，普通一碗大约 800–1300 日元，加料另算。很多店进门先在食券机买票再交给店员，也有入座点单的。店小翻台快，吃完不要久坐；东京站和新宿站北侧拉面店集中。",
+   "source": "https://www.gotokyo.org/en/story/guide/oodles-of-noodles-a-guide-to-eating-ramen-in-tokyo/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "sushi",
+   "place": null,
+   "title": "在东京吃寿司 · 预算",
+   "terms": "sushi kaitenzushi conveyor belt price plates lunch set budget Tsukiji Ginza 寿司 回转寿司 价格 多少钱 人均 午餐 套餐",
+   "aliases": [
+    "寿司",
+    "回转寿司",
+    "回転寿司",
+    "sushi",
+    "kaitenzushi",
+    "kaiten-zushi"
+   ],
+   "fact": "寿司店大致分三档。回转寿司在座位触屏点单或直接从传送带取，最后按盘子结账，大型连锁每盘约 110–400 日元，是入门之选；中档的坐席寿司店午餐套餐约 1000–3000 日元。筑地场外市场、丰洲市场适合吃寿司早餐，银座名店集中。",
+   "source": "https://www.gotokyo.org/en/story/guide/from-skipjack-to-salmon-a-guide-to-eating-sushi-in-tokyo/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "vegetarian",
+   "place": null,
+   "title": "素食者在东京",
+   "terms": "vegetarian vegan diet restrictions translation card Indian vegetable sushi 素食 吃素 纯素 饮食禁忌 翻译",
+   "aliases": [
+    "素食",
+    "吃素",
+    "纯素",
+    "vegetarian",
+    "vegan",
+    "饮食禁忌"
+   ],
+   "fact": "日本料理多以肉和鱼为基础，素食选择相对少。建议随身带写明能吃和不能吃什么的日文说明，优先找印度菜等本身多素食的餐厅，包里备点零食；回转寿司可以点海苔、牛油果、黄瓜、腌菜等蔬菜寿司。",
+   "source": "https://www.gotokyo.org/en/story/guide/tips-for-vegetarians-in-tokyo/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "miraikan-closed",
+   "place": "miraikan",
+   "title": "日本科学未来馆 · 闭馆整修",
+   "terms": "Miraikan closed renovation Odaiba science museum 未来馆 闭馆 整修 台场 科学馆 亲子",
+   "dates": [
+    "2026-10-01",
+    "2027-03-13"
+   ],
+   "fact": "日本科学未来馆（台场）2026 年 10 月 1 日至 2027 年 4 月中旬闭馆。平时开放 10:00–17:00，闭馆前 30 分钟停止入场，周二和年末年初休馆。",
+   "source": "https://www.gotokyo.org/en/spot/5/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "golden-gai",
+   "place": "golden-gai",
+   "title": "新宿黄金街",
+   "terms": "Shinjuku Golden Gai tiny bars cover charge members only 黄金街 新宿 小酒吧 座位费 会员 夜生活",
+   "fact": "新宿站东口一侧，约 280 家小酒吧挤在六排小巷里，始于 1950 年代初。很多店有特定主题，一次只坐五六人；有的只对会员开放，有的谁都能进，部分收座位费。不适合大团体。",
+   "source": "https://www.gotokyo.org/en/spot/62/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "east-gardens",
+   "place": "imperial-palace-east-gardens",
+   "title": "皇居东御苑与皇居导览",
+   "terms": "Imperial Palace East Gardens free closed Monday Friday tour 皇居 东御苑 免费 周一 周五 导览 樱花 红叶",
+   "fact": "皇居东御苑免费开放，周一、周五和指定日休园，春樱秋叶很受欢迎。皇居内部分区域只能参加导览参观，周二至周六每天两场（日英语）：上午场 9:00 起发放、10:00 开始，下午场 12:30 起发放、13:30 开始。",
+   "source": "https://www.gotokyo.org/en/story/guide/a-noble-look-at-tokyos-imperial-palace-a-guide-to-the-royal-residence/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "new-year-palace",
+   "place": "imperial-palace-east-gardens",
+   "title": "新年一般参贺（1 月 2 日）",
+   "terms": "Shinnen Ippan Sanga New Year Imperial Palace January 2 Emperor appearance 新年 参贺 皇居 1月2日 天皇",
+   "dates": [
+    "2027-01-02",
+    "2027-01-02"
+   ],
+   "fact": "每年 1 月 2 日皇居对公众开放新年一般参贺，可在长和殿前广场见到天皇、皇后等皇室成员。从正门（二重桥）进入，经东御苑方向从坂下门或桔梗门离开；参考时间 9:30–14:20，约 10:10、11:00、11:50、13:30、14:20 露面。",
+   "source": "https://www.gotokyo.org/en/spot/ev157/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "odaiba-rain",
+   "place": null,
+   "title": "台场 · 雨天室内去处",
+   "terms": "Odaiba indoor rainy Joypolis Legoland DECKS Rainbow Bridge 台场 室内 雨天 亲子 乐高 彩虹桥",
+   "aliases": [
+    "台场",
+    "お台場",
+    "Odaiba",
+    "DECKS",
+    "Joypolis",
+    "Legoland"
+   ],
+   "fact": "台场 DECKS Tokyo Beach 里的东京 Joypolis 和乐高探索中心是室内游乐设施，下雨也能玩。DECKS 平日 11:00–20:00，周末节假日 11:00–21:00（各店不同）。夜里可看点灯的彩虹桥。",
+   "source": "https://www.gotokyo.org/en/destinations/southern-tokyo/odaiba/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "subnade",
+   "place": null,
+   "title": "新宿 Subnade 地下街",
+   "terms": "Shinjuku Subnade underground mall Kabukicho currency exchange rain 新宿 地下街 歌舞伎町 换钱 雨天 室内 购物",
+   "aliases": [
+    "Subnade",
+    "サブナード",
+    "新宿地下街"
+   ],
+   "related": [
+    "kabukicho"
+   ],
+   "fact": "新宿最大的地下商场，在歌舞伎町靖国通地下，约 100 家店，有服饰、杂货、餐厅和外币兑换，下雨时可在室内逛。",
+   "source": "https://www.gotokyo.org/en/story/guide/shinjuku-shop/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "skytree-town",
+   "place": "tokyo-skytree",
+   "title": "晴空塔城与隅田川步道",
+   "terms": "Tokyo Skytree Town Solamachi 300 stores Sumida aquarium river walk Asakusa 晴空塔城 Solamachi 商场 水族馆 隅田川 步道 浅草 步行",
+   "fact": "东京晴空塔城内有晴空塔、墨田水族馆和超过 300 家店铺的东京 Solamachi。从浅草可走隅田川步道（Sumida River Walk）过河步行到晴空塔城，东武线高架下还有商业设施 Tokyo mizumachi。",
+   "source": "https://www.gotokyo.org/en/spot/1795/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "asakusa-access",
+   "place": "senso-ji",
+   "title": "浅草 · 交通与雷门",
+   "terms": "Asakusa station Ginza line Toei Asakusa Tobu Kaminarimon exit tourist information center 浅草站 银座线 都营浅草线 东武 雷门 出口 游客中心 交通",
+   "fact": "浅草站有银座线、都营浅草线和东武晴空塔线，站内容易迷路，认准写有「雷门」的出口。雷门对面就是浅草文化观光中心，8 层观景台可拍雷门和仲见世。",
+   "source": "https://www.gotokyo.org/en/story/walks-and-tours/asakusa/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "asakusa-guide",
+   "place": "senso-ji",
+   "title": "浅草志愿导游路线",
+   "terms": "Asakusa volunteer guide route Senso-ji Kaminarimon fortune slip tour cost 浅草 志愿导游 路线 雷门 抽签 费用",
+   "fact": "东京志愿导游的浅草路线（Route 3）经雷门、仲见世、浅草寺、求签和浅草神社。7–9 月为缩短路线，10:00 出发约 2.5 小时，费用 1620 日元（每人 280 日元加两名导游 1340 日元）。",
+   "source": "https://www.gotokyo.org/en/guide-services/asakusa-route/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "shinjuku-night-tour",
+   "place": "kabukicho",
+   "title": "新宿夜游（免费导览）",
+   "terms": "Shinjuku night tour free volunteer guide nightlife 新宿 夜游 免费 导览 志愿者 夜生活",
+   "fact": "东京志愿导游的新宿夜游（Route 15）约 1.5 小时，导览免费，有两条路线可选。导游不陪同进店也不代订餐厅，醉酒者不能参加。",
+   "source": "https://www.gotokyo.org/en/guide-services/shinjuku-night/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "shibuya-sky-rules",
+   "place": "shibuya-sky",
+   "title": "SHIBUYA SKY · 携带物品规定",
+   "terms": "Shibuya Sky rooftop rules luggage locker food drink 涩谷 天台 行李 储物柜 不能带 规定",
+   "fact": "为安全起见，屋顶观景区不能带行李箱、食物饮料和动物，只能带手机、眼镜和有挂绳或能放进口袋的相机，其余物品存 46 层储物柜；大件行李要先存在涩谷站附近的储物柜。",
+   "source": "https://www.gotokyo.org/en/spot/1749/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "edo-tokyo-museum",
+   "place": "edo-tokyo-museum",
+   "title": "江户东京博物馆 · 开放时间",
+   "terms": "Edo-Tokyo Museum Ryogoku hours closed Monday rainy indoor history 江户东京博物馆 两国 开放时间 周一 雨天 室内 历史 老人",
+   "fact": "通常 9:30–17:30，周六延至 19:30，闭馆前 30 分钟停止入场；周一和年末年初休馆，周一遇节假日则次日休馆。各楼层设施时间不同。",
+   "source": "https://www.gotokyo.org/en/spot/1745/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kyu-shiba",
+   "place": "kyu-shiba-rikyu",
+   "title": "旧芝离宫恩赐庭园",
+   "terms": "Kyu-Shiba-rikyu Gardens Hamamatsucho admission wheelchair 旧芝离宫 滨松町 庭园 门票 轮椅 老人",
+   "fact": "9:00–17:00，闭园前 30 分钟停止入园，随季节调整；成人普通票 150 日元。设多功能厕所和尿布台，可借轮椅。",
+   "source": "https://www.gotokyo.org/en/spot/19/index.html?PageSpeed=noscript",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "togenuki",
+   "place": "togenuki-jizo",
+   "title": "巢鸭拔刺地藏 · 祈求健康长寿",
+   "terms": "Togenuki Jizo Kouganji Sugamo seniors longevity health 巢鸭 拔刺地藏 高岩寺 老人 长寿 健康 祈福",
+   "fact": "JR 山手线巢鸭站步行几分钟，1596 年创建、1891 年迁至现址。相传在洗观音像上浇水、用布擦拭与自己病痛相同的部位能消除病痛，每年数百万人来祈求健康长寿，深受长辈欢迎。",
+   "source": "https://www.gotokyo.org/en/spot/46/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "tokyo-station-shopping",
+   "place": null,
+   "title": "东京站周边购物 · 雨天",
+   "terms": "Tokyo Station GRANSTA KITTE Marunouchi Building Daimaru shopping rain 东京站 购物 伴手礼 便当 大丸 KITTE 丸大楼 雨天 室内",
+   "aliases": [
+    "GRANSTA",
+    "KITTE",
+    "丸大楼",
+    "丸ビル",
+    "大丸东京",
+    "Daimaru"
+   ],
+   "fact": "东京站内的 GRANSTA 有大量食品、伴手礼和服饰；大丸东京店是都心最大的百货之一；丸大楼、新丸大楼、KITTE、丸之内 Brick Square 都紧邻东京站，下雨也可在室内连续逛。",
+   "source": "https://www.gotokyo.org/en/destinations/central-tokyo/tokyo-station-and-marunouchi/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kiddy-land",
+   "place": null,
+   "title": "原宿 Kiddy Land",
+   "terms": "Kiddy Land Harajuku character goods Snoopy Rilakkuma Hello Kitty toys 原宿 玩具 角色 史努比 凯蒂猫 亲子 伴手礼",
+   "aliases": [
+    "Kiddy Land",
+    "キデイランド",
+    "Kiddyland"
+   ],
+   "related": [
+    "takeshita-street"
+   ],
+   "fact": "原宿的角色周边专门店，地下一层史努比镇商店，四层有轻松熊和凯蒂猫专卖，品类比其他地方更全，买角色周边可以先来这里。",
+   "source": "https://www.gotokyo.org/en/story/guide/for-collectors/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "ryokan-pricing",
+   "place": null,
+   "title": "日式旅馆按人数收费",
+   "terms": "ryokan accommodation per person pricing tatami shoes bath tea 旅馆 民宿 按人数 收费 榻榻米 拖鞋 住宿",
+   "aliases": [
+    "旅馆",
+    "日式旅馆",
+    "ryokan",
+    "住宿费"
+   ],
+   "fact": "传统日式旅馆多数按入住人数而不是按房间收费，人越多越贵，预订时确认规则。不要穿鞋或拖鞋进榻榻米房间。桌上的茶和点心通常免费，冰箱里的饮料多数收费。",
+   "source": "https://www.gotokyo.org/book/wp-content/uploads/2025/09/2509_HowtoEnjoyTokyo_EN_low.pdf",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "mannenyu",
+   "place": null,
+   "title": "万年汤 · 欢迎纹身的钱汤",
+   "terms": "Mannenyu sento tattoo friendly Shin-Okubo public bath price hours 万年汤 钱汤 纹身 新大久保 澡堂 价格",
+   "aliases": [
+    "万年汤",
+    "万年湯",
+    "Mannenyu"
+   ],
+   "fact": "新大久保站步行不到 5 分钟的传统钱汤，明确欢迎有纹身的客人。营业 15:00–24:00，闭店前 30 分钟停止入场，周六休息；成人 550 日元，只收现金。",
+   "source": "https://www.gotokyo.org/en/spot/218/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "science-museum-kitanomaru",
+   "place": "science-museum-kitanomaru",
+   "title": "科学技术馆 · 北之丸公园",
+   "terms": "Science Museum Kitanomaru Takebashi kids hands-on admission hours 科学技术馆 北之丸 竹桥 亲子 动手 门票 室内 雨天",
+   "fact": "位于北之丸公园，竹桥站步行可到。9:30–16:50，闭馆前 50 分钟停止入场；年末年初休馆，周三不定期休馆。成人 950 日元。",
+   "source": "https://www.gotokyo.org/en/spot/435/",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "photographic-museum",
+   "place": "photographic-art-museum",
+   "title": "东京都写真美术馆 · 惠比寿",
+   "terms": "Tokyo Photographic Art Museum Ebisu hours closed Monday rainy indoor 写真美术馆 摄影 惠比寿 开放时间 周一 雨天 室内",
+   "fact": "周二、三、六、日和节假日 10:00–18:00，周四、周五 10:00–20:00，闭馆前 30 分钟停止入场；周一和年末年初休馆，周一遇节假日则次日休馆。展期安排不同时开放时间可能变化。",
+   "source": "https://www.gotokyo.org/en/spot/1744/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "kyu-iwasaki",
+   "place": "kyu-iwasaki-tei",
+   "title": "旧岩崎邸庭园 · 上野",
+   "terms": "Kyu-Iwasaki-tei Gardens Ueno western house admission 旧岩崎邸 上野 洋馆 庭园 门票 老人",
+   "fact": "9:00–17:00，闭园前 30 分钟停止入园，年末年初休园；成人普通票 400 日元。",
+   "source": "https://www.gotokyo.org/en/spot/420/index.html?PageSpeed=noscript",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  },
+  {
+   "id": "disaster-park",
+   "place": null,
+   "title": "东京临海广域防灾公园 · 地震体验",
+   "terms": "Tokyo Rinkai Disaster Prevention Park earthquake simulation kids learning 防灾 地震 体验 亲子 台场 有明",
+   "aliases": [
+    "防灾公园",
+    "地震体验",
+    "Rinkai Disaster Prevention Park",
+    "そなエリア"
+   ],
+   "fact": "东京都市圈防灾指挥中心所在地，游客中心有大地震模拟体验导览，可学习灾后最初关键几小时的自救方法，并有互动问答。",
+   "source": "https://www.gotokyo.org/en/spot/484/index.html",
+   "checked": "2026-12-13",
+   "expires": "2027-03-13"
+  }
+ ],
+ "areas": {
+  "ueno": {
+   "title": "上野",
+   "aliases": [
+    "上野",
+    "Ueno"
+   ],
+   "venues": [
+    "tokyo-national-museum",
+    "national-museum-nature-science",
+    "ueno-zoo",
+    "ueno-park",
+    "ameyoko-market",
+    "kyu-iwasaki-tei"
+   ],
+   "docs": [
+    "family-ueno-route"
+   ]
+  },
+  "asakusa": {
+   "title": "浅草",
+   "aliases": [
+    "浅草",
+    "Asakusa"
+   ],
+   "venues": [
+    "senso-ji",
+    "nakamise-street"
+   ],
+   "docs": [
+    "water-bus"
+   ]
+  },
+  "shinjuku": {
+   "title": "新宿",
+   "aliases": [
+    "新宿",
+    "Shinjuku"
+   ],
+   "venues": [
+    "tocho-observatory",
+    "shinjuku-gyoen",
+    "golden-gai",
+    "kabukicho",
+    "omoide-yokocho"
+   ],
+   "docs": [
+    "subnade"
+   ]
+  },
+  "shibuya": {
+   "title": "涩谷",
+   "aliases": [
+    "涩谷",
+    "澀谷",
+    "渋谷",
+    "Shibuya"
+   ],
+   "venues": [
+    "shibuya-sky",
+    "shibuya-crossing"
+   ],
+   "docs": []
+  },
+  "harajuku": {
+   "title": "原宿",
+   "aliases": [
+    "原宿",
+    "表参道",
+    "Harajuku",
+    "Omotesando"
+   ],
+   "venues": [
+    "takeshita-street",
+    "meiji-shrine",
+    "yoyogi-park"
+   ],
+   "docs": [
+    "kiddy-land"
+   ]
+  },
+  "ginza": {
+   "title": "银座",
+   "aliases": [
+    "银座",
+    "銀座",
+    "Ginza"
+   ],
+   "venues": [
+    "ginza-crossing",
+    "ginza-department-store",
+    "kabuki-za"
+   ],
+   "docs": []
+  },
+  "roppongi": {
+   "title": "六本木",
+   "aliases": [
+    "六本木",
+    "Roppongi"
+   ],
+   "venues": [
+    "roppongi-hills",
+    "mori-art-museum"
+   ],
+   "docs": []
+  },
+  "ryogoku": {
+   "title": "两国",
+   "aliases": [
+    "两国",
+    "両国",
+    "兩國",
+    "Ryogoku"
+   ],
+   "venues": [
+    "edo-tokyo-museum"
+   ],
+   "docs": []
+  },
+  "toyosu": {
+   "title": "丰洲",
+   "aliases": [
+    "丰洲",
+    "豊洲",
+    "豐洲",
+    "Toyosu"
+   ],
+   "venues": [
+    "teamlab-planets"
+   ],
+   "docs": []
+  }
+ }
+}
