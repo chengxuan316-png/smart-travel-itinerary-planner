@@ -143,16 +143,25 @@ export function readGuide(city: string, source: { text?: string; url?: string })
 }
 
 /** One message to the trip assistant, with the trip as it stands and the recent turns. */
+export function previewConditions(plan: PlanRequest, settings: {start_date: string | null; rainy_days: number[]}) {
+  return call<AgentResponse>('/api/conditions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan, settings }),
+  });
+}
+
 export function askAssistant(
   message: string,
   plan: PlanRequest,
   history: AgentTurn[],
   signal?: AbortSignal,
+  preferences?: TravelDefaults,
 ): Promise<AgentResponse> {
   return call<AgentResponse>('/api/agent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, plan, history }),
+    body: JSON.stringify({ message, plan, history: history.slice(-8), preferences }),
     signal,
   });
 }
@@ -212,3 +221,38 @@ export function mergePlans(
     body: JSON.stringify({ base, mine, theirs, whose }),
   });
 }
+
+export interface Costs {
+  adults:number;
+  food_daily?:number;
+  transport_daily?:number;
+  lodging_nightly?:number;
+  limit_jpy?:number;
+}
+export interface TravelDefaults {pace:string; interest:string; diet:string; costs:Costs}
+export const defaultsKey = 'trip.preferences.v1';
+export function readDefaults(): TravelDefaults | undefined {
+  try {
+    const raw = JSON.parse(localStorage.getItem(defaultsKey) ?? 'null');
+    if (raw && raw.costs && Number.isInteger(raw.costs.adults)) return raw;
+  } catch { /* Storage may be disabled. */ }
+  return undefined;
+}
+export interface Forecast {
+  now:{time:string;temperature_2m:number;precipitation:number};
+  days:{day:number;date:string;low:number|null;high:number|null;precip_max_pct:number|null}[];
+}
+export interface Quote {
+  subtotal:number; difference:number|null;
+  items:{label:string;unit_jpy:number;count:number}[];
+  unpriced:string[];
+  sources:{title:string;source:string}[];
+}
+function localPost<T>(path:string,body:unknown) {
+  return call<T>(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+}
+export const forecast = (start_date:string|null, days:number) =>
+  localPost<Forecast>('/api/weather',{start_date,days});
+export const quote = (trip:ItineraryResponse,start_date:string|null,costs:Costs) =>
+  localPost<Quote>('/api/budget',{start_date,costs,days:trip.day_plans.map(d=>
+    d.stops.map(({poi_id,name,price_tier,meal})=>({poi_id,name,price_tier,meal})))});

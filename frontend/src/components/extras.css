@@ -1,0 +1,9 @@
+.trip-extras {font-size:14px; padding:0 14px 6px; border-bottom:1px solid var(--line)}
+.trip-extras summary {cursor:pointer; padding:7px 0}
+.trip-extras .extra-body,.trip-extras fieldset,.trip-extras .extra-total {display:grid; gap:9px; min-width:0; margin:0; padding:6px 0; border:0}
+.trip-extras label,.trip-extras .extra-row {display:flex; justify-content:space-between;align-items:center; gap:6px; flex-wrap:wrap}
+.trip-extras input,.trip-extras select {font:inherit; color:inherit; border:1px solid #c9ced7; background:white; padding:7px; border-radius:8px; min-width:0; max-width:100%}
+.trip-extras input[type=number] {width:106px}
+.trip-extras small {line-height:1.45;color:#545e6b}
+.trip-extras .extra-total {background:#f2f5fa; padding:12px; border-radius:10px; overflow-wrap:anywhere}
+.trip-extras a {color:#23448b}

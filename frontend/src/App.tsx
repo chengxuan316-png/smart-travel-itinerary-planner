@@ -14,7 +14,7 @@ import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
 import {
   ItineraryError,
-  askAssistant,
+  askAssistant, previewConditions, readDefaults,
   createTrip,
   mergePlans,
   openTrip,
@@ -528,6 +528,7 @@ export default function App() {
     setRouteDays([]);
     setChat([]);
     previews.current.clear();
+    undoPoint.current = null;
     setAssistantError(null);
     // Another city is another trip: this browser leaves the shared one.
     if (share.current) stopSharing();
@@ -577,8 +578,51 @@ export default function App() {
    *  and the plan it was made on. */
   const previews = useRef(new Map<number, { base: PlanRequest; plan: PlanRequest; itinerary: ItineraryResponse }>());
   const chatId = useRef(0);
+  const undoPoint = useRef<{id:number; before:PlanRequest; after:PlanRequest} | null>(null);
 
-  async function ask(message: string) {
+  function commitChange(next:PlanRequest, solved:ItineraryResponse, traceparent?:string | null) {
+    controller.current?.abort();
+    controller.current = null;
+    setIsPlanning(false);
+    request.current = {...next,day_edits:withoutReleased(next.day_edits,solved)};
+    setItinerary(solved);
+    adoptRequest(next);
+    setNotice(null);
+    traceNextSave.current = traceparent ?? null;
+    scheduleSave();
+    return request.current;
+  }
+
+  async function undoChange(id:number) {
+    const point = undoPoint.current;
+    const current = request.current;
+    if (!point || point.id !== id || !current || isAsking || isPlanning) return;
+    const generation = tripGeneration.current;
+    setIsAsking(true);
+    setAssistantError(null);
+    setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'pending'} : e));
+    try {
+      // Apply only the inverse of this change to the latest local/shared plan.
+      const merged = await mergePlans(point.after,point.before,current,'your change');
+      if (merged.conflicts.length) throw new Error('A later edit overlaps this change. Nothing was undone.');
+      const solved = await fetchItinerary(merged.plan);
+      if (generation !== tripGeneration.current) return;
+      if (current !== request.current || point !== undoPoint.current)
+        throw new Error('The plan changed while checking. Try undo again.');
+      commitChange(merged.plan,solved);
+      undoPoint.current = null;
+      setChat(rows=>[...rows.map(e=>e.id===id ? {...e,undo:'done' as const} : e),
+        {role:'assistant',content:'The last change was undone. Use the current plan for subsequent requests.'}]);
+    } catch (err) {
+      if (generation !== tripGeneration.current) return;
+      setAssistantError(err instanceof Error ? err.message : 'Undo failed. Your plan is unchanged.');
+      setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'ready'} : e));
+    } finally {
+      if(generation === tripGeneration.current) setIsAsking(false);
+    }
+  }
+
+  async function ask(message: string, settings?: {start_date: string | null; rainy_days: number[]}) {
     // The trip as the assistant sees it. The reply is a change to this plan,
     // and is merged on top of whatever the page holds when it comes back.
     const base = request.current;
@@ -589,15 +633,17 @@ export default function App() {
     setIsAsking(true);
     setAssistantError(null);
     try {
-      const response = await askAssistant(message, base, history);
+      const response = settings ? await previewConditions(base, settings) : await askAssistant(message, base, history, undefined, readDefaults());
       if (generation !== tripGeneration.current) return;
       const id = ++chatId.current;
       const entry: ChatEntry = {
         id,
         role: 'assistant',
         content: response.reply,
+        sources: response.sources,
         steps: response.steps,
         cutShort: response.stop_reason === 'step_limit',
+        usage: response.rounds ? (response.prompt_tokens + response.completion_tokens).toLocaleString() + ' tokens · ' + response.rounds + ' calls' : undefined,
         impact: response.changed ? response.impact : undefined,
         preview: response.changed && response.preview ? 'open' : undefined,
       };
@@ -609,7 +655,7 @@ export default function App() {
         return;
       }
       // Applied now, as part of this turn: its merge and save join the turn's trace.
-      const conflicts = await applyAssistantChange(base, response.plan, response.itinerary, response.traceparent);
+      const conflicts = await applyAssistantChange(id, base, response.plan, response.itinerary, response.traceparent);
       if (conflicts.length > 0) {
         setChat((entries) => entries.map((e) => (e.id === id ? { ...e, conflicts } : e)));
       }
@@ -638,42 +684,23 @@ export default function App() {
    * local edit, saved on the version this page holds.
    */
   async function applyAssistantChange(
-    base: PlanRequest,
-    proposed: PlanRequest,
-    solved: ItineraryResponse,
+    id: number, base: PlanRequest, proposed: PlanRequest, solved: ItineraryResponse,
     traceparent?: string | null,
   ): Promise<string[]> {
-    const current = request.current;
-    if (current === base) {
-      controller.current?.abort(); // a re-plan of the old plan must not land on top
-      request.current = { ...proposed, day_edits: withoutReleased(proposed.day_edits, solved) };
-      setItinerary(solved);
-      adoptRequest(proposed);
-      setNotice(null);
-      traceNextSave.current = traceparent ?? null;
-      scheduleSave();
-      return [];
-    }
     const generation = tripGeneration.current;
-    let draft = current;
-    while (draft && generation === tripGeneration.current) {
-      const merged = await mergePlans(base, proposed, draft, "the assistant's change", traceparent);
+    while (generation === tripGeneration.current) {
+      const current = request.current;
+      if (!current) return [];
+      const merged = current === base ? {plan: proposed, conflicts: []}
+        : await mergePlans(base, proposed, current, "the assistant's change", traceparent);
       if (generation !== tripGeneration.current) return [];
-      if (request.current !== draft) {
-        // An edit arrived during the merge. Recompute against the latest draft.
-        draft = request.current;
-        continue;
-      }
-      adoptRequest(merged.plan);
-      setNotice(null);
-      // The save this solve schedules carries the trace; if the solve fails or
-      // is overtaken by an edit, no later save picks it up.
-      traceNextSave.current = traceparent ?? null;
-      try {
-        await solve(merged.plan);
-      } finally {
-        traceNextSave.current = null;
-      }
+      if (current !== request.current) continue;
+      const result = current === base ? solved : await fetchItinerary(merged.plan);
+      if (generation !== tripGeneration.current) return [];
+      if (current !== request.current) continue;
+      const after = commitChange(merged.plan,result,traceparent);
+      undoPoint.current = {id, before:current, after};
+      setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'ready'} : e.undo==='ready' ? {...e,undo:undefined} : e));
       return merged.conflicts;
     }
     return [];
@@ -681,13 +708,14 @@ export default function App() {
 
   async function applyPreview(id: number) {
     const held = previews.current.get(id);
-    if (!held) return;
+    if (!held || isAsking) return;
+    setIsAsking(true);
     const generation = tripGeneration.current;
     setChat((entries) => entries.map((e) => (e.id === id ? { ...e, preview: 'applying' } : e)));
     try {
       // Merged on the plan the preview was made on, so a teammate's edit
       // that arrived while it was on screen survives.
-      const conflicts = await applyAssistantChange(held.base, held.plan, held.itinerary);
+      const conflicts = await applyAssistantChange(id, held.base, held.plan, held.itinerary);
       previews.current.delete(id);
       setChat((entries) =>
         entries.map((e) =>
@@ -698,6 +726,8 @@ export default function App() {
       if (generation !== tripGeneration.current) return;
       setChat((entries) => entries.map((e) => (e.id === id ? { ...e, preview: 'open' } : e)));
       setAssistantError('Could not use that plan. Try again.');
+    } finally {
+      if (generation === tripGeneration.current) setIsAsking(false);
     }
   }
 
@@ -1009,9 +1039,14 @@ export default function App() {
                       setAssistantRetryAt(null);
                       setAssistantError(null);
                     }}
-                    onAsk={(message) => void ask(message)}
+                    onAsk={(message, settings) => void ask(message, settings)}
+                    calendar={city?.split(',')[0].trim().toLowerCase() === 'tokyo' ? {
+                      start_date: request.current?.start_date ?? null,
+                      rainy_days: request.current?.rainy_days ?? [],
+                    } : undefined}
                     onApplyPreview={(index) => void applyPreview(index)}
                     onDismissPreview={dismissPreview}
+                    onUndo={(id)=>void undoChange(id)}
                   />
                 }
                 controls={controls}

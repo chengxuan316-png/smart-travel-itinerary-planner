@@ -67,6 +67,8 @@ export interface PreferenceOverrides {
 
 /** Everything one solve is asked for. */
 export interface PlanRequest {
+  start_date?: string | null;
+  rainy_days?: number[];
   text: string;
   days: number;
   city: string;
@@ -553,6 +555,7 @@ export interface AgentStep {
 }
 
 export interface AgentResponse {
+  sources?: {title:string; source:string; checked:string}[];
   reply: string;
   /** The plan request after the assistant's changes; the app adopts it. */
   plan: PlanRequest;
@@ -563,7 +566,8 @@ export interface AgentResponse {
   preview: boolean;
   /** What the change does to the days, line by line. */
   impact: string[];
-  stop_reason: 'answered' | 'step_limit';
+  stop_reason: 'answered' | 'step_limit' | 'token_limit';
+  rounds: number;
   model: string;
   gateway_request_ids: string[];
   /** This turn's trace, to look up in Grafana (Explore → Tempo → trace ID). */

@@ -4631,3 +4631,8 @@ button.chip:hover:not(:disabled),
   color: var(--warn);
   font-size: 0.85rem;
 }
+
+/* Keep the hero's minimum height from expanding its width via aspect-ratio. */
+@media (max-width: 640px) {
+  .city-hero { width: 100%; }
+}

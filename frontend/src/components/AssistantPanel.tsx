@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import TripExtras from './TripExtras';
 import { assistantPrompts } from '../data/assistant';
 import type { AgentStep, ItineraryResponse, PlaceSummary } from '../types/itinerary';
 
@@ -9,9 +10,12 @@ export interface ChatEntry {
   id?: number;
   role: 'user' | 'assistant';
   content: string;
+  sources?: {title:string; source:string; checked:string}[];
   steps?: AgentStep[];
   /** The assistant ran out of tool rounds before finishing. */
   cutShort?: boolean;
+  usage?: string;
+  undo?: 'ready' | 'pending' | 'done';
   /** What the change does to the days. */
   impact?: string[];
   /** Parts of the assistant's change that gave way to edits made meanwhile. */
@@ -30,10 +34,12 @@ interface Props {
   retryAt: number | null;
   /** The wait is over: the page can drop the rate-limit message. */
   onRetryReady: () => void;
-  onAsk: (message: string) => void;
+  calendar?: {start_date: string | null; rainy_days: number[]};
+  onAsk: (message: string, settings?: {start_date: string | null; rainy_days: number[]}) => void;
   /** Use a what-if (by its entry's id), or set it aside. */
   onApplyPreview: (id: number) => void;
   onDismissPreview: (id: number) => void;
+  onUndo: (id: number) => void;
 }
 
 /**
@@ -49,9 +55,9 @@ export default function AssistantPanel({
   error,
   retryAt,
   onRetryReady,
-  onAsk,
+  onAsk, calendar,
   onApplyPreview,
-  onDismissPreview,
+  onDismissPreview, onUndo,
 }: Props) {
   const prompts = useMemo(() => assistantPrompts(itinerary, places), [itinerary, places]);
   const [draft, setDraft] = useState('');
@@ -90,6 +96,32 @@ export default function AssistantPanel({
         </button>
       </header>
 
+      {calendar && (
+        <details style={{padding:'8px 14px',fontSize:'0.87rem'}}>
+          <summary style={{cursor:'pointer'}}>Dates &amp; rainy days</summary>
+          <form key={JSON.stringify(calendar)} style={{display:'grid',gap:10,marginTop:10}}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              const start_date = String(data.get('start') || '') || null;
+              const rainy_days = data.getAll('rain').map(Number);
+              event.currentTarget.closest('details')?.removeAttribute('open');
+              onAsk('Preview dates and rainy days', { start_date, rainy_days });
+            }}>
+            <label>Trip starts <input type="date" name="start" defaultValue={calendar.start_date ?? ''} /></label>
+            <div>Prefer indoor stops on</div>
+            <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+              {itinerary.day_plans.map(d => (
+                <label key={d.day_index}><input type="checkbox" name="rain" value={d.day_index}
+                  defaultChecked={calendar.rainy_days.includes(d.day_index)} /> Day {d.day_index}</label>
+              ))}
+            </div>
+            <button type="submit" className="btn-secondary" disabled={isAsking}>Preview changes</button>
+          </form>
+        </details>
+      )}
+      {calendar && <TripExtras key={JSON.stringify(calendar)} calendar={calendar} itinerary={itinerary}
+        busy={isAsking} preview={onAsk} />}
       <div className="assistant-log" ref={listRef} aria-live="polite">
         {entries.length === 0 && (
           <div className="assistant-suggestions">
@@ -103,6 +135,13 @@ export default function AssistantPanel({
         {entries.map((entry, index) => (
           <div key={index} className={`assistant-msg assistant-msg-${entry.role}`}>
             <p>{entry.content}</p>
+            {entry.sources?.map((item, n) => (
+              <small key={n} style={{display:'block'}}>
+                <a target="_blank" rel="noopener noreferrer" href={item.source}>
+                  [{n+1}] {item.title}
+                </a> · {item.checked}
+              </small>
+            ))}
             {entry.impact && entry.impact.length > 0 && (
               <div className={`assistant-impact ${entry.preview ? 'is-preview' : ''}`}>
                 <p className="assistant-impact-title">
@@ -129,10 +168,16 @@ export default function AssistantPanel({
                   </div>
                 )}
                 {entry.preview === 'applying' && <p className="assistant-impact-state">Applying…</p>}
-                {entry.preview === 'applied' && <p className="assistant-impact-state">Used.</p>}
+                {entry.preview === 'applied' && entry.undo !== 'done' && <p className="assistant-impact-state">Used.</p>}
                 {entry.preview === 'dismissed' && <p className="assistant-impact-state">Kept the current plan.</p>}
               </div>
             )}
+            {entry.undo === 'done' && <p role="status">Change undone.</p>}
+            {entry.undo && entry.undo !== 'done' && <button type="button" className="link"
+              disabled={isAsking || entry.undo === 'pending'} onClick={() => entry.id !== undefined && onUndo(entry.id)}>
+              {entry.undo === 'pending' ? 'Undoing…' : 'Undo this change'}
+            </button>}
+            {entry.usage && <small style={{display:'block',marginTop:6}}>{entry.usage}</small>}
             {entry.conflicts && entry.conflicts.length > 0 && (
               <ul className="assistant-conflicts">
                 {entry.conflicts.map((line) => (
