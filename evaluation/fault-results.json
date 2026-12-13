@@ -1,0 +1,125 @@
+{
+  "jar_sha256": "3173400fdfb5ddd96bc7ccbd637afd23d2f404942aed1f815371ee6f58b86345",
+  "results": [
+    {
+      "scenario": "normal",
+      "status": 200,
+      "seconds": 0.549,
+      "attempts": [
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ]
+      ],
+      "successful_move": true,
+      "backup_settled": false,
+      "one_usage_per_round": true,
+      "rounds": 4
+    },
+    {
+      "scenario": "timeout",
+      "status": 200,
+      "seconds": 1.048,
+      "attempts": [
+        [
+          "primary",
+          "delayed"
+        ],
+        [
+          "backup",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ]
+      ],
+      "successful_move": true,
+      "backup_settled": true,
+      "one_usage_per_round": true,
+      "rounds": 4
+    },
+    {
+      "scenario": "limited",
+      "status": 200,
+      "seconds": 0.29,
+      "attempts": [
+        [
+          "primary",
+          429
+        ],
+        [
+          "backup",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ]
+      ],
+      "successful_move": true,
+      "backup_settled": true,
+      "one_usage_per_round": true,
+      "rounds": 4
+    },
+    {
+      "scenario": "failed",
+      "status": 200,
+      "seconds": 0.285,
+      "attempts": [
+        [
+          "primary",
+          503
+        ],
+        [
+          "backup",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ],
+        [
+          "primary",
+          200
+        ]
+      ],
+      "successful_move": true,
+      "backup_settled": true,
+      "one_usage_per_round": true,
+      "rounds": 4
+    }
+  ]
+}

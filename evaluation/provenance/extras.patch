@@ -1,0 +1,267 @@
+--- a/backend/app/main.py
++++ b/backend/app/main.py
+@@ -1,7 +1,7 @@
+ from fastapi import FastAPI
+ from fastapi.middleware.cors import CORSMiddleware
+ 
+-from app import knowledge
++from app import knowledge, trip_tools
+ from app.api.routes import router
+ from app.api.trips import merge_router
+ from app.api.trips import router as trips_router
+@@ -20,6 +20,7 @@
+ 
+ app.include_router(router)
+ app.include_router(knowledge.router)
++app.include_router(trip_tools.router)
+ app.include_router(trips_router)
+ app.include_router(merge_router)
+ 
+--- a/backend/app/api/schemas.py
++++ b/backend/app/api/schemas.py
+@@ -12,6 +12,7 @@
+ from pydantic import BaseModel, Field, model_validator
+ 
+ from app.models.preferences import Preferences
++from app.trip_tools import Preferences as SavedPreferences
+ 
+ 
+ class DayEdit(BaseModel):
+@@ -497,6 +498,7 @@
+ 
+     message: str = Field(min_length=1, max_length=1000)
+     plan: ItineraryRequest
++    preferences: Optional[SavedPreferences] = None
+     history: List[AgentTurn] = Field(default_factory=list, max_length=20)
+     #: "preview" always answers with a what-if the client applies only on
+     #: the traveller's say-so; "auto" lets the message decide.
+--- a/backend/app/agent/tools.py
++++ b/backend/app/agent/tools.py
+@@ -18,7 +18,7 @@
+ from pydantic import BaseModel, Field, ValidationError
+ from typing_extensions import Literal
+ 
+-from app import knowledge, preview_tool
++from app import knowledge, preview_tool, trip_tools
+ from app.api.planning import PlanRequestError, place_summary, solve_request
+ from app.api.schemas import (
+     Booking,
+@@ -126,6 +126,8 @@
+         #: Show the result as a what-if instead of applying it.
+         self.sources = {}
+         self.searched = False
++        self.last_edit = None
++        self.preferences = None
+         self.preview = False
+         self.itinerary: Optional[ItineraryResponse] = None
+         #: Edited since the last solve: the final answer must be re-solved.
+@@ -526,6 +528,13 @@
+ _TIME = {"type": "string", "description": "24-hour time, HH:MM"}
+ 
+ TOOL_SPECS: List[Dict[str, Any]] = [
++    _fn("get_weather", "Tokyo weather today and daily maximum hourly precipitation probability. "
++        "Defaults to today. Use explicit trip start_date for a trip. Missing dates are unknown.",
++        trip_tools.Weather.model_json_schema()["properties"], []),
++    _fn("calculate_budget", "Estimate Tokyo group expenses in JPY from planned stops. Only use "
++        "provided amounts. Food and transport are per adult per day. Lodging is per group per night. "
++        "limit_jpy is for the whole group. Do not convert currencies.",
++        trip_tools.Costs.model_json_schema()["properties"], []),
+     _fn("preview_conditions","Preview Tokyo calendar or indoor changes with the solver. "
+         "Provide start_date only when the traveller gives the trip start. rainy_days replaces "
+         "the list of 1-based days, [] clears it. Do not change other constraints.",
+@@ -586,6 +595,8 @@
+ 
+ #: name -> (argument model, method)
+ TOOLS: Dict[str, Tuple[type, Callable[[TripSession, Any], Dict[str, Any]]]] = {
++    "get_weather": (trip_tools.Weather, trip_tools.get_weather),
++    "calculate_budget": (trip_tools.Costs, trip_tools.calculate_budget),
+     "preview_conditions": (preview_tool.Conditions, preview_tool.preview),
+     "search_knowledge": (knowledge.Lookup, knowledge.tool),
+     "find_places": (FindPlacesArgs, TripSession.find_places),
+@@ -610,6 +621,8 @@
+         return False, {"error": f"No tool named {name!r}. Tools: {', '.join(TOOLS)}"}
+     model, method = entry
+     try:
++        if name == "calculate_budget" and session.preferences:
++            arguments = {**session.preferences.costs.model_dump(), **arguments}
+         args = model.model_validate(arguments)
+     except ValidationError as error:
+         problems = "; ".join(
+@@ -617,6 +630,13 @@
+         )
+         return False, {"error": f"Invalid arguments for {name}: {problems}"}
+     try:
+-        return True, method(session, args)
++        editing = name not in {"plan","find_places","get_weather","calculate_budget","search_knowledge","show_as_preview"}
++        signature = (name, args.model_dump())
++        if editing and session.last_edit == signature:
++            return True, {"duplicate": True, "note": "Already applied in this turn."}
++        result = method(session, args)
++        if editing:
++            session.last_edit = signature
++        return True, result
+     except ToolError as error:
+         return False, {"error": str(error)}
+--- a/backend/app/agent/assistant.py
++++ b/backend/app/agent/assistant.py
+@@ -44,6 +44,13 @@
+ SYSTEM_PROMPT = """You are the trip assistant inside a travel planner. The traveller talks to you \
+ about a trip that a constraint solver plans.
+ 
++Use get_weather before answering weather questions. Never infer weather from general knowledge.
++Unavailable probabilities must be reported as unknown. If asked to adapt the plan based on weather,
++use preview_conditions only after checking the forecast. Never assume the trip starts today.
++Use calculate_budget for trip spending estimates. Never supply invented amounts or exchange rates.
++Explain unpriced costs and the group subtotal. Missing prices are not free.
++Saved preferences are optional context only. Current requests override them. Do not change a trip
++just because defaults exist. Do not claim a restaurant can meet a dietary need without verification.
+ For a rainy-day replan or an explicit trip start date, use preview_conditions. This tool
+ runs the solver. Never invent a start date. Do not manually move or delete places for rain.
+ If it fails, explain why and leave the plan unchanged. Report retained outdoor stops.
+@@ -138,6 +145,9 @@
+             ),
+         }
+     ]
++    session.preferences = request.preferences
++    if request.preferences:
++        messages[0]["content"] += "\nOpted-in preferences: " + request.preferences.model_dump_json()
+     for turn in request.history[-MAX_HISTORY_TURNS:]:
+         messages.append({"role": turn.role, "content": turn.content})
+     messages.append({"role": "user", "content": request.message})
+@@ -223,6 +233,12 @@
+             if not reply:
+                 reply = str(error)
+ 
++    if session.dirty and session.changed:
++        session.request = request.plan
++        session.itinerary = before
++        session.changed = False
++        reply = ("无法完成改排，已保留原行程。" if re.search(r"[一-鿿]",request.message)
++                 else "I could not solve those changes. Your original plan was kept.")
+     if not reply:
+         reply = _fallback_reply(request.message, session.changed)
+ 
+@@ -230,7 +246,7 @@
+         reply = ("没有查到可靠资料，暂时无法确认。" if re.search(r"[一-鿿]", request.message)
+                  else "I couldn't verify this from the available sources.")
+     changes = impact(before, session.itinerary, session.request) if session.changed else []
+-    if any(s.tool=="preview_conditions" and s.ok for s in steps):
++    if session.changed and any(s.tool=="preview_conditions" and s.ok for s in steps):
+         from app.preview_tool import description, summary
+         changes.insert(0, description(session.request))
+         if session.itinerary and not session.dirty and all(step.tool in ("preview_conditions","plan","search_knowledge","show_as_preview") for step in steps):
+@@ -326,7 +342,7 @@
+         span.set_attribute("tool.ok", ok)
+         if not ok:
+             span.set_status(Status(StatusCode.ERROR, str(result.get("error", ""))[:200]))
+-    logger.info("assistant tool %s(%s) -> %s", name, arguments, "ok" if ok else result.get("error"))
++    logger.info("assistant tool %s -> %s", name, "ok" if ok else "failed")
+     return (
+         AgentStep(tool=name, arguments=arguments, ok=ok, summary=_summarise(name, ok, result)),
+         json.dumps(result, ensure_ascii=False),
+@@ -337,6 +353,12 @@
+     """One line per step for the UI's "what I did" list."""
+     if not ok:
+         return result.get("error", "failed")
++    if result.get("duplicate"):
++        return "Already applied"
++    if name == "get_weather":
++        return "Checked Tokyo forecast"
++    if name == "calculate_budget":
++        return f"Group subtotal: ¥{result['subtotal']:,}"
+     if name == "preview_conditions":
+         return "Checked dates and indoor alternatives"
+     if name == "search_knowledge":
+--- a/frontend/src/api/itineraryClient.ts
++++ b/frontend/src/api/itineraryClient.ts
+@@ -156,11 +156,12 @@
+   plan: PlanRequest,
+   history: AgentTurn[],
+   signal?: AbortSignal,
++  preferences?: TravelDefaults,
+ ): Promise<AgentResponse> {
+   return call<AgentResponse>('/api/agent', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+-    body: JSON.stringify({ message, plan, history }),
++    body: JSON.stringify({ message, plan, history: history.slice(-8), preferences }),
+     signal,
+   });
+ }
+@@ -220,3 +221,38 @@
+     body: JSON.stringify({ base, mine, theirs, whose }),
+   });
+ }
++
++export interface Costs {
++  adults:number;
++  food_daily?:number;
++  transport_daily?:number;
++  lodging_nightly?:number;
++  limit_jpy?:number;
++}
++export interface TravelDefaults {pace:string; interest:string; diet:string; costs:Costs}
++export const defaultsKey = 'trip.preferences.v1';
++export function readDefaults(): TravelDefaults | undefined {
++  try {
++    const raw = JSON.parse(localStorage.getItem(defaultsKey) ?? 'null');
++    if (raw && raw.costs && Number.isInteger(raw.costs.adults)) return raw;
++  } catch { /* Storage may be disabled. */ }
++  return undefined;
++}
++export interface Forecast {
++  now:{time:string;temperature_2m:number;precipitation:number};
++  days:{day:number;date:string;low:number|null;high:number|null;precip_max_pct:number|null}[];
++}
++export interface Quote {
++  subtotal:number; difference:number|null;
++  items:{label:string;unit_jpy:number;count:number}[];
++  unpriced:string[];
++  sources:{title:string;source:string}[];
++}
++function localPost<T>(path:string,body:unknown) {
++  return call<T>(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
++}
++export const forecast = (start_date:string|null, days:number) =>
++  localPost<Forecast>('/api/weather',{start_date,days});
++export const quote = (trip:ItineraryResponse,start_date:string|null,costs:Costs) =>
++  localPost<Quote>('/api/budget',{start_date,costs,days:trip.day_plans.map(d=>
++    d.stops.map(({poi_id,name,price_tier,meal})=>({poi_id,name,price_tier,meal})))});
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -14,7 +14,7 @@
+ import type { Trip } from './components/SearchBar';
+ import {
+   ItineraryError,
+-  askAssistant, previewConditions,
++  askAssistant, previewConditions, readDefaults,
+   createTrip,
+   mergePlans,
+   openTrip,
+@@ -589,7 +589,7 @@
+     setIsAsking(true);
+     setAssistantError(null);
+     try {
+-      const response = settings ? await previewConditions(base, settings) : await askAssistant(message, base, history);
++      const response = settings ? await previewConditions(base, settings) : await askAssistant(message, base, history, undefined, readDefaults());
+       if (generation !== tripGeneration.current) return;
+       const id = ++chatId.current;
+       const entry: ChatEntry = {
+--- a/frontend/src/components/AssistantPanel.tsx
++++ b/frontend/src/components/AssistantPanel.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useMemo, useRef, useState } from 'react';
+ import type { FormEvent } from 'react';
++import TripExtras from './TripExtras';
+ import { assistantPrompts } from '../data/assistant';
+ import type { AgentStep, ItineraryResponse, PlaceSummary } from '../types/itinerary';
+ 
+@@ -116,6 +117,8 @@
+           </form>
+         </details>
+       )}
++      {calendar && <TripExtras key={JSON.stringify(calendar)} calendar={calendar} itinerary={itinerary}
++        busy={isAsking} preview={onAsk} />}
+       <div className="assistant-log" ref={listRef} aria-live="polite">
+         {entries.length === 0 && (
+           <div className="assistant-suggestions">

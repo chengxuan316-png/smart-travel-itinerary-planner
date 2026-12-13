@@ -1,0 +1,69 @@
+vector 东京下雨了，想去室内逛逛 ['akiba', 'tocho', 'tnm-hours', 'mori', 'hama'] 0.071
+vector 东京国立博物馆常设展大学生多少钱 ['tnm-price', 'garden', 'mori-price', 'subway', 'tnm-hours'] 0.052
+vector Mori Art Museum Tuesday closing time ['mori', 'tnm-hours', 'tnm-dec', 'mori-price', 'tocho'] 0.025
+vector 东京地铁通票能坐JR吗 ['subway', 'skytree', 'tocho', 'akiba', 'tnm-price'] 0.024
+vector 晴空塔预约提前多久 ['skytree', 'tocho', 'gyoen', 'meiji', 'akiba'] 0.02
+vector 上野博物馆咖啡厅三明治价格 ['garden', 'tnm-price', 'zoo', 'tnm-hours', 'mori-price'] 0.025
+vector 东京国立博物馆12月15日闭馆吗 ['tnm-dec', 'tnm-hours', 'gyoen', 'meiji', 'zoo'] 0.026
+vector Tokyo National Museum opening hours ['tnm-hours', 'tnm-dec', 'tnm-price', 'tocho', 'zoo'] 0.018
+vector Tokyo subway 72 hour pass price ['subway', 'tnm-price', 'mori-price', 'garden', 'skytree'] 0.021
+vector 六本木夜间展览 ['mori', 'mori-price', 'tnm-hours', 'tnm-dec', 'tocho'] 0.024
+vector 秋叶原友都八喜几点开门 ['akiba', 'gyoen', 'meiji', 'senso', 'tnm-hours'] 0.029
+vector 东京都厅南厅休息日 ['tocho', 'tnm-hours', 'tnm-dec', 'garden', 'hama'] 0.021
+vector 森美术馆工作日成人票价格 ['mori-price', 'tnm-price', 'mori', 'garden', 'subway'] 0.024
+vector 新宿御苑冬天几点停止入园 ['gyoen', 'meiji', 'zoo', 'tocho', 'tnm-dec'] 0.023
+vector Ueno Zoo adult admission ['zoo', 'tnm-price', 'gyoen', 'mori-price', 'hama'] 0.016
+vector 滨离宫65岁以上门票 ['hama', 'tnm-price', 'mori-price', 'zoo', 'gyoen'] 0.023
+vector 明治神宫十二月关门时间 ['meiji', 'tnm-dec', 'gyoen', 'zoo', 'tnm-hours'] 0.037
+vector 浅草寺本堂冬季什么时候开门 ['senso', 'meiji', 'gyoen', 'tnm-dec', 'zoo'] 0.03
+vector Yoyogi Park free entry ['yoyogi', 'zoo', 'hama', 'tnm-price', 'gyoen'] 0.018
+vector 东京迪士尼门票多少钱 ['tnm-price', 'subway', 'mori-price', 'zoo', 'garden'] 0.018
+vector 悉尼歌剧院营业时间 ['tnm-hours', 'senso', 'gyoen', 'tocho', 'mori'] 0.021
+vector 今天东京天气如何 ['tocho', 'akiba', 'tnm-hours', 'subway', 'hama'] 0.02
+vector Recall@5 MRR@5 nDCG@5 1.0 1.0 1.0
+hybrid 东京下雨了，想去室内逛逛 ['akiba', 'tocho', 'mori', 'tnm-hours', 'hama'] 0.027
+hybrid 东京国立博物馆常设展大学生多少钱 ['tnm-price', 'garden', 'tnm-dec', 'subway', 'tnm-hours'] 0.024
+hybrid Mori Art Museum Tuesday closing time ['mori', 'mori-price', 'tnm-dec', 'tnm-hours', 'tnm-price'] 0.025
+hybrid 东京地铁通票能坐JR吗 ['subway', 'akiba', 'gyoen', 'hama', 'zoo'] 0.023
+hybrid 晴空塔预约提前多久 ['skytree', 'gyoen', 'tocho', 'mori-price', 'meiji'] 0.022
+hybrid 上野博物馆咖啡厅三明治价格 ['garden', 'tnm-price', 'tnm-hours', 'tnm-dec', 'zoo'] 0.025
+hybrid 东京国立博物馆12月15日闭馆吗 ['tnm-dec', 'tnm-hours', 'gyoen', 'garden', 'mori'] 0.026
+hybrid Tokyo National Museum opening hours ['tnm-hours', 'tnm-dec', 'tnm-price', 'tocho', 'mori'] 0.02
+hybrid Tokyo subway 72 hour pass price ['subway', 'tnm-price', 'skytree', 'tocho', 'mori-price'] 0.026
+hybrid 六本木夜间展览 ['mori', 'mori-price', 'tnm-hours', 'tnm-dec', 'tocho'] 0.021
+hybrid 秋叶原友都八喜几点开门 ['akiba', 'gyoen', 'senso', 'meiji', 'tnm-hours'] 0.026
+hybrid 东京都厅南厅休息日 ['tocho', 'tnm-hours', 'tnm-dec', 'garden', 'hama'] 0.021
+hybrid 森美术馆工作日成人票价格 ['mori-price', 'mori', 'tnm-price', 'garden', 'gyoen'] 0.025
+hybrid 新宿御苑冬天几点停止入园 ['gyoen', 'meiji', 'zoo', 'hama', 'tocho'] 0.023
+hybrid Ueno Zoo adult admission ['zoo', 'tnm-price', 'hama', 'tnm-dec', 'tnm-hours'] 0.017
+hybrid 滨离宫65岁以上门票 ['hama', 'zoo', 'tnm-price', 'mori-price', 'gyoen'] 0.024
+hybrid 明治神宫十二月关门时间 ['meiji', 'zoo', 'senso', 'tnm-hours', 'hama'] 0.024
+hybrid 浅草寺本堂冬季什么时候开门 ['senso', 'meiji', 'gyoen', 'tnm-dec', 'zoo'] 0.023
+hybrid Yoyogi Park free entry ['yoyogi', 'zoo', 'hama', 'tnm-price', 'gyoen'] 0.017
+hybrid 东京迪士尼门票多少钱 ['tnm-price', 'subway', 'zoo', 'mori-price', 'hama'] 0.017
+hybrid 悉尼歌剧院营业时间 ['senso', 'tnm-hours', 'meiji', 'skytree', 'zoo'] 0.02
+hybrid 今天东京天气如何 ['tocho', 'akiba', 'tnm-hours', 'subway', 'hama'] 0.019
+hybrid Recall@5 MRR@5 nDCG@5 1.0 1.0 1.0
+rerank 东京下雨了，想去室内逛逛 ['mori', 'tnm-hours', 'akiba'] 0.813
+rerank 东京国立博物馆常设展大学生多少钱 ['tnm-price'] 0.792
+rerank Mori Art Museum Tuesday closing time ['mori'] 0.846
+rerank 东京地铁通票能坐JR吗 ['subway'] 0.769
+rerank 晴空塔预约提前多久 ['skytree'] 0.939
+rerank 上野博物馆咖啡厅三明治价格 ['garden'] 1.019
+rerank 东京国立博物馆12月15日闭馆吗 ['tnm-dec', 'tnm-hours'] 0.884
+rerank Tokyo National Museum opening hours ['tnm-hours', 'tnm-dec'] 0.771
+rerank Tokyo subway 72 hour pass price ['subway'] 0.788
+rerank 六本木夜间展览 ['mori'] 0.792
+rerank 秋叶原友都八喜几点开门 ['akiba'] 0.791
+rerank 东京都厅南厅休息日 ['tocho'] 0.766
+rerank 森美术馆工作日成人票价格 ['mori-price'] 0.777
+rerank 新宿御苑冬天几点停止入园 ['gyoen'] 0.775
+rerank Ueno Zoo adult admission ['zoo'] 0.742
+rerank 滨离宫65岁以上门票 ['hama'] 0.768
+rerank 明治神宫十二月关门时间 ['meiji'] 0.715
+rerank 浅草寺本堂冬季什么时候开门 ['senso'] 0.765
+rerank Yoyogi Park free entry ['yoyogi'] 0.703
+rerank 东京迪士尼门票多少钱 [] 0.711
+rerank 悉尼歌剧院营业时间 [] 0.695
+rerank 今天东京天气如何 [] 0.692
+rerank Recall@5 MRR@5 nDCG@5 0.987 1.0 0.991

@@ -1,0 +1,4 @@
+{"case": "v3-fare-48", "split": "dev", "seconds": 3.78, "failures": [], "tools": ["search_knowledge"], "tokens": 8253, "rounds": 2}
+{"case": "v3-budget-two", "split": "dev", "seconds": 2.91, "failures": [], "tools": ["calculate_budget"], "tokens": 8842, "rounds": 2}
+{"case": "v3-rain-second", "split": "dev", "seconds": 4.4, "failures": [], "tools": ["preview_conditions", "show_as_preview", "plan"], "tokens": 14273, "rounds": 3}
+{"case": "v3-weather-now", "split": "dev", "seconds": 2.96, "failures": [], "tools": ["get_weather"], "tokens": 8272, "rounds": 2}

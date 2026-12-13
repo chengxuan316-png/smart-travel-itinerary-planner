@@ -1,0 +1,42 @@
+vector 东京下雨了，想去室内逛逛 ['tnm-hours', 'mori', 'skytree', 'tnm-dec', 'garden'] 0.006
+vector 东京国立博物馆常设展大学生多少钱 ['tnm-price', 'garden', 'subway', 'tnm-hours', 'tnm-dec'] 0.001
+vector Mori Art Museum Tuesday closing time ['mori', 'tnm-hours', 'tnm-dec', 'skytree', 'tnm-price'] 0.001
+vector 东京地铁通票能坐JR吗 ['subway', 'skytree', 'tnm-price', 'garden', 'mori'] 0.001
+vector 晴空塔预约提前多久 ['skytree', 'mori', 'tnm-hours', 'subway', 'garden'] 0.001
+vector 上野博物馆咖啡厅三明治价格 ['garden', 'tnm-price', 'tnm-hours', 'subway', 'tnm-dec'] 0.001
+vector 东京国立博物馆12月15日闭馆吗 ['tnm-dec', 'tnm-hours', 'mori', 'garden', 'tnm-price'] 0.001
+vector Tokyo National Museum opening hours ['tnm-hours', 'tnm-dec', 'tnm-price', 'garden', 'mori'] 0.001
+vector Tokyo subway 72 hour pass price ['subway', 'tnm-price', 'garden', 'skytree', 'tnm-hours'] 0.0
+vector 六本木夜间展览 ['mori', 'tnm-hours', 'tnm-dec', 'skytree', 'tnm-price'] 0.0
+vector 东京迪士尼门票多少钱 ['tnm-price', 'subway', 'garden', 'skytree', 'tnm-dec'] 0.0
+vector 悉尼歌剧院营业时间 ['tnm-hours', 'mori', 'skytree', 'tnm-dec', 'garden'] 0.0
+vector 今天东京天气如何 ['tnm-hours', 'subway', 'skytree', 'mori', 'garden'] 0.0
+vector Recall@5 MRR@5 nDCG@5 1.0 1.0 1.0
+hybrid 东京下雨了，想去室内逛逛 ['tnm-hours', 'mori', 'tnm-dec', 'skytree', 'subway'] 0.0
+hybrid 东京国立博物馆常设展大学生多少钱 ['tnm-price', 'garden', 'tnm-dec', 'subway', 'tnm-hours'] 0.0
+hybrid Mori Art Museum Tuesday closing time ['mori', 'tnm-dec', 'tnm-hours', 'tnm-price', 'skytree'] 0.0
+hybrid 东京地铁通票能坐JR吗 ['subway', 'skytree', 'garden', 'tnm-price', 'tnm-dec'] 0.0
+hybrid 晴空塔预约提前多久 ['skytree', 'mori', 'tnm-hours', 'subway', 'garden'] 0.0
+hybrid 上野博物馆咖啡厅三明治价格 ['garden', 'tnm-price', 'tnm-hours', 'tnm-dec', 'subway'] 0.0
+hybrid 东京国立博物馆12月15日闭馆吗 ['tnm-dec', 'tnm-hours', 'garden', 'mori', 'tnm-price'] 0.0
+hybrid Tokyo National Museum opening hours ['tnm-hours', 'tnm-dec', 'mori', 'tnm-price', 'subway'] 0.0
+hybrid Tokyo subway 72 hour pass price ['subway', 'tnm-price', 'skytree', 'tnm-dec', 'tnm-hours'] 0.0
+hybrid 六本木夜间展览 ['mori', 'tnm-hours', 'tnm-dec', 'skytree', 'tnm-price'] 0.0
+hybrid 东京迪士尼门票多少钱 ['tnm-price', 'subway', 'garden', 'tnm-dec', 'skytree'] 0.0
+hybrid 悉尼歌剧院营业时间 ['tnm-hours', 'skytree', 'mori', 'tnm-dec', 'garden'] 0.0
+hybrid 今天东京天气如何 ['subway', 'tnm-hours', 'skytree', 'tnm-dec', 'garden'] 0.0
+hybrid Recall@5 MRR@5 nDCG@5 1.0 1.0 1.0
+rerank 东京下雨了，想去室内逛逛 ['mori', 'tnm-hours'] 0.001
+rerank 东京国立博物馆常设展大学生多少钱 ['tnm-price'] 0.0
+rerank Mori Art Museum Tuesday closing time ['mori'] 0.0
+rerank 东京地铁通票能坐JR吗 ['subway'] 0.0
+rerank 晴空塔预约提前多久 ['skytree'] 0.0
+rerank 上野博物馆咖啡厅三明治价格 ['garden'] 0.0
+rerank 东京国立博物馆12月15日闭馆吗 ['tnm-dec', 'tnm-hours'] 0.0
+rerank Tokyo National Museum opening hours ['tnm-hours', 'tnm-dec'] 0.0
+rerank Tokyo subway 72 hour pass price ['subway'] 0.0
+rerank 六本木夜间展览 ['mori'] 0.001
+rerank 东京迪士尼门票多少钱 [] 0.0
+rerank 悉尼歌剧院营业时间 [] 0.0
+rerank 今天东京天气如何 [] 0.0
+rerank Recall@5 MRR@5 nDCG@5 1.0 1.0 1.0

@@ -134,7 +134,12 @@ message ─► model (via the LLM gateway) ─► tools ─► plan request ─�
   the same plan request the buttons change; `plan` runs the solver and returns its days. So
   every time the assistant states came from OR-Tools, and it can do nothing a traveller
   could not do by tapping.
-- **Bounded**: at most `AGENT_MAX_STEPS` (8) tool rounds per message. When they run out,
+- **Tokyo facts, weather and budget**: `search_knowledge` cites reviewed Tokyo records,
+  `get_weather` reads the Open-Meteo forecast, `calculate_budget` prices the planned stops
+  in JPY, and `preview_conditions` re-plans for a start date or rainy days as a preview.
+  See `deploy/README.md`.
+- **Bounded**: at most `AGENT_MAX_STEPS` (8) tool rounds per message, and at most
+  `AGENT_TOKEN_BUDGET` tokens; a message that runs out keeps the original plan. When they run out,
   one last call with `tool_choice: none` makes the model say where it got to.
 - **Errors are data**: a made-up id or an impossible time comes back to the model as an
   error it can correct on its next step, not as a crash.
@@ -236,6 +241,9 @@ backend/     FastAPI app — NLU, filtering, clustering, routing, scheduling, pi
 frontend/    React + Vite + Mapbox GL JS
 e2e/         checks that run the assistant against a real LLM gateway
 data/        tokyo_pois.json — 35 POIs across 8 districts (the curated Tokyo dataset)
+knowledge/   retrieval service over reviewed Tokyo facts (BGE-M3 + pgvector, BM25, RRF, reranker)
+deploy/      private localhost preview with Docker Compose (see deploy/README.md)
+evaluation/  agent, retrieval, route and gateway-fault experiments (see evaluation/README.md)
 ```
 
 The backend's optimization modules are pure functions with no global state, so each can

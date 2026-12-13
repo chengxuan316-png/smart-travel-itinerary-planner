@@ -1,0 +1,77 @@
+# Private preview: localhost only, no public authentication. See deploy/README.md.
+name: travel-private
+services:
+  api:
+    networks: [default, search]
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    env_file: ../backend/.env
+    environment:
+      LLM_GATEWAY_URL: ${TRAVEL_GATEWAY_URL:-http://host.docker.internal:8080/v1}
+      PREFER_LIVE_PLACES: "false"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    volumes:
+      - state:/srv/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health',timeout=3)"]
+      interval: 5s
+      retries: 10
+  web:
+    image: nginx:stable-alpine
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 3s
+      retries: 10
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4173:80"
+    volumes:
+      - ../frontend/dist:/usr/share/nginx/html:ro
+      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+  knowledge:
+    build:
+      context: ..
+      dockerfile: knowledge/Dockerfile
+    networks: [search]
+    volumes:
+      - ./models:/models:ro
+      - ../backend/app/tokyo.json:/catalog.json:ro
+    secrets: [pgpass]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 5s
+      retries: 20
+  db:
+    image: pgvector/pgvector:pg17
+    networks: [search]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pgpass
+    secrets: [pgpass]
+    volumes:
+      - knowledge_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres"]
+      interval: 3s
+      retries: 20
+  cache:
+    image: redis:7.4-alpine
+    networks: [search]
+    command: ["redis-server","--save","","--maxmemory","32mb","--maxmemory-policy","allkeys-lru"]
+networks:
+  search:
+    internal: true
+secrets:
+  pgpass:
+    file: ./pgpass
+volumes:
+  knowledge_db:
+  state:

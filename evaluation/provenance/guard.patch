@@ -1,0 +1,321 @@
+--- a/backend/app/config.py
++++ b/backend/app/config.py
+@@ -50,6 +50,8 @@
+     # eval saw deepseek-flash run out on those while getting the plan right. 8 lets
+     # them finish; simple requests stop well before either limit (median ~3 calls).
+     agent_max_steps: int = 8
++    # Input and output across the main tool loop, including its final summary.
++    agent_token_budget: int = 90000
+ 
+     #: Enables real walking times from the Mapbox Matrix API. Without it the
+     #: planner falls back to estimating from straight-line distance.
+--- a/backend/app/agent/assistant.py
++++ b/backend/app/agent/assistant.py
+@@ -159,7 +159,7 @@
+ 
+     steps: List[AgentStep] = []
+     request_ids: List[str] = []
+-    usage = {"prompt_tokens": 0, "completion_tokens": 0}
++    usage = {"prompt_tokens": 0, "completion_tokens": 0, "calls": 0}
+     reply = ""
+     stop_reason = "answered"
+ 
+@@ -170,6 +170,9 @@
+         round_span = telemetry.tracer.start_span("assistant.round", attributes={"assistant.round": rounds})
+         with trace.use_span(round_span, end_on_exit=True):
+             result = _call(messages, model, usage, request_ids, tool_choice="auto")
++            if result is None:
++                stop_reason = "token_limit"
++                break
+             message = result.message
+             calls = message.get("tool_calls") or []
+             round_span.set_attribute("llm.tool_calls", len(calls))
+@@ -221,8 +224,21 @@
+         with telemetry.tracer.start_as_current_span(
+                 "assistant.round", attributes={"assistant.round": rounds, "assistant.final": True}):
+             result = _call(messages, model, usage, request_ids, tool_choice="none")
+-        reply = (result.message.get("content") or "").strip()
++        if result is None:
++            stop_reason = "token_limit"
++        else:
++            reply = (result.message.get("content") or "").strip()
+ 
++    if stop_reason == "token_limit":
++        # Never commit a partially executed tool sequence.
++        return AgentResponse(
++            reply=("本轮已达用量限制，原行程未修改。请缩小调整范围。" if re.search(r"[一-鿿]",request.message)
++                   else "Token budget reached. Your plan is unchanged. Try a smaller request."),
++            plan=request.plan, itinerary=before, steps=steps, model=model,
++            stop_reason=stop_reason, rounds=usage["calls"],
++            gateway_request_ids=request_ids, prompt_tokens=usage["prompt_tokens"],
++            completion_tokens=usage["completion_tokens"])
++
+     # Whatever the model did, the plan sent back is a fresh solve of the
+     # request sent back, so the two can never disagree.
+     if session.dirty or session.itinerary is None:
+@@ -280,14 +296,25 @@
+     return json.dumps(plan_summary(session.itinerary), ensure_ascii=False)
+ 
+ 
++def _reserve(value):
++    # No provider tokenizer is assumed. Reserve one token per UTF-8 byte
++    # plus framing, then reconcile with the gateway's reported usage.
++    return len(json.dumps(value,ensure_ascii=False,separators=(',',':')).encode('utf8')) + 128
++
++
+ def _call(messages, model, usage, request_ids, tool_choice):
++    prompt_reserve = _reserve([messages, TOOL_SPECS, tool_choice, model])
++    remaining = settings.agent_token_budget - usage["prompt_tokens"] - usage["completion_tokens"] - prompt_reserve
++    if remaining < 128:
++        return None
++    usage["calls"] += 1
+     result = gateway.chat(
+         messages,
+         model,
+         tools=TOOL_SPECS,
+         tool_choice=tool_choice,
+         temperature=_TEMPERATURE,
+-        max_tokens=_MAX_TOKENS,
++        max_tokens=min(_MAX_TOKENS, remaining),
+         timeout=_TIMEOUT_SECONDS,
+     )
+     if result.request_id:
+@@ -297,8 +324,10 @@
+         result.finish_reason, len(result.message.get("tool_calls") or []),
+         len(result.message.get("content") or ""), result.request_id,
+     )
+-    usage["prompt_tokens"] += int(result.usage.get("prompt_tokens") or 0)
+-    usage["completion_tokens"] += int(result.usage.get("completion_tokens") or 0)
++    usage["prompt_tokens"] += max(0,int(result.usage.get("prompt_tokens") or prompt_reserve))
++    usage["completion_tokens"] += max(0,int(result.usage.get("completion_tokens") or _reserve(result.message)))
++    if usage["prompt_tokens"] + usage["completion_tokens"] > settings.agent_token_budget:
++        return None
+     return result
+ 
+ 
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -528,6 +528,7 @@
+     setRouteDays([]);
+     setChat([]);
+     previews.current.clear();
++    undoPoint.current = null;
+     setAssistantError(null);
+     // Another city is another trip: this browser leaves the shared one.
+     if (share.current) stopSharing();
+@@ -577,6 +578,49 @@
+    *  and the plan it was made on. */
+   const previews = useRef(new Map<number, { base: PlanRequest; plan: PlanRequest; itinerary: ItineraryResponse }>());
+   const chatId = useRef(0);
++  const undoPoint = useRef<{id:number; before:PlanRequest; after:PlanRequest} | null>(null);
++
++  function commitChange(next:PlanRequest, solved:ItineraryResponse, traceparent?:string | null) {
++    controller.current?.abort();
++    controller.current = null;
++    setIsPlanning(false);
++    request.current = {...next,day_edits:withoutReleased(next.day_edits,solved)};
++    setItinerary(solved);
++    adoptRequest(next);
++    setNotice(null);
++    traceNextSave.current = traceparent ?? null;
++    scheduleSave();
++    return request.current;
++  }
++
++  async function undoChange(id:number) {
++    const point = undoPoint.current;
++    const current = request.current;
++    if (!point || point.id !== id || !current || isAsking || isPlanning) return;
++    const generation = tripGeneration.current;
++    setIsAsking(true);
++    setAssistantError(null);
++    setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'pending'} : e));
++    try {
++      // Apply only the inverse of this change to the latest local/shared plan.
++      const merged = await mergePlans(point.after,point.before,current,'your change');
++      if (merged.conflicts.length) throw new Error('A later edit overlaps this change. Nothing was undone.');
++      const solved = await fetchItinerary(merged.plan);
++      if (generation !== tripGeneration.current) return;
++      if (current !== request.current || point !== undoPoint.current)
++        throw new Error('The plan changed while checking. Try undo again.');
++      commitChange(merged.plan,solved);
++      undoPoint.current = null;
++      setChat(rows=>[...rows.map(e=>e.id===id ? {...e,undo:'done' as const} : e),
++        {role:'assistant',content:'The last change was undone. Use the current plan for subsequent requests.'}]);
++    } catch (err) {
++      if (generation !== tripGeneration.current) return;
++      setAssistantError(err instanceof Error ? err.message : 'Undo failed. Your plan is unchanged.');
++      setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'ready'} : e));
++    } finally {
++      if(generation === tripGeneration.current) setIsAsking(false);
++    }
++  }
+ 
+   async function ask(message: string, settings?: {start_date: string | null; rainy_days: number[]}) {
+     // The trip as the assistant sees it. The reply is a change to this plan,
+@@ -599,6 +643,7 @@
+         sources: response.sources,
+         steps: response.steps,
+         cutShort: response.stop_reason === 'step_limit',
++        usage: response.rounds ? (response.prompt_tokens + response.completion_tokens).toLocaleString() + ' tokens · ' + response.rounds + ' calls' : undefined,
+         impact: response.changed ? response.impact : undefined,
+         preview: response.changed && response.preview ? 'open' : undefined,
+       };
+@@ -610,7 +655,7 @@
+         return;
+       }
+       // Applied now, as part of this turn: its merge and save join the turn's trace.
+-      const conflicts = await applyAssistantChange(base, response.plan, response.itinerary, response.traceparent);
++      const conflicts = await applyAssistantChange(id, base, response.plan, response.itinerary, response.traceparent);
+       if (conflicts.length > 0) {
+         setChat((entries) => entries.map((e) => (e.id === id ? { ...e, conflicts } : e)));
+       }
+@@ -639,42 +684,23 @@
+    * local edit, saved on the version this page holds.
+    */
+   async function applyAssistantChange(
+-    base: PlanRequest,
+-    proposed: PlanRequest,
+-    solved: ItineraryResponse,
++    id: number, base: PlanRequest, proposed: PlanRequest, solved: ItineraryResponse,
+     traceparent?: string | null,
+   ): Promise<string[]> {
+-    const current = request.current;
+-    if (current === base) {
+-      controller.current?.abort(); // a re-plan of the old plan must not land on top
+-      request.current = { ...proposed, day_edits: withoutReleased(proposed.day_edits, solved) };
+-      setItinerary(solved);
+-      adoptRequest(proposed);
+-      setNotice(null);
+-      traceNextSave.current = traceparent ?? null;
+-      scheduleSave();
+-      return [];
+-    }
+-    const generation = tripGeneration.current;
+-    let draft = current;
+-    while (draft && generation === tripGeneration.current) {
+-      const merged = await mergePlans(base, proposed, draft, "the assistant's change", traceparent);
++    const generation = tripGeneration.current;
++    while (generation === tripGeneration.current) {
++      const current = request.current;
++      if (!current) return [];
++      const merged = current === base ? {plan: proposed, conflicts: []}
++        : await mergePlans(base, proposed, current, "the assistant's change", traceparent);
+       if (generation !== tripGeneration.current) return [];
+-      if (request.current !== draft) {
+-        // An edit arrived during the merge. Recompute against the latest draft.
+-        draft = request.current;
+-        continue;
+-      }
+-      adoptRequest(merged.plan);
+-      setNotice(null);
+-      // The save this solve schedules carries the trace; if the solve fails or
+-      // is overtaken by an edit, no later save picks it up.
+-      traceNextSave.current = traceparent ?? null;
+-      try {
+-        await solve(merged.plan);
+-      } finally {
+-        traceNextSave.current = null;
+-      }
++      if (current !== request.current) continue;
++      const result = current === base ? solved : await fetchItinerary(merged.plan);
++      if (generation !== tripGeneration.current) return [];
++      if (current !== request.current) continue;
++      const after = commitChange(merged.plan,result,traceparent);
++      undoPoint.current = {id, before:current, after};
++      setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'ready'} : e.undo==='ready' ? {...e,undo:undefined} : e));
+       return merged.conflicts;
+     }
+     return [];
+@@ -682,13 +708,14 @@
+ 
+   async function applyPreview(id: number) {
+     const held = previews.current.get(id);
+-    if (!held) return;
++    if (!held || isAsking) return;
++    setIsAsking(true);
+     const generation = tripGeneration.current;
+     setChat((entries) => entries.map((e) => (e.id === id ? { ...e, preview: 'applying' } : e)));
+     try {
+       // Merged on the plan the preview was made on, so a teammate's edit
+       // that arrived while it was on screen survives.
+-      const conflicts = await applyAssistantChange(held.base, held.plan, held.itinerary);
++      const conflicts = await applyAssistantChange(id, held.base, held.plan, held.itinerary);
+       previews.current.delete(id);
+       setChat((entries) =>
+         entries.map((e) =>
+@@ -699,6 +726,8 @@
+       if (generation !== tripGeneration.current) return;
+       setChat((entries) => entries.map((e) => (e.id === id ? { ...e, preview: 'open' } : e)));
+       setAssistantError('Could not use that plan. Try again.');
++    } finally {
++      if (generation === tripGeneration.current) setIsAsking(false);
+     }
+   }
+ 
+@@ -1017,6 +1046,7 @@
+                     } : undefined}
+                     onApplyPreview={(index) => void applyPreview(index)}
+                     onDismissPreview={dismissPreview}
++                    onUndo={(id)=>void undoChange(id)}
+                   />
+                 }
+                 controls={controls}
+--- a/frontend/src/types/itinerary.ts
++++ b/frontend/src/types/itinerary.ts
+@@ -566,7 +566,8 @@
+   preview: boolean;
+   /** What the change does to the days, line by line. */
+   impact: string[];
+-  stop_reason: 'answered' | 'step_limit';
++  stop_reason: 'answered' | 'step_limit' | 'token_limit';
++  rounds: number;
+   model: string;
+   gateway_request_ids: string[];
+   /** This turn's trace, to look up in Grafana (Explore → Tempo → trace ID). */
+--- a/frontend/src/components/AssistantPanel.tsx
++++ b/frontend/src/components/AssistantPanel.tsx
+@@ -14,6 +14,8 @@
+   steps?: AgentStep[];
+   /** The assistant ran out of tool rounds before finishing. */
+   cutShort?: boolean;
++  usage?: string;
++  undo?: 'ready' | 'pending' | 'done';
+   /** What the change does to the days. */
+   impact?: string[];
+   /** Parts of the assistant's change that gave way to edits made meanwhile. */
+@@ -37,6 +39,7 @@
+   /** Use a what-if (by its entry's id), or set it aside. */
+   onApplyPreview: (id: number) => void;
+   onDismissPreview: (id: number) => void;
++  onUndo: (id: number) => void;
+ }
+ 
+ /**
+@@ -54,7 +57,7 @@
+   onRetryReady,
+   onAsk, calendar,
+   onApplyPreview,
+-  onDismissPreview,
++  onDismissPreview, onUndo,
+ }: Props) {
+   const prompts = useMemo(() => assistantPrompts(itinerary, places), [itinerary, places]);
+   const [draft, setDraft] = useState('');
+@@ -165,10 +168,16 @@
+                   </div>
+                 )}
+                 {entry.preview === 'applying' && <p className="assistant-impact-state">Applying…</p>}
+-                {entry.preview === 'applied' && <p className="assistant-impact-state">Used.</p>}
++                {entry.preview === 'applied' && entry.undo !== 'done' && <p className="assistant-impact-state">Used.</p>}
+                 {entry.preview === 'dismissed' && <p className="assistant-impact-state">Kept the current plan.</p>}
+               </div>
+             )}
++            {entry.undo === 'done' && <p role="status">Change undone.</p>}
++            {entry.undo && entry.undo !== 'done' && <button type="button" className="link"
++              disabled={isAsking || entry.undo === 'pending'} onClick={() => entry.id !== undefined && onUndo(entry.id)}>
++              {entry.undo === 'pending' ? 'Undoing…' : 'Undo this change'}
++            </button>}
++            {entry.usage && <small style={{display:'block',marginTop:6}}>{entry.usage}</small>}
+             {entry.conflicts && entry.conflicts.length > 0 && (
+               <ul className="assistant-conflicts">
+                 {entry.conflicts.map((line) => (

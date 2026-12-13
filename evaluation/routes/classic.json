@@ -1,0 +1,31 @@
+{
+  "model": "deepseek-flash",
+  "seconds": 0.716,
+  "usage": {
+    "prompt_tokens": 383,
+    "completion_tokens": 53,
+    "total_tokens": 436,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "prompt_cache_hit_tokens": 0,
+    "prompt_cache_miss_tokens": 383
+  },
+  "thinking": "disabled",
+  "captured": "2026-12-13T02:22:05.130765+00:00",
+  "prompt": "Build a Tokyo trip. Return JSON {\"days\":[[\"id\",...],...]} only. 2 days, 4 stops per day. Visit each id once, minimise travel and finish visits during opening hours. Daily window 540 to 1140 in minutes from midnight. No hotel legs. Input [id,district,latitude,longitude,opening hours,stay minutes]. [[\"takeshita-street\", \"Harajuku\", 35.6704, 139.7054, \"10:00-20:00\", 45], [\"ueno-park\", \"Ueno\", 35.7147, 139.7738, \"05:00-23:00\", 60], [\"ameyoko-market\", \"Ueno\", 35.7098, 139.7746, \"10:00-20:00\", 40], [\"yoyogi-park\", \"Harajuku\", 35.672, 139.6949, \"24/7\", 45], [\"tokyo-skytree\", \"Asakusa\", 35.7101, 139.8107, \"10:00-21:00\", 90], [\"shibuya-crossing\", \"Shibuya\", 35.6595, 139.7005, \"24/7\", 20], [\"senso-ji\", \"Asakusa\", 35.7148, 139.7967, \"06:00-17:00\", 60], [\"meiji-shrine\", \"Harajuku\", 35.6764, 139.6993, \"05:00-18:00\", 60]]",
+  "days": [
+    [
+      "yoyogi-park",
+      "meiji-shrine",
+      "takeshita-street",
+      "shibuya-crossing"
+    ],
+    [
+      "senso-ji",
+      "tokyo-skytree",
+      "ameyoko-market",
+      "ueno-park"
+    ]
+  ]
+}

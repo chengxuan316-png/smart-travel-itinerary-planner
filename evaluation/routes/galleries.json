@@ -1,0 +1,31 @@
+{
+  "model": "deepseek-flash",
+  "seconds": 0.535,
+  "usage": {
+    "prompt_tokens": 393,
+    "completion_tokens": 59,
+    "total_tokens": 452,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "prompt_cache_hit_tokens": 0,
+    "prompt_cache_miss_tokens": 393
+  },
+  "thinking": "disabled",
+  "captured": "2026-12-13T02:22:05.824250+00:00",
+  "prompt": "Build a Tokyo trip. Return JSON {\"days\":[[\"id\",...],...]} only. 2 days, 4 stops per day. Visit each id once, minimise travel and finish visits during opening hours. Daily window 570 to 1080 in minutes from midnight. No hotel legs. Input [id,district,latitude,longitude,opening hours,stay minutes]. [[\"ueno-zoo\", \"Ueno\", 35.7161, 139.7712, \"09:30-17:00\", 90], [\"tocho-observatory\", \"Shinjuku\", 35.6896, 139.6917, \"09:30-22:00\", 40], [\"kanda-myojin-shrine\", \"Akihabara\", 35.702, 139.7677, \"24/7\", 30], [\"akihabara-electric-town\", \"Akihabara\", 35.7022, 139.7741, \"10:00-20:00\", 60], [\"roppongi-hills\", \"Roppongi\", 35.6604, 139.7292, \"10:00-22:00\", 60], [\"shinjuku-gyoen\", \"Shinjuku\", 35.6852, 139.71, \"09:00-16:30\", 75], [\"mori-art-museum\", \"Roppongi\", 35.6605, 139.7293, \"10:00-22:00\", 75], [\"tokyo-national-museum\", \"Ueno\", 35.7188, 139.7765, \"09:30-17:00\", 90]]",
+  "days": [
+    [
+      "ueno-zoo",
+      "tokyo-national-museum",
+      "kanda-myojin-shrine",
+      "akihabara-electric-town"
+    ],
+    [
+      "shinjuku-gyoen",
+      "tocho-observatory",
+      "mori-art-museum",
+      "roppongi-hills"
+    ]
+  ]
+}

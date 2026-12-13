@@ -1,0 +1,11 @@
+--- a/backend/app/agent/assistant.py
++++ b/backend/app/agent/assistant.py
+@@ -423,6 +423,8 @@
+ #: trip nobody asked to change, so the list leans towards catching.
+ _HYPOTHETICAL = re.compile(
+     r"(如果|假如|要是|假设|万一|会不会|会错过|会怎样|会怎么样|行不行|可不可以先看"
++    r"|先预览|只(?:想|要)?预览|请预览|^预览|先看看效果|暂不应用|先别应用"
++    r"|\bpreview only\b|\b(?:please|just|only|a|to) preview\b|^preview\b|\bpreview first\b"
+     r"|\bwhat if\b|\bwhat would\b|\bwould (?:we|i|it|that)\b|\bif we\b|\bif i\b|\bsuppose\b|\bhypothetically\b)",
+     re.IGNORECASE,
+ )

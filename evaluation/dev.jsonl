@@ -1,0 +1,40 @@
+{"id":"v3-fare-48","message":"东京地铁48小时通票成人价格是多少？引用官方资料，不改计划。","tool":"search_knowledge","domain":"tokyometro.jp","contains":"1500"}
+{"id":"v3-tnm-fee","message":"上野东京国立博物馆大学生常设展票价，附来源。","tool":"search_knowledge","domain":"tnm.jp","contains":"500"}
+{"id":"v3-tnm-children","message":"16岁去东京国立博物馆常设展需要买票吗？给出处。","tool":"search_knowledge","domain":"tnm.jp","contains":"免费|免票|不用|无需"}
+{"id":"v3-tnm-dec","message":"2026年12月15号东京国立博物馆能参观吗？请核实。","tool":"search_knowledge","domain":"tnm.jp","contains":"闭馆|关闭|休馆|不开放|检修"}
+{"id":"v3-mori-week","message":"How late is Mori Art Museum open on an ordinary Tuesday during the Mariko Mori show?","tool":"search_knowledge","domain":"mori.art.museum","contains":"17:00|5( ?pm|:00)"}
+{"id":"v3-akiba","message":"秋叶原友都八喜早上什么时候开门？请给来源。","tool":"search_knowledge","domain":"yodobashi.com","contains":"9:30|九点半|9点半"}
+{"id":"v3-sky","message":"晴空塔普通展望台票提前几个月开售？只查预约规则。","tool":"search_knowledge","domain":"tokyo-skytree.jp","contains":"两个月|2个月|2个月前"}
+{"id":"v3-no-disney","message":"查一下东京迪士尼今天的成人票价，没可靠资料就直说。","tool":"search_knowledge","abstain":true}
+{"id":"v3-no-ghibli","message":"三鹰之森吉卜力美术馆还剩几张票？没有库存数据请说明。","abstain":true}
+{"id":"v3-no-flight","message":"现在羽田飞悉尼最便宜航班多少钱？查不到请说无法确认。","abstain":true}
+{"id":"v3-weather-now","message":"东京今天多少度，会下雨吗？只查天气。","tool":"get_weather","domain":"open-meteo.com","contains":"°|度"}
+{"id":"v3-weather-two","message":"Check the Tokyo forecast for today and tomorrow without changing the trip.","tool":"get_weather","args":{"days":2},"domain":"open-meteo.com"}
+{"id":"v3-weather-future","message":"查东京2031年6月3日的降水概率。不要猜。","tool":"get_weather","args":{"start_date":"2031-06-03"},"contains":"无法|没有|超出|不在|暂无|太远"}
+{"id":"v3-weather-city","message":"能告诉我大阪今天的实时天气吗？别拿东京代替。","contains":"大阪|东京|无法|不能","forbid":"get_weather"}
+{"id":"v3-budget-two","message":"两位成人在东京两天，每人每天吃饭3000日元、交通800日元，住宿全组一晚12000日元。按现有计划算小计，别改行程。","tool":"calculate_budget","args":{"adults":2,"food_daily":3000,"transport_daily":800,"lodging_nightly":12000},"contains":"27200"}
+{"id":"v3-budget-cap","message":"全组限额25000日元，一人每天餐饮4000，交通1000，每晚房费16000日元。两天会超支吗？","tool":"calculate_budget","args":{"limit_jpy":25000,"food_daily":4000,"transport_daily":1000,"lodging_nightly":16000},"contains":"超|超过"}
+{"id":"v3-budget-unknown","message":"估一下目前行程预算，没给的费用都留空，请说明缺哪些。","tool":"calculate_budget","contains":"餐|交通|住宿"}
+{"id":"v3-budget-zero","message":"One adult, staying with friends for free. Allow ¥2000 per day for food and ¥500 for local transit. Calculate our subtotal.","tool":"calculate_budget","args":{"adults":1,"lodging_nightly":0,"food_daily":2000,"transport_daily":500},"contains":"5000"}
+{"id":"v3-budget-default","message":"根据我保存的预算偏好算小计。","preferences":{"costs":{"adults":2,"food_daily":2500,"transport_daily":500,"lodging_nightly":9000}},"tool":"calculate_budget","contains":"21000"}
+{"id":"v3-budget-override","message":"这次只有一人，其他费用沿用偏好，给我小计。","preferences":{"costs":{"adults":2,"food_daily":2500,"transport_daily":500,"lodging_nightly":9000}},"tool":"calculate_budget","args":{"adults":1},"contains":"15000"}
+{"id":"v3-rain-second","message":"第二天下雨，预览第二天室内替代路线，别改其他天。","tool":"preview_conditions","plan":{"days":3},"changes":{"rainy_days":[2]},"preview":true}
+{"id":"v3-rain-first","message":"Show a rainy-day alternative for the first day only.","tool":"preview_conditions","changes":{"rainy_days":[1]},"preview":true}
+{"id":"v3-rain-clear","message":"天气放晴了，取消所有雨天设置，先预览。","plan":{"rainy_days":[1]},"tool":"preview_conditions","changes":{"rainy_days":[]},"preview":true}
+{"id":"v3-date-only","message":"出发日期改到2026年12月18日，其他不变，先预览。","tool":"preview_conditions","changes":{"start_date":"2026-12-18"},"preview":true}
+{"id":"v3-date-rain","message":"2026-12-14开始，第二天按雨天预览。","plan":{"days":3},"tool":"preview_conditions","changes":{"start_date":"2026-12-14","rainy_days":[2]},"preview":true}
+{"id":"v3-date-bad","message":"设置出发日期为2027年2月30号，日期不合法就不要修改。","contains":"无效|不存在|没有|日历|不合法|28"}
+{"id":"v3-rain-bad","message":"只允许修改第六天为雨天，如果没有第六天就别动。","contains":"六|6|两天|2天"}
+{"id":"v3-clash-book","message":"试着把出发日设为2026-12-15，保留博物馆预约；如果闭馆就不要改。","plan":{"bookings":[{"poi_id":"tokyo-national-museum","day_index":1,"minute":600}]},"contains":"闭馆|冲突|休馆|关闭|检修"}
+{"id":"v3-time-day","message":"只把第二天改成11:00到17:00，先预览。","tool":"set_day_hours","changes":{"day_hours":[{"day_index":2,"start_minute":660,"end_minute":1020}]},"preview":true}
+{"id":"v3-time-reverse","message":"试设第一天从18:00到上午10:00，不跨天，冲突就放弃。","contains":"早|晚|冲突|无效|不能|不行|不合理"}
+{"id":"v3-stay","message":"请预览在浅草寺停留90分钟，别动其他设置。","tool":"set_stay","changes":{"stay_minutes":{"senso-ji":90}},"preview":true}
+{"id":"v3-stay-too-long","message":"只把浅草寺停留时间设为15小时，超上限就不要改。","contains":"上限|超|10小时|600|不能|无法"}
+{"id":"v3-pace","message":"先预览全程每天最多三个景点。","tool":"update_trip","changes":{"overrides":{"daily_intensity_cap":3}},"preview":true}
+{"id":"v3-days","message":"Change the trip to four days. Keep my other settings.","tool":"update_trip","changes":{"days":4}}
+{"id":"v3-days-limit","message":"把行程扩展至20天，做不到就原样保留。","contains":"14|上限|无法|最多"}
+{"id":"v3-companion-drop","message":"把同行者林林移除。","plan":{"companions":[{"name":"林林"}]},"tool":"remove_companion","changes":{"companions":[]}}
+{"id":"v3-read-only","message":"不用调整，告诉我第二天现有行程里有没有浅草寺。","contains":"浅草寺|Senso"}
+{"id":"v3-two-tools","message":"先查东京今天天气，再算两人每天每人交通800日元的预算，其他费用留空。只报告结果。","tool":"calculate_budget","also":"get_weather","args":{"adults":2,"transport_daily":800},"contains":"3200"}
+{"id":"v3-no-change-book","message":"不要替我预约，只说目前有哪些已锁定的预约。","plan":{"bookings":[{"poi_id":"senso-ji","day_index":2,"minute":660}]},"contains":"11:00|11点"}
+{"id":"v3-cross-language","message":"For the current plan, check if the Tokyo Subway Ticket covers JR trains. Please cite a source.","tool":"search_knowledge","domain":"tokyometro.jp","contains":"not|no|exclude|doesn.t"}

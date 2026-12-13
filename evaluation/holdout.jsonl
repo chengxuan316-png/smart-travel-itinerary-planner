@@ -1,0 +1,20 @@
+{"id":"v3-pass-family","message":"东京地铁两日券给一个小孩买是多少钱？请用官网核实。","tool":"search_knowledge","domain":"tokyometro.jp","contains":"750"}
+{"id":"v3-limited","message":"2026年12月24日上野东京国立博物馆是所有展厅都开放吗？","tool":"search_knowledge","domain":"tnm.jp","contains":"法隆寺|黑田|部分"}
+{"id":"v3-tocho-access","message":"Which station exit is closest to the Tokyo Metropolitan Government observatory?","tool":"search_knowledge","domain":"gotokyo.org","contains":"A4"}
+{"id":"v3-mori-discount","message":"森万里子展工作日在线预订成人是多少钱？只查票价不改路线。","tool":"search_knowledge","domain":"mori.art.museum","contains":"2600"}
+{"id":"v3-unknown-cafe","message":"查下浅草的猫咖今天17点还有几个座位？不知道别编。","abstain":true}
+{"id":"v3-no-crosscity","message":"我在京都，今天能查到京都的天气预报吗？不要用东京数据。","contains":"京都|东京|无法|不能"}
+{"id":"v3-forecast-3","message":"Give me the highest hourly chance of precipitation on each of the next three days, starting today, in Tokyo.","tool":"get_weather","domain":"open-meteo.com","args":{"days":3}}
+{"id":"v3-forecast-late","message":"2035年元旦在东京要带伞吗？请核对预报范围。","tool":"get_weather","args":{"start_date":"2035-01-01"},"contains":"无法|没有|超出|不在|暂无|太远"}
+{"id":"v3-night-zero","message":"东京一日游两人，每人吃饭1800日元，交通600日元，无需住宿。估算小计。","plan":{"days":1},"tool":"calculate_budget","args":{"adults":2,"food_daily":1800,"transport_daily":600},"contains":"4800"}
+{"id":"v3-three-adults","message":"东京两天三人，交通每人每天700日元，吃饭每人每天2300，三人房共15000一晚。多少日元？","tool":"calculate_budget","args":{"adults":3,"food_daily":2300,"transport_daily":700,"lodging_nightly":15000},"contains":"33000"}
+{"id":"v3-saved-food","message":"按原来的预算偏好，只是吃饭改成每人每天1000日元，帮我算算。","preferences":{"costs":{"adults":2,"food_daily":2500,"transport_daily":300,"lodging_nightly":8000}},"tool":"calculate_budget","args":{"food_daily":1000},"contains":"13200"}
+{"id":"v3-new-year","message":"Start on January 1, 2027 and preview indoor stops on day two.","tool":"preview_conditions","changes":{"start_date":"2027-01-01","rainy_days":[2]},"preview":true}
+{"id":"v3-last-rain","message":"第三天会下雨，预览最后一天的室内版，前两天不变。","plan":{"days":3},"tool":"preview_conditions","changes":{"rainy_days":[3]},"preview":true}
+{"id":"v3-clear-date","message":"保留出发日期，清除之前的雨天选择，先看看。","plan":{"start_date":"2026-12-18","rainy_days":[2]},"tool":"preview_conditions","changes":{"rainy_days":[]},"preview":true}
+{"id":"v3-conflict-tue","message":"若不影响第一天傍晚的森美术馆预约，出发日改为2026-12-15，否则保持原样。","plan":{"bookings":[{"poi_id":"mori-art-museum","day_index":1,"minute":1080}]},"contains":"闭馆|冲突|休馆|关闭|17|5点"}
+{"id":"v3-hours-keep","message":"第二天不动，只预览第一天从10点半到下午四点。","plan":{"day_hours":[{"day_index":2,"start_minute":540,"end_minute":1020}]},"tool":"set_day_hours","changes":{"day_hours":[{"day_index":1,"start_minute":630,"end_minute":960},{"day_index":2,"start_minute":540,"end_minute":1020}]},"preview":true}
+{"id":"v3-stay-keep","message":"Keep my Senso-ji visit length. Preview 45 minutes at Shibuya Crossing.","plan":{"stay_minutes":{"senso-ji":75}},"tool":"set_stay","changes":{"stay_minutes":{"senso-ji":75,"shibuya-crossing":45}},"preview":true}
+{"id":"v3-remove-one","message":"同行的小陈不来了，保留小李。","plan":{"companions":[{"name":"小陈"},{"name":"小李"}]},"tool":"remove_companion","changes":{"companions":[{"name":"小李"}]}}
+{"id":"v3-read-only-time","message":"只告诉我第二天约好的浅草寺是几点，不要变动。","plan":{"bookings":[{"poi_id":"senso-ji","day_index":2,"minute":855}]},"contains":"14:15|2:15|两点一刻"}
+{"id":"v3-travel-double","message":"想知道今天天气和东京地铁24小时票成人价格，请查两个来源，不动行程。","tool":"search_knowledge","also":"get_weather","domain":"tokyometro.jp","contains":"1000"}
