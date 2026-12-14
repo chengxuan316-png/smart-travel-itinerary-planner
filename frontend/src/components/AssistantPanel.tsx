@@ -105,6 +105,8 @@ export default function AssistantPanel({
               const data = new FormData(event.currentTarget);
               const start_date = String(data.get('start') || '') || null;
               const rainy_days = data.getAll('rain').map(Number);
+              // Reopening a dismissed preview must show the committed dates.
+              event.currentTarget.reset();
               event.currentTarget.closest('details')?.removeAttribute('open');
               onAsk('Preview dates and rainy days', { start_date, rainy_days });
             }}>

@@ -548,3 +548,26 @@ def test_confirmed_add_is_still_a_preview(model):
     model(tools(call("add_places", {"poi_ids": ["tokyo-skytree"]})), answer("Added."))
     r = ask("Yes, add Skytree")
     assert r.changed and r.preview and r.impact
+
+
+def test_move_search_without_scheduled_match_asks_before_add(model):
+    model(tools(call("find_places", {"query": "nonexistent-place"})),
+          answer("Try a different shop instead."))
+    r = ask("把没排进去的美术馆移到第二天")
+    assert not r.changed and "添加" in r.reply and "shop" not in r.reply
+
+
+def test_simple_move_describes_solved_preview_conditionally(model):
+    model(tools(call("move_to_day", {"poi_ids": ["meiji-shrine"], "day": 2})),
+          answer("已移到第二天。"))
+    r = ask("把明治神宫移到第二天", days=4)
+    assert r.changed and r.preview and "确认后" in r.reply and "已移到" not in r.reply
+    stop = next(s for s in r.itinerary.day_plans[1].stops if s.poi_id == "meiji-shrine")
+    assert stop.name in r.reply and stop.arrival_time in r.reply and not r.plan.bookings
+
+
+def test_move_with_separate_lookup_keeps_the_answer(model):
+    model(tools(call("move_to_day", {"poi_ids": ["meiji-shrine"], "day": 2}),
+                call("calculate_budget", {"adults": 1}, "c2")), answer("保留预算说明。"))
+    r = ask("把明治神宫移到第二天，顺便估算预算", days=4)
+    assert r.preview and "保留预算说明" in r.reply

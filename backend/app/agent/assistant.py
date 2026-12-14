@@ -25,6 +25,7 @@ from opentelemetry.trace import Status, StatusCode
 from app import metrics, stages, telemetry
 from app.agent import factcheck
 from app.agent.impact import impact
+from app.agent.scope import MOVE, broad, move_preview
 from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
 from app.api.schemas import AgentRequest, AgentResponse, AgentStep
 from app.config import settings
@@ -189,8 +190,8 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         messages.append({"role": turn.role, "content": content})
     messages.append({"role": "user", "content": request.message})
     messages[0]["content"] += (
-        "\nA move applies only to a scheduled stop. Ask before adding a missing stop. "
-        "Never infer a fixed reservation from a time window. Changes may require preview.")
+        "\nA move applies only to a scheduled stop. Ask before adding a missing stop. Do not offer substitutes unless asked. "
+        "Never infer a fixed reservation from a time window. All stop edits are previews. Use conditional language until confirmed.")
     if forced_preview:
         messages[0]["content"] += (
             "\n\nThis message is a what-if. Whatever you change is shown to the traveller as a "
@@ -346,8 +347,14 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         changes.insert(0, description(session.request))
         if session.itinerary and not session.dirty and all(step.tool in ("preview_conditions","plan","search_knowledge","show_as_preview") for step in steps):
             reply = summary(session.request,session.itinerary,bool(re.search(r"[一-鿿]",request.message)))
-    from app.agent.scope import MOVE, broad
     chinese = bool(re.search(r"[一-鿿]", request.message))
+    # Search can end a move request without any edit tool reaching confirm_add.
+    # Preserve separate knowledge answers, failed searches and solver conflicts.
+    if (not session.changed and before and MOVE.search(request.message) and steps
+            and all(s.ok and s.tool == "find_places" for s in steps)):
+        reply = ("行程未修改。请确认要移动的景点在原行程中的名称。若原来没有，要先检查能否添加并预览吗？"
+                 if chinese else "Nothing changed. Which stop in your itinerary should I move? "
+                 "If it isn't there, should I check whether it can be added in a preview?")
     blocked = any(s.code == "unauthorized_booking" for s in steps)
     if blocked:
         reply = ("未设置固定时间。请明确需要固定的景点、日期和时间。" if chinese else
@@ -361,6 +368,7 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
                             or session.request.bookings != request.plan.bookings
                             or broad(before, session.itinerary)):
         session.preview = True
+        reply = move_preview(steps, session.itinerary, chinese) or reply
         reply = (("仅预览，原行程未修改。请查看变更后再确认。" if chinese else
                   "Preview only. Your trip is unchanged until you apply these changes.")
                  + "\n" + reply)

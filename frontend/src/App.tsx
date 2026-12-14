@@ -144,6 +144,9 @@ export default function App() {
   const [assistantRetryAt, setAssistantRetryAt] = useState<number | null>(null);
 
   const request = useRef<PlanRequest | null>(null);
+  // A request can be in flight or fail. Only associate a displayed solution
+  // with the exact request that produced it, including any released pins.
+  const solutions = useRef(new WeakMap<PlanRequest, ItineraryResponse>());
   const controller = useRef<AbortController | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLDivElement>(null);
@@ -218,9 +221,11 @@ export default function App() {
     setError(null);
     try {
       const response = await fetchItinerary(next, abort.signal);
+      if (abort.signal.aborted || request.current !== next) return;
       if (response.day_plans.some((day) => day.released_pins.length > 0)) {
         request.current = { ...next, day_edits: withoutReleased(next.day_edits, response) };
       }
+      solutions.current.set(request.current, response);
       setItinerary(response);
       // A local edit to a shared trip is saved; one that came from the
       // shared trip is not sent back.
@@ -585,6 +590,7 @@ export default function App() {
     controller.current = null;
     setIsPlanning(false);
     request.current = {...next,day_edits:withoutReleased(next.day_edits,solved)};
+    solutions.current.set(request.current, solved);
     setItinerary(solved);
     adoptRequest(next);
     setNotice(null);
@@ -602,14 +608,22 @@ export default function App() {
     setAssistantError(null);
     setChat(rows=>rows.map(e=>e.id===id ? {...e,undo:'pending'} : e));
     try {
-      // Apply only the inverse of this change to the latest local/shared plan.
-      const merged = await mergePlans(point.after,point.before,current,'your change');
-      if (merged.conflicts.length) throw new Error('A later edit overlaps this change. Nothing was undone.');
-      const solved = await fetchItinerary(merged.plan);
+      // Live restaurant search can return different stops on a second solve.
+      // Restore the exact local plan only when nothing else has changed.
+      const snapshot = current === point.after && !share.current
+        ? solutions.current.get(point.before) : undefined;
+      let plan = point.before;
+      let solved = snapshot;
+      if (!solved) {
+        const merged = await mergePlans(point.after, point.before, current, 'your change');
+        if (merged.conflicts.length) throw new Error('A later edit overlaps this change. Nothing was undone.');
+        plan = merged.plan;
+        solved = await fetchItinerary(plan);
+      }
       if (generation !== tripGeneration.current) return;
       if (current !== request.current || point !== undoPoint.current)
         throw new Error('The plan changed while checking. Try undo again.');
-      commitChange(merged.plan,solved);
+      commitChange(plan, solved);
       undoPoint.current = null;
       setChat(rows=>[...rows.map(e=>e.id===id ? {...e,undo:'done' as const} : e),
         {role:'assistant',content:'The last change was undone. Use the current plan for subsequent requests.'}]);

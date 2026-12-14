@@ -34,3 +34,25 @@ def broad(before, after):
     return (reordered >= 3 or len(before.day_plans) != len(after.day_plans)
             or bool(set(old.values()) - set(new.values()))
             or sum(old.get(k) != new.get(k) for k in old.keys() | new.keys()) >= 3)
+
+
+def move_preview(steps, itinerary, chinese):
+    """Describe a single proposed move from the solve, never as an applied edit."""
+    moves = [s for s in steps if s.tool == "move_to_day"]
+    if len(moves) != 1 or not itinerary or any(
+        not s.ok or s.tool not in {"find_places", "move_to_day", "plan", "show_as_preview"}
+        for s in steps
+    ):
+        return None
+    args = moves[0].arguments
+    if len(args["poi_ids"]) != 1:
+        return None
+    for day in itinerary.day_plans:
+        for stop in day.stops:
+            if stop.poi_id == args["poi_ids"][0] and day.day_index == args["day"]:
+                if chinese:
+                    return f"确认后，{stop.name} 将移至第 {day.day_index} 天，预计 {stop.arrival_time} 到达。"
+                return (f"If you apply this plan, {stop.name} will move to day {day.day_index}, "
+                        f"with an estimated arrival at {stop.arrival_time}.")
+    return ("预览中未能将目标景点排入指定日期。" if chinese else
+            "The requested stop could not be scheduled on that day in this preview.")
