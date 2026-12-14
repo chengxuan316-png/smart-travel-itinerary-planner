@@ -489,3 +489,62 @@ def test_at_the_step_limit_the_model_is_told_the_trip_is_already_replanned(model
     final_instruction = scripted.calls[-1]["messages"][-1]["content"]
     assert "has been re-planned" in final_instruction and "senso-ji" in final_instruction.lower()
     assert any("senso-ji" in [s.poi_id for s in d.stops] for d in response.itinerary.day_plans if d.day_index == 1)
+
+
+@pytest.mark.parametrize("name,args", [
+    ("add_places", {"poi_ids": ["not-scheduled"]}),
+    ("move_to_day", {"poi_ids": ["not-scheduled"], "day": 2}),
+    ("book", {"poi_id": "not-scheduled", "day": 2, "time": "10:00"}),
+    ("replace_place", {"old_poi_id": "senso-ji", "new_poi_id": "not-scheduled"}),
+])
+def test_missing_move_rolls_back_the_whole_turn(model, name, args):
+    model(tools(call("remove_places", {"poi_ids": ["senso-ji"]}), call(name, args, "c2")))
+    r = ask("把吉卜力美术馆移动到第二天上午")
+    assert r.steps[-1].code == "confirm_add"
+    assert not r.changed and not r.preview and not r.plan.removed and not r.plan.bookings
+    assert "添加" in r.reply
+
+
+def test_implicit_morning_does_not_create_booking(model):
+    model(tools(call("book", {"poi_id": "senso-ji", "day": 1, "time": "10:00"})), answer("Booked"))
+    r = ask("第一天上午想去浅草寺")
+    assert not r.changed and not r.plan.bookings and r.steps[0].code == "unauthorized_booking"
+    assert "Booked" not in r.reply
+
+
+def test_fixed_time_must_match(model):
+    model(tools(call("book", {"poi_id": "senso-ji", "day": 1, "time": "10:00"})), answer("Booked"))
+    r = ask("固定第一天上午9点去浅草寺")
+    assert not r.changed and not r.plan.bookings
+
+
+def test_large_change_requires_confirmation(model):
+    model(tools(call("update_trip", {"days": 3})), answer("Done"))
+    r = ask("多玩一天")
+    assert r.preview and r.changed and r.plan.days == 3
+
+
+def test_empty_day_even_one_stop_needs_preview():
+    from app.agent.scope import broad
+    from types import SimpleNamespace as Obj
+    def trip(a,b):
+        return Obj(day_plans=[Obj(day_index=i, stops=[Obj(poi_id=p) for p in ids])
+                              for i,ids in enumerate([a,b],1)])
+    assert broad(trip("a","b"),trip("","ba"))
+    assert not broad(trip("ab","c"),trip("a","bc"))
+
+
+def test_missing_move_search_then_add_then_pin_never_reaches_pin(model):
+    model(tools(call("find_places", {"query": "Ghibli Museum"})),
+          tools(call("add_places", {"poi_ids": ["ghibli-museum-5bv4u0"]}, "c2"),
+                call("book", {"poi_id": "ghibli-museum-5bv4u0", "day": 4, "time": "10:00"}, "c3")))
+    r = ask("can u move ghibli to day 4 morning? also how do i even get tix", days=4)
+    assert [s.tool for s in r.steps] == ["find_places", "add_places"]
+    assert not r.changed and r.steps[-1].code == "confirm_add"
+    assert not r.plan.bookings and not r.plan.added
+
+
+def test_confirmed_add_is_still_a_preview(model):
+    model(tools(call("add_places", {"poi_ids": ["tokyo-skytree"]})), answer("Added."))
+    r = ask("Yes, add Skytree")
+    assert r.changed and r.preview and r.impact

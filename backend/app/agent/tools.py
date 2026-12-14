@@ -160,6 +160,8 @@ class TripSession:
         self.searched = False
         #: Knowledge searches this turn, by normalised query, for the per-turn budget.
         self.lookups: Dict[str, Any] = {}
+        self.user_message = None
+        self.original_ids = frozenset()
         self.last_edit = None
         self.preferences = None
         self.preview = False
@@ -448,6 +450,9 @@ class TripSession:
         if args.day > self.request.days:
             raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.", "no_such_day")
         minute = _minutes(args.time, "time")
+        from app.agent.scope import authorized_time
+        if self.user_message is not None and not authorized_time(self.user_message, minute):
+            raise ToolError("No explicit fixed time authorized. Do not pin a time.", "unauthorized_booking")
         self._keep_extra(place)
         bookings = [b for b in self.request.bookings if b.poi_id != place.poi_id]
         bookings.append(Booking(poi_id=place.poi_id, day_index=args.day, minute=minute))
@@ -807,6 +812,15 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
         )
         return False, {"error": f"Invalid arguments for {name}: {problems}", "code": "invalid_arguments"}
     try:
+        from app.agent.scope import MOVE
+        if session.user_message is not None and MOVE.search(session.user_message):
+            targets = {"add_places": "poi_ids", "move_to_day": "poi_ids",
+                       "book": "poi_id", "replace_place": "new_poi_id"}
+            if name in targets:
+                ids = getattr(args, targets[name])
+                for target in ids if isinstance(ids, list) else [ids]:
+                    if target not in session.original_ids:
+                        raise ToolError("Not in original itinerary. Confirm addition first.", "confirm_add")
         editing = name not in READ_ONLY
         signature = (name, args.model_dump())
         if editing and session.last_edit == signature:

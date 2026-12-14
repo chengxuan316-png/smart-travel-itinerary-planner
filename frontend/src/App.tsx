@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AddPlaceDialog from './components/AddPlaceDialog';
 import AssistantPanel from './components/AssistantPanel';
 import SharedTripBar from './components/SharedTripBar';
@@ -9,7 +9,7 @@ import ExplorePanel from './components/ExplorePanel';
 import { interestCounts, mapPlaces, shownPlaces } from './data/explore';
 import FilterBar from './components/FilterBar';
 import ItineraryPanel from './components/ItineraryPanel';
-import MapView from './components/MapView';
+const MapView = lazy(() => import('./components/MapView'));
 import SearchBar from './components/SearchBar';
 import type { Trip } from './components/SearchBar';
 import {
@@ -1127,6 +1127,7 @@ export default function App() {
             )}
           </div>
           <div className="results-map">
+            <Suspense fallback={<div role="status">Loading map…</div>}>
             <MapView
               places={preview && stage === 'explore' ? [] : onMap}
               lookup={places ? [...ownPlaces, ...places] : null}
@@ -1142,6 +1143,7 @@ export default function App() {
               onToggleHeart={toggleHeart}
               hotel={itinerary ? controls.hotel : null}
             />
+            </Suspense>
           </div>
         </main>
       )}

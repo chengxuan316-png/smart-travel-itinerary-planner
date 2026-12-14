@@ -1,5 +1,11 @@
 # Smart Travel Itinerary Planner
 
+## v1.1 开发版
+
+[本轮变更与验证](V1.1.md) · [私有部署](deploy/README.md) · [四维复核结果](evaluation/ablation/dimensions-reliability3.jsonl)
+
+当前分支增加行程修改确认、到期提醒和地图懒加载。下方成绩和冻结部署文件对应 v1.0.0，请在该标签的副本中使用发布校验清单。
+
 ## 智能旅行计划 v1.0.0
 
 用户可以在地图上拖动行程，也可以用自然语言要求改期、查资料或估算预算。模型负责理解需求和调用工具，KMeans 与 OR-Tools 负责分天和排程。东京知识库提供带来源的资料，Java 网关统一处理模型请求。

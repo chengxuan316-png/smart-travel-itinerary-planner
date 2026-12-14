@@ -8,7 +8,9 @@ templates, tool names, error codes): nothing a traveller types becomes a label.
 import time
 
 from fastapi import APIRouter, Request, Response
-from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, Counter, Histogram, generate_latest
+from app.catalog_status import snapshot
+from app.venue_rules import DOCS
+from prometheus_client import Gauge, CONTENT_TYPE_LATEST, REGISTRY, Counter, Histogram, generate_latest
 from prometheus_client.openmetrics import exposition as openmetrics
 
 router = APIRouter()
@@ -33,8 +35,16 @@ LOOKUPS = Counter("travel_knowledge_lookups_total", "Knowledge searches", ["outc
 FACT_CHECKS = Counter("travel_fact_checks_total", "Assistant replies fact-checked", ["outcome"])
 
 
+CATALOG = Gauge("travel_catalog_records", "Reviewed records by freshness (due is a subset of active)", ["state"])
+COVERAGE = Gauge("travel_catalog_active_ratio", "Share of reviewed records in their validity window")
+
+
 @router.get("/metrics", include_in_schema=False)
 def metrics(request: Request) -> Response:
+    status = snapshot(DOCS.values())
+    COVERAGE.set(status.pop("ratio"))
+    for state, count in status.items():
+        CATALOG.labels(state).set(count)
     # Prometheus asks for OpenMetrics when exemplar storage is on; only that format
     # carries the trace id attached to each assistant turn (click through to Tempo).
     if "application/openmetrics-text" in request.headers.get("accept", ""):

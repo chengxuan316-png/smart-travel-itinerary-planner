@@ -20,11 +20,7 @@ export default function OwnPlaceSearch({ city, known, onAdd }: Props) {
   // paid Google request.
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 2) {
-      setResults(null);
-      setError(null);
-      return;
-    }
+    if (text.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       searchPlaces(city, text, controller.signal)
@@ -65,6 +61,8 @@ export default function OwnPlaceSearch({ city, known, onAdd }: Props) {
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
+          setResults(null);
+          setError(null);
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}

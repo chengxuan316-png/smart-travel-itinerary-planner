@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import MapCard from './MapCard';
@@ -238,7 +238,9 @@ export default function MapView({
 
   // Latest props for map event handlers, which are bound once.
   const latest = useRef({ places, lookup, itinerary, hearted, onHover, onToggleHeart });
-  latest.current = { places, lookup, itinerary, hearted, onHover, onToggleHeart };
+  useLayoutEffect(() => {
+    latest.current = { places, lookup, itinerary, hearted, onHover, onToggleHeart };
+  }, [places, lookup, itinerary, hearted, onHover, onToggleHeart]);
   const openPopupRef = useRef<((id: string) => void) | null>(null);
   // Stops are drawn as DOM markers (a photo each), not symbol layers: there
   // are a dozen or two of them, and a photo cannot be a layer icon without
@@ -688,7 +690,7 @@ export default function MapView({
     } else {
       // Frame where the places are dense: a few suburbs at the edges would
       // otherwise zoom the whole city out to a cluster. They stay on the map.
-      const box = denseBox(places ?? []);
+      const box = denseBox(latest.current.places ?? []);
       if (box) {
         bounds.extend([box.west, box.south]);
         bounds.extend([box.east, box.north]);

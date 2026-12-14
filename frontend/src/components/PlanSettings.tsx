@@ -161,11 +161,7 @@ function HotelSearch({
 
   useEffect(() => {
     const text = query.trim();
-    if (text.length < 3) {
-      setResults([]);
-      setState('idle');
-      return;
-    }
+    if (text.length < 3) return;
     const abort = new AbortController();
     const timer = window.setTimeout(() => {
       setState('searching');
@@ -191,7 +187,7 @@ function HotelSearch({
         placeholder="Where are you staying? Hotel name or address"
         value={query}
         disabled={isBusy}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => { setQuery(e.target.value); setResults([]); setState('idle'); }}
         aria-label="Hotel"
       />
       {onCancel && (

@@ -160,6 +160,8 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
     session = TripSession(request.plan)
     current_plan = _initial_plan(session)
     before = session.itinerary
+    session.user_message = request.message
+    session.original_ids = frozenset(session._scheduled_days())
     # A what-if must never be applied by mistake, so a plainly hypothetical
     # question is a preview whatever the model decides; the model can also
     # mark a preview itself (show_as_preview) for phrasings this misses.
@@ -186,6 +188,9 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
             content = content[:_OLD_TURN_CHARS] + "…(earlier turn shortened)"
         messages.append({"role": turn.role, "content": content})
     messages.append({"role": "user", "content": request.message})
+    messages[0]["content"] += (
+        "\nA move applies only to a scheduled stop. Ask before adding a missing stop. "
+        "Never infer a fixed reservation from a time window. Changes may require preview.")
     if forced_preview:
         messages[0]["content"] += (
             "\n\nThis message is a what-if. Whatever you change is shown to the traveller as a "
@@ -222,6 +227,14 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
                 for call in calls:
                     step, content = _execute(session, call)
                     steps.append(step)
+                    if step.code == "confirm_add":
+                        return AgentResponse(
+                            reply=("原行程没有这个景点，尚未修改。要先添加它并预览调整吗？"
+                                   if re.search(r"[一-鿿]", request.message) else
+                                   "That stop is absent from your itinerary. Nothing changed. Add it in a preview?"),
+                            plan=request.plan, itinerary=before, steps=steps, model=model,
+                            rounds=rounds, gateway_request_ids=request_ids,
+                            prompt_tokens=usage["prompt_tokens"], completion_tokens=usage["completion_tokens"])
                     messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": content})
                 continue
         reply = (message.get("content") or "").strip()
@@ -333,6 +346,24 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         changes.insert(0, description(session.request))
         if session.itinerary and not session.dirty and all(step.tool in ("preview_conditions","plan","search_knowledge","show_as_preview") for step in steps):
             reply = summary(session.request,session.itinerary,bool(re.search(r"[一-鿿]",request.message)))
+    from app.agent.scope import MOVE, broad
+    chinese = bool(re.search(r"[一-鿿]", request.message))
+    blocked = any(s.code == "unauthorized_booking" for s in steps)
+    if blocked:
+        reply = ("未设置固定时间。请明确需要固定的景点、日期和时间。" if chinese else
+                 "No time was pinned. Please specify the stop, day and exact time to pin.")
+    # A new stop is always a proposal, even if the wording evades MOVE.
+    if session.changed and any(s.ok and s.tool in {
+            "add_places", "remove_places", "move_to_day", "replace_place", "book"
+    } for s in steps):
+        session.preview = True
+    if session.changed and (blocked or MOVE.search(request.message)
+                            or session.request.bookings != request.plan.bookings
+                            or broad(before, session.itinerary)):
+        session.preview = True
+        reply = (("仅预览，原行程未修改。请查看变更后再确认。" if chinese else
+                  "Preview only. Your trip is unchanged until you apply these changes.")
+                 + "\n" + reply)
     reply = _budget_rate_prompt(request.message, steps, reply)
     return AgentResponse(
         sources=list(session.sources.values()),

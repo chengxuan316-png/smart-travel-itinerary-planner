@@ -89,6 +89,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
+      - ./monitoring/catalog.yml:/etc/prometheus/catalog.yml:ro
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
   grafana:
     image: grafana/grafana:12.1.0

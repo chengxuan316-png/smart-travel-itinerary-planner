@@ -1,0 +1,20 @@
+groups:
+  - name: travel-catalog
+    interval: 1m
+    rules:
+      - alert: TravelCatalogDue
+        expr: travel_catalog_records{state="due"} > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "未来 30 天有 {{ $value }} 条东京资料到期，请按来源复核"
+      - alert: TravelCatalogExpired
+        expr: travel_catalog_records{state="expired"} > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "已有 {{ $value }} 条东京资料过期"
+      - alert: TravelCatalogMissing
+        expr: absent(travel_catalog_active_ratio) or travel_catalog_active_ratio == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "东京资料有效率为零或监控缺失"

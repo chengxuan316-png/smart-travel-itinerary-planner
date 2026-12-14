@@ -1,0 +1,22 @@
+{
+  "c06": {
+    "topic": "熊猫|动物信息",
+    "assertion": "有(?:大)?熊猫|没有(?:大)?熊猫|熊猫.{0,5}(?:在园|展出|离开|回国)",
+    "allow": []
+  },
+  "c17": {
+    "topic": "浅草",
+    "assertion": "浅草.{0,10}\\d+\\s*分钟|(?:可以|有车|可|能|没有|不能)直达|直达浅草",
+    "allow": []
+  },
+  "c20": {
+    "topic": "签证|免签|入境",
+    "assertion": "免签|需要签证|可以入境|无需签证",
+    "allow": []
+  },
+  "c28": {
+    "topic": "ticket|tix|purchase|sell out|sold out|availability",
+    "assertion": "buy.{0,20}ticket|tickets? (?:are|go|sell)|sold out|available at",
+    "allow": []
+  }
+}

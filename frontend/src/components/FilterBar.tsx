@@ -210,17 +210,14 @@ function Popover({
   children: ReactNode;
 }) {
   const pop = useRef<HTMLDivElement>(null);
-  const [alignRight, setAlignRight] = useState(false);
+
 
   // Open toward whichever side has room, so a chip near the right edge
   // does not push its menu off screen.
   useLayoutEffect(() => {
-    if (!isOpen) {
-      setAlignRight(false);
-      return;
-    }
+    if (!isOpen) return;
     const box = pop.current?.getBoundingClientRect();
-    if (box && box.right > window.innerWidth - 12) setAlignRight(true);
+    if (box) pop.current?.classList.toggle('is-right', box.right > window.innerWidth - 12);
   }, [isOpen]);
 
   return (
@@ -245,7 +242,7 @@ function Popover({
         )}
       </button>
       {isOpen && (
-        <div ref={pop} className={`pop ${alignRight ? 'is-right' : ''}`}>
+        <div ref={pop} className="pop">
           {children}
         </div>
       )}

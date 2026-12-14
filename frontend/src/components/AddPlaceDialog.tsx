@@ -48,15 +48,14 @@ export default function AddPlaceDialog({ city, planned, onAdd, onClose }: Props)
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     const text = query.trim();
-    setFound(null);
     if (text.length < 3) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setSearching(true);
       searchPlaces(city, text, controller.signal)
         .then((body) => setFound(body.places))
-        .catch(() => setFound([]))
-        .finally(() => setSearching(false));
+        .catch(() => { if (!controller.signal.aborted) setFound([]); })
+        .finally(() => { if (!controller.signal.aborted) setSearching(false); });
     }, 500);
     return () => {
       controller.abort();
@@ -96,7 +95,7 @@ export default function AddPlaceDialog({ city, planned, onAdd, onClose }: Props)
           ref={input}
           className="dialog-search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setFound(null); }}
           placeholder="Search by name, area or kind of place, or anything on Google Maps"
         />
         <div className="dialog-body">
