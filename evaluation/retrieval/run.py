@@ -40,10 +40,9 @@ import json, time, urllib.request
 import redis
 print(json.dumps({"health": json.load(urllib.request.urlopen("http://localhost:8010/health", timeout=10))}), flush=True)
 def flush():
-    try:
-        redis.Redis(host="cache", socket_timeout=1).flushdb()
-    except redis.RedisError:
-        pass
+    cache = redis.Redis(host="cache", socket_timeout=2, socket_connect_timeout=2)
+    if not cache.flushdb() or cache.dbsize() != 0:
+        raise RuntimeError("Could not verify a cold retrieval cache")
 cases, configs = json.loads(INPUT)
 for name, (mode, rewrite, entity_filter, coverage) in configs.items():
     # Every configuration starts from an empty cache. One flush for the whole run let
@@ -76,8 +75,14 @@ def cases(split):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
-def probe(rows, compose):
-    script = PROBE.replace('INPUT', repr(json.dumps([rows, CONFIGS], ensure_ascii=False)))
+def configs_for(split):
+    if split == "blind3":
+        return {k: CONFIGS[k] for k in ("full", "full+coverage")}
+    return CONFIGS
+
+
+def probe(rows, compose, split):
+    script = PROBE.replace('INPUT', repr(json.dumps([rows, configs_for(split)], ensure_ascii=False)))
     out = subprocess.run(['docker', 'compose', '-f', str(compose), 'exec', '-T', 'knowledge', 'python', '-'],
                          input=script, capture_output=True, text=True, check=True)
     rows = [json.loads(line) for line in out.stdout.splitlines() if line.startswith('{')]
@@ -201,18 +206,26 @@ def main():
     parser.add_argument('--tag', help='write results-<split>-<tag>: a rerun after changes, beside the first run')
     args = parser.parse_args()
     rows = cases(args.split)
+    if args.split == "blind3" and (args.tag is not None or args.linking or len(rows) != 48):
+        parser.error("blind3 requires the 48 frozen rows and no tag or linking experiment")
     if args.linking:
         return linking(rows)
     name = f'{args.split}-{args.tag}' if args.tag else args.split
     raw_path = (HERE.parent / args.split / f'results-retrieval-{name}.jsonl' if args.split.startswith('blind')
                 else HERE / f'results-{name}.jsonl')
+    if args.split == 'blind3' and args.recompute:
+        parser.error('Keep the original blind3 report. Recompute separately as post-hoc analysis.')
     if args.recompute:
         raw = [json.loads(line) for line in raw_path.read_text().splitlines()]
     else:
         if raw_path.exists():  # never overwrite a recorded run, whatever the split or tag
             sys.exit(f'{raw_path.name} is already recorded; use a new --tag.')
-        raw = probe(rows, args.compose)
-        raw_path.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in raw))
+        raw = probe(rows, args.compose, args.split)
+        expected = [(row["id"], cfg) for cfg in configs_for(args.split) for row in rows]
+        if [(r["case"], r["config"]) for r in raw] != expected:
+            sys.exit("Incomplete or misordered retrieval output")
+        with raw_path.open("x") as output:
+            output.write(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in raw))
     text = report(rows, raw, name)
     raw_path.with_name(raw_path.name.replace('results-', 'report-').replace('.jsonl', '.md')).write_text(text)
     print(text)

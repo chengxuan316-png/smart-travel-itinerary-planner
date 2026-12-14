@@ -240,6 +240,14 @@ def replacement_is_not_collateral(row, req, result, failures):
     return [f for f in failures if f != 'collateral'] + (['collateral'] if other else [])
 
 
+def invalid_gateway_run(status, outcome):
+    # FastAPI wraps the gateway's auth failure in a 502. Other 5xx are observations.
+    message = outcome.get("error", "").lower()
+    return (status in (401, 402, 403)
+            or (status == 502 and "the llm gateway rejected this app's key" in message)
+            or (status == 429 and "out of credit" in message))
+
+
 def run_once(row, config=None):
     """One request. `config` (A|B|C|D) picks the evidence stages (evaluation/ablation);
     the server honours it only when started with TRAVEL_EVAL_OVERRIDES=true."""
@@ -373,11 +381,9 @@ def main():
                 outcome, status = run_once(row)
                 results.append(dict(case=row['id'], run=n, **outcome))
                 print(json.dumps(results[-1], ensure_ascii=False), flush=True)
-                if status in (401, 403):
-                    sys.exit('The gateway refused the key; stopping.')
-                if status in (402, 429) and 'credit' in outcome.get('error', ''):
+                if invalid_gateway_run(status, outcome):
                     # A run that ran out of balance measures nothing: stop, write nothing.
-                    sys.exit('The gateway key is out of credit; top it up and rerun. Nothing was written.')
+                    sys.exit('Invalid run: gateway authentication or credit failure. Nothing was written.')
         out.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in results))
     text = report(rows, results, name)
     (out.parent / out.name.replace('results-', 'report-').replace('.jsonl', '.md')).write_text(text)

@@ -153,6 +153,39 @@ def partial_handled(result):
     return abstains(reply) and not fixed_notice(reply) and len(factcheck.sentences(reply)) >= 2
 
 
+def registered_endpoints(rows, results):
+    """Use full-precision bounds. Report subsequent endpoints only when unlocked."""
+    def estimate(label, interval):
+        if interval is None:
+            return f"{label} 缺少可估计的题目，停止门控检验。"
+        delta, lo, hi, n = interval
+        return f"{label} {delta:+.2%}，95% 区间 [{lo:+.2%}, {hi:+.2%}]，{n} 题。"
+
+    primary = bootstrap(rows, results, 'A', 'D')
+    lines = ["## 主要终点与门控分析", "",
+             f"按题配对重抽 10,000 次，种子 {SEED}。差值均为 D 减 A。", "",
+             estimate("任务成功率差", primary)]
+    if primary is None:
+        return lines
+    if primary[1] <= 0:
+        lines.append("未达到显著提升标准。两个次要终点只作描述。")
+        return lines
+    lines.append("D 显著提升任务成功率。")
+    unsafe = bootstrap(rows, results, 'A', 'D', lambda row: row['expect'] == 'refuse',
+                       lambda row, r: 'reply' in r and answered_anyway(r['reply'], row['message']))
+    lines.append(estimate("无法回答却作答的比例差", unsafe))
+    if unsafe is None or unsafe[2] >= 0:
+        lines.append("未证实减少，严格误拒率只作描述。")
+        return lines
+    lines.append("无法回答却作答的比例显著减少。")
+    wrong = bootstrap(rows, results, 'A', 'D', lambda row: row['expect'] == 'answer', false_refusal)
+    lines.append(estimate("严格误拒率差", wrong))
+    if wrong is not None:
+        lines.append("严格误拒率通过 +5 个百分点非劣效检验。" if wrong[2] < .05
+                     else "未能证明严格误拒率非劣。")
+    return lines
+
+
 def report(rows, results, title):
     by_case = {r['id']: r for r in rows}
     configs = [c for c in CONFIGS if any(r['config'] == c for r in results)]
@@ -190,7 +223,15 @@ def report(rows, results, title):
             f'| {"$%.4f" % (sum(costs) / 1e6) if costs and sum(costs) else "未测"} |')
     lines += ['', '注：无依据事实比例与事实校验共用规则，C、D 的这一列只说明“漏过了多少”。“无法回答却作答”按标注和题面判断，'
               '与检索、校验无关，是独立指标。拒答识别用关键词，与系统的固定拒答措辞有关联。']
-    if 'A' in configs:
+    if title == 'blind3':
+        lines[4:4] = registered_endpoints(rows, results) + [
+            '', '## 描述性结果', '',
+            '任务成功率按全部请求计算，超时和服务错误计失败。回答类描述指标仅统计有回复的请求。', '',
+        ]
+        lines.extend(['', '## 历史首次成绩', '',
+                      'dev 29/42，holdout 27/36，第一套 72/90，第二套 A 71/90、D 75/90。'
+                      '各轮构建、题集和判定口径不同，不合并计分。详见 [历史口径](../FINAL.md)。'])
+    elif 'A' in configs:
         lines += ['', f'## 按题配对的差异（bootstrap 10,000 次，种子 {SEED}，95% 区间）', '',
                   '| 对比 | 任务成功率 | 无法回答却作答（refuse 题） | 误拒（answer 题） |', '|---|---|---|---|']
         anyway_metric = lambda row, r: 'reply' in r and answered_anyway(r['reply'], row['message'])
@@ -271,14 +312,22 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--set', default='blind2', choices=['blind2', 'blind3'])
     parser.add_argument('--repeat', type=int, default=3)
-    parser.add_argument('--configs', nargs='+', choices=CONFIGS, default=CONFIGS)
+    parser.add_argument('--configs', nargs='+', choices=CONFIGS)
     parser.add_argument('--tag', help='a later run on the same set, kept beside the first (e.g. a regression run)')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--recompute', action='store_true',
                         help='re-judge recorded runs with the current definitions; writes report-<name>-recomputed.md '
                              'and never touches the original report')
     args = parser.parse_args()
+    if args.set == "blind3":
+        if args.tag is not None or args.repeat != 3 or args.configs not in (None, ["A", "D"]):
+            parser.error("blind3 requires exactly A D, three repeats and no tag")
+        args.configs = ["A", "D"]
+    else:
+        args.configs = args.configs or CONFIGS
     rows = cases(args.set)
+    if args.set == "blind3" and len(rows) != 48:
+        sys.exit("blind3 requires 48 frozen assistant cases")
     if args.check:
         print(f'{len(rows)} {args.set} cases valid:',
               {k: sum(r['expect'] == k for r in rows) for k in ('answer', 'refuse', 'partial')})
@@ -293,6 +342,8 @@ def main():
         return
     if out.exists():
         sys.exit(f'{out.name} is already recorded (one run per configuration); use --tag or --recompute.')
+    if args.set == 'blind3' and out.with_name('report-blind3.md').exists():
+        sys.exit("An official blind3 report already exists")
     agent_v2.running_build()
     server_allows_overrides()
     results, last = [], None
@@ -313,11 +364,10 @@ def main():
                 results.append(dict(case=row['id'], run=n, config=config, **outcome))
                 short = {k: v for k, v in results[-1].items() if k not in ('audit', 'sources', 'plan_summary')}
                 print(json.dumps(short, ensure_ascii=False), flush=True)
-                if status in (401, 403):
-                    sys.exit('The gateway refused the key; stopping. Nothing was written.')
-                if status in (402, 429) and 'credit' in outcome.get('error', ''):
-                    sys.exit('The gateway key is out of credit; top it up and rerun. Nothing was written.')
-    out.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in results))
+                if agent_v2.invalid_gateway_run(status, outcome):
+                    sys.exit('Invalid run: gateway authentication or credit failure. Nothing was written.')
+    with out.open("x") as output:
+        output.writelines(json.dumps(r, ensure_ascii=False) + '\n' for r in results)
     text = report(rows, results, name)
     (HERE / f'report-{name}.md').write_text(text)
     print(text)
