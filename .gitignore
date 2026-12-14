@@ -26,3 +26,6 @@ data/trips.sqlite3*
 
 # Keep the unopened third evaluation local. Only its digest is released.
 /evaluation/blind3/questions.raw.json
+# Sealed local inputs retain the independent question text. Track the digests.
+/evaluation/blind3/agent.jsonl
+/evaluation/blind3/retrieval.jsonl
