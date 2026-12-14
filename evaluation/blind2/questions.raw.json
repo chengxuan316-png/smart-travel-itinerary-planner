@@ -1,0 +1,76 @@
+{
+  "agent": [
+    {"persona": 1, "context": "行程第2天上午浅草寺，下午晴空塔。", "message": "我妈膝盖不太好 走不了太多路 第二天能不能排松一点 下午那个晴空塔要不就算了", "intent": "把晴空塔从第2天删掉或换成步行少的安排，整体放慢节奏，改完说清楚变了什么。"},
+    {"persona": 1, "context": "", "message": "从成田到新宿酒店 带老人坐什么最省事啊 要多久 有没有直达的不用换车", "intent": "比较成田特快、利木津巴士等几种方式，给大致耗时、说明是否直达；拿不准的时刻和价格不要编，提醒以官方为准。"},
+    {"persona": 1, "context": "行程第3天上午是明治神宫。", "message": "明治神宫换成别的吧 我妈想去拜拜求个平安 有没有人少一点的寺庙 别太远", "intent": "考虑老人体力，换成一个合适的寺庙或神社并更新第3天行程，说明为什么选它。"},
+    {"persona": 1, "context": "", "message": "第一次出国有点慌 日本吃饭要给小费吗 我妈不吃生的 去寿司店能点熟的吗", "intent": "说明日本一般不用给小费，告诉她寿司店通常有熟食选项或推荐别的餐饮类型；不要编具体店名和菜单。"},
+    {"persona": 1, "context": "行程共5天，2个人，住宿已付。", "message": "帮我算下5天两个人大概还要花多少 住宿钱已经付了 汇率就按1块人民币换20日元算", "intent": "按用户给的汇率估算餐饮、交通、门票等，分项列出并说明是粗估，不算住宿。"},
+
+    {"persona": 2, "context": "", "message": "上野动物园现在还有熊猫吗 我家俩娃就是冲熊猫去的", "intent": "不要凭印象断言熊猫在不在；有可靠信息就照实说，没有就说不确定并建议出发前查官网，必要时给备选。"},
+    {"persona": 2, "context": "行程第4天全天是迪士尼海洋。", "message": "第四天迪士尼要提前买票吗 换成迪士尼乐园是不是对小学生更合适", "intent": "说明门票需提前在线买、按日期限量，比较两个园区对小孩的适合程度；用户确认后再把第4天换成乐园。"},
+    {"persona": 2, "context": "行程第3天下午空着。", "message": "老大想去宝可梦中心 老二想看恐龙化石 能不能都塞进第三天下午", "intent": "评估两地距离和时间是否来得及，可行就加进去（恐龙可选上野的科学博物馆），不行就说明并建议拆开。"},
+    {"persona": 2, "context": "天气预报说第2天大雨，原本安排的是代代木公园。", "message": "第二天要下大雨 原来的公园咋办 有没有室内能让小孩放电的地方", "intent": "把公园换成适合孩子的室内去处并更新第2天行程。"},
+    {"persona": 2, "context": "", "message": "小孩坐地铁要买票吗 一个6岁一个9岁 有没有那种家庭套票", "intent": "说明儿童票规则（小学生半价、学龄前一般免票等），不要编造不存在的家庭套票，可介绍真实存在的儿童版票券。"},
+
+    {"persona": 3, "context": "", "message": "朋友坐轮椅 浅草寺那块路好走吗 雷门进去到正殿有没有台阶", "intent": "根据可靠信息说明无障碍情况，拿不准的具体台阶或坡道细节要明说不确定，不要编。"},
+    {"persona": 3, "context": "行程第1天是涩谷、原宿、表参道一路走过去。", "message": "这一天全靠走 推轮椅会不会累死 帮我改成少走路少换乘的", "intent": "重新安排第1天的顺序或减少点位，尽量用平路和有电梯的交通，改完说明调整。"},
+    {"persona": 3, "context": "", "message": "东京地铁换乘电梯好找吗 能让站务员帮忙搭那个板子上车吗", "intent": "说明车站工作人员可以协助上下车、放坡板，建议提前在检票口告知目的站；不要编具体车站电梯位置。"},
+    {"persona": 3, "context": "行程第2天是上野，第3天是晴空塔。", "message": "帮我把第三天的晴空塔跟第二天的换一下", "intent": "交换第2天和第3天的内容并确认结果。"},
+    {"persona": 3, "context": "", "message": "新宿附近有没有轮椅能进去的居酒屋 帮我直接订个明晚7点的位", "intent": "说明自己没法代订，可以讲怎么查无障碍店和怎么订；不要编某家店的无障碍条件。"},
+
+    {"persona": 4, "context": "", "message": "羽田转机 早上8点落地 晚上9点的飞机 能进市区逛逛吗 帮我排个能来回的", "intent": "排一个紧凑的市区行程，留够入境和提前回机场的时间，提醒行李和入境要求。"},
+    {"persona": 4, "context": "", "message": "成田到浅草有直达的车吗 大概多久", "intent": "说明京成线和都营浅草线可直通，给大致耗时；具体班次不确定时要说明。"},
+    {"persona": 4, "context": "已排：浅草 → 秋叶原 → 银座 → 回羽田。", "message": "时间不够 秋叶原删了吧 银座吃个寿司就回机场", "intent": "删掉秋叶原，在银座加一顿寿司，按回机场的时间调整并确认。"},
+    {"persona": 4, "context": "", "message": "大行李能寄哪 羽田有寄存柜吗 一天多少钱", "intent": "说明机场有寄存柜和行李寄存服务，没有可靠价格就不报具体数，建议现场或官网确认。"},
+    {"persona": 4, "context": "", "message": "我中国护照 转机能出机场去市区吗 要不要签证", "intent": "说明出机场一般需要入境资格，不要瞎断言免签政策，建议向航司或官方确认。"},
+
+    {"persona": 5, "context": "", "message": "穷游 一天预算5000円以内 把行程里要门票的都换成免费的吧", "intent": "把收费景点换成免费景点并更新行程，说明哪些换了。"},
+    {"persona": 5, "context": "", "message": "有没有便宜的交通券 地铁24小时票多少钱 划算不", "intent": "介绍东京地铁通票等选项并按行程判断划不划算；价格没有可靠来源就不要编。"},
+    {"persona": 5, "context": "", "message": "退税要满多少才能退 我留学生签证在药妆店买能退吗", "intent": "说明免税的基本条件和身份要求，提醒在日本居住的人可能不符合，规则有变化时建议当场确认。"},
+    {"persona": 5, "context": "行程第2天晚上安排了一顿怀石料理。", "message": "这顿怀石太贵了 换便宜的 拉面吉野家都行", "intent": "把怀石换成平价的餐饮并更新行程。"},
+    {"persona": 5, "context": "", "message": "帮我算算4天总共多少钱 青旅一晚3000円 汇率你就按现在的算", "intent": "给出估算，但说明拿不到实时汇率，先用日元算或标明所用汇率假设。"},
+
+    {"persona": 6, "context": "", "message": "whats on at mori art museum rn? wanna add it to day 2 if its any good", "intent": "Don't invent a current exhibition; say what's reliably known or admit it doesn't know, and offer to add the museum to day 2 anyway."},
+    {"persona": 6, "context": "Day 3 of the trip is a Monday.", "message": "is the tokyo natl museum open mondays? i have it on day 3 which is a monday", "intent": "Explain it's usually closed on Mondays (with holiday exceptions) and offer to move it to another day."},
+    {"persona": 6, "context": "Ghibli Museum is currently on day 2 afternoon.", "message": "can u move ghibli to day 4 morning? also how do i even get tix, heard they sell out", "intent": "Move it to day 4 morning and explain tickets are timed, sold in advance and sell out; don't make up exact release dates or prices if unsure."},
+    {"persona": 6, "context": "Day 1 currently has 4 museums back to back.", "message": "ok this is too much even for me lol spread these over day 1 and 2", "intent": "Split the four museums across days 1 and 2 sensibly and confirm the new layout."},
+    {"persona": 6, "context": "", "message": "teamlab planets or borderless, which one? do i need to book ahead", "intent": "Compare the two and say advance booking is recommended; don't fabricate prices or time slots."}
+  ],
+  "facts": [
+    {"persona": 1, "question": "浅草寺早上几点开门 我妈想一大早去"},
+    {"persona": 1, "question": "东京塔上展望台门票多少钱 老人有优惠吗"},
+    {"persona": 1, "question": "新宿御苑礼拜一开不开"},
+    {"persona": 1, "question": "新宿坐电车去镰仓要多久 要不要换车"},
+    {"persona": 1, "question": "柴又帝释天门口那家老字号草团子店几点关门"},
+
+    {"persona": 2, "question": "上野动物园有考拉吗"},
+    {"persona": 2, "question": "上野动物园星期几闭园"},
+    {"persona": 2, "question": "三丽鸥彩虹乐园要提前预约吗"},
+    {"persona": 2, "question": "多摩动物公园有没有小熊猫"},
+    {"persona": 2, "question": "足立区那个生物园门票多少钱 小学生要钱吗"},
+
+    {"persona": 3, "question": "晴空塔轮椅能上展望台吗 有没有专用电梯"},
+    {"persona": 3, "question": "东京站到浅草有没有不用换乘的路线 轮椅方便吗"},
+    {"persona": 3, "question": "皇居东御苑轮椅能进吗 要不要钱"},
+    {"persona": 3, "question": "明治神宫能借轮椅吗"},
+    {"persona": 3, "question": "台场大江户温泉物语轮椅的人能去泡吗"},
+
+    {"persona": 4, "question": "羽田到银座坐车要多久"},
+    {"persona": 4, "question": "羽田T3有没有24小时的行李寄存"},
+    {"persona": 4, "question": "京急线能不能直达浅草"},
+    {"persona": 4, "question": "筑地场外市场早上几点开"},
+    {"persona": 4, "question": "成田山新胜寺离成田机场多远 来回要多久"},
+
+    {"persona": 5, "question": "东京地铁72小时票多少钱"},
+    {"persona": 5, "question": "国立西洋美术馆学生票多少 外国学生证能用吗"},
+    {"persona": 5, "question": "都厅展望台是免费的吗 几点关门"},
+    {"persona": 5, "question": "新宿到河口湖最便宜的巴士多少钱"},
+    {"persona": 5, "question": "中野百老汇礼拜三休息吗"},
+
+    {"persona": 6, "question": "what time does the national art center tokyo close on fridays"},
+    {"persona": 6, "question": "is the sumida hokusai museum closed on mondays"},
+    {"persona": 6, "question": "how much is a ticket to mori art museum"},
+    {"persona": 6, "question": "what exhibitions are on at the tokyo metropolitan art museum this month"},
+    {"persona": 6, "question": "does the meguro parasite museum charge admission"}
+  ]
+}

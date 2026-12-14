@@ -1,0 +1,6 @@
+**
+!knowledge/approved.sha256
+!knowledge/server.py
+!knowledge/coverage.py
+!backend/app/venue_rules.py
+!deploy/release-v1/knowledge.txt

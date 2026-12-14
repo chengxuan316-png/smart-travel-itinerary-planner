@@ -1,9 +1,14 @@
 # Smart Travel Itinerary Planner
 
-Trip planning treated as a constrained optimization problem rather than something a
-language model writes. The LLM's only job is turning a free-text request into structured
-preferences; which places make the trip, how they group into days, and what order you
-visit them in are all decided by classical algorithms.
+## 智能旅行计划 v1.0.0
+
+用户可以在地图上拖动行程，也可以用自然语言要求改期、查资料或估算预算。模型负责理解需求和调用工具，KMeans 与 OR-Tools 负责分天和排程。东京知识库提供带来源的资料，Java 网关统一处理模型请求。
+
+[冻结版部署](deploy/release-v1/README.md) · [架构与面试题库](INTERVIEW.md) · [实验结论与局限](evaluation/FINAL.md) · [本机预览](http://127.0.0.1:4173/)
+
+第一套首次盲测通过 72/90。第二套首次盲测中双阶段校验通过 75/90，较基线的差异未达显著。后续严格口径回归中，部分可答题改善，但正确拒答从 11/12 降到 5/12。第三套仍封存，当前版本暂无独立泛化成绩。
+
+## Planning pipeline
 
 ```
 "Tokyo, 5 days, relaxed, lots of cafes"
@@ -344,7 +349,7 @@ python scripts/run_schedule.py --district Shinjuku --text "Tokyo, early nights"
 cd backend && python -m pytest
 ```
 
-About 400 tests. They cover the dataset, both parsers (the Claude parser against a
+The backend tests cover the dataset, both parsers (the Claude parser against a
 stubbed client — the suite clears API keys so it never makes a paid call), filters,
 distance and mode choice, clustering (including the per-day cap and redistribution), TSP
 against brute-force optimal, time-window scheduling with pins, and the API end to end.

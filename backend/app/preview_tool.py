@@ -1,11 +1,37 @@
 from datetime import date
 from typing import Optional, List
 from pydantic import BaseModel, Field, conint
-from app.venue_rules import VENUES, valid, source
+from app.venue_rules import ROOMS, VENUES, valid, source
 
 class Conditions(BaseModel):
     start_date: Optional[date] = Field(default=None, le=date(9999,12,17))
     rainy_days: Optional[List[conint(ge=1, le=14)]] = Field(default=None, max_length=14)
+    #: The traveller wants the rainy days indoors: outdoor places fixed to those days
+    #: move to the nearest dry day. Booked times never move.
+    indoor_only: Optional[bool] = None
+
+
+def move_outdoor_off(plan, rainy):
+    """Day assignments of outdoor places on rainy days, moved to the nearest dry day.
+
+    Returns the new assignments and what moved. Blind test a18: asked to make a rainy
+    day indoors, three runs in a row kept the outdoor places fixed to it, because the
+    model only described the problem; doing it here makes the request a single step.
+    """
+    from app.api.schemas import DayAssignment
+    dry = [d for d in range(1, plan.days + 1) if d not in rainy]
+    booked = {b.poi_id for b in plan.bookings}
+    load = {d: sum(a.day_index == d for a in plan.day_assignments) for d in dry}
+    moved, out = [], []
+    for a in plan.day_assignments:
+        if a.day_index in rainy and a.poi_id not in ROOMS and a.poi_id not in booked and dry:
+            target = min(dry, key=lambda d: (abs(d - a.day_index), load[d]))
+            load[target] += 1
+            out.append(DayAssignment(poi_id=a.poi_id, day_index=target))
+            moved.append({"poi_id": a.poi_id, "from": a.day_index, "to": target})
+        else:
+            out.append(a)
+    return out, moved
 
 def preview(session,args):
     from app.agent.tools import ToolError, plan_summary, solver_error
@@ -16,8 +42,13 @@ def preview(session,args):
     if not args.model_fields_set:
         raise ToolError("Specify a trip start date or rainy days.")
     changes = args.model_dump(exclude_unset=True)
+    indoor_only = changes.pop('indoor_only', None)
     if 'rainy_days' in changes:
         changes['rainy_days'] = sorted(set(args.rainy_days or []))
+    moved = []
+    if indoor_only:
+        rainy_days = set(changes.get('rainy_days', session.request.rainy_days or []))
+        changes['day_assignments'], moved = move_outdoor_off(session.request, rainy_days)
     candidate = session.request.model_copy(update=changes)
     try:
         solved = solve_request(candidate)
@@ -32,7 +63,21 @@ def preview(session,args):
         for stop in day.stops:
             if stop.poi_id in VENUES and valid(stop.poi_id):
                 session.sources["calendar:" + stop.poi_id] = source(stop.poi_id)
-    return plan_summary(solved)
+    result = plan_summary(solved)
+    if moved:
+        result["moved_to_dry_days"] = moved
+    rainy = set(candidate.rainy_days or [])
+    fixed = {(a.day_index, a.poi_id) for a in candidate.day_assignments} | \
+            {(b.day_index, b.poi_id) for b in candidate.bookings}
+    kept = [{"day": d.day_index, "poi_id": s.poi_id, "name": s.name} for d in solved.day_plans
+            if d.day_index in rainy for s in d.stops if (d.day_index, s.poi_id) in fixed and s.poi_id not in ROOMS]
+    if kept:
+        # Blind test a18: "it will pour on day 2, make it indoor" kept the three outdoor
+        # places fixed to day 2 and only added indoor ones after them.
+        result["kept_outdoor"] = kept
+        result["next"] = ("These stay outdoors because they are fixed to the rainy day. If the traveller wants "
+                          "that day indoors, call preview_conditions again with indoor_only true.")
+    return result
 
 def description(plan):
     rainy = ', '.join(map(str,plan.rainy_days)) or 'none'

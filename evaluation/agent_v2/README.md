@@ -124,3 +124,9 @@ export GATEWAY_ADMIN_URL=http://127.0.0.1:8080 GATEWAY_ADMIN_TOKEN=... GATEWAY_K
 ```
 
 不设就报告“未测”。设了之后每次请求还会核对：旅行端回复里的 Token 总数是否等于网关用量表里这几次调用的 Token 之和（“Token 对账”一行）。每条结果都记下 `trace_id` 和 `gateway_request_ids`，失败案例可以直接到 Tempo 和网关日志里查。
+
+## 2026-12-14：reliability2 是一轮没跑完的回归
+
+- 第一次全量回归误用了已经存在的标签 `final`，覆盖了上一轮的 dev 结果和检索结果。覆盖的文件已经从 git 恢复成原样；这次新跑出来的结果改名为 `*-reliability2`。holdout 那一步因为结果已存在被运行器拒绝，回归在那里停了下来。
+- 同一轮里，dev 的 `f-budget-cny-rate` 3 次全部失败，是事实校验误判造成的：预算明细里的数字是用游客给的单价乘人数、天数算出来的，校验器认不出这类推导，也读不到工具返回的 `unit_jpy` 字段。修复之后代码变了，所以 reliability2 只作为历史保留，不再续跑；完整回归用新标签 `reliability3` 重跑。
+- 现在所有运行器都不会覆盖已有结果，`regression.sh` 遇到已经用过的标签会直接拒绝运行。

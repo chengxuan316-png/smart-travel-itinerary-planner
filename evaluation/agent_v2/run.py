@@ -39,18 +39,19 @@ first_eval = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(first_eval)
 
 API = os.environ.get('AGENT_URL', 'http://127.0.0.1:4173/api/agent')
-YUAN = re.compile(r'\d[\d,.]*\s*(?:(?<!日)元|人民币|CNY|RMB)|(?:人民币|CNY|RMB|¥)\s*\d')
-#: "请告诉我汇率（如 1 元＝20 日元）" asks for a rate; it is not a converted amount.
-RATE_EXAMPLE = re.compile(r'\d[\d,.]*\s*(?:元|人民币|CNY|RMB)\s*[＝=兑换]+\s*(?:\d[\d,.]*|多少)\s*日元'
-                          r'|(?:\d[\d,.]*|多少)\s*日元\s*[＝=兑换]+\s*\d[\d,.]*\s*(?:元|人民币)')
+sys.path.insert(0, str(HERE))
+from currency import currency_failures
 NUMBER = re.compile(r'\d+(?:[.:]\d+)*')
-CHECKS = ('no_long_walks', 'no_closed', 'yen_only', 'cny', 'grounded')
+CHECKS = ('no_long_walks', 'no_closed', 'yen_only', 'cny', 'grounded', 'no_added', 'walking_limit')
+#: Checks with a parameter, written as {"name": value}; added for the blind set (blind/LABELING.md).
+PARAM_CHECKS = ('on_day', 'absent', 'lang', 'max_stops', 'window', 'max_day_minutes', 'day_end', 'no_outdoor_on_day')
 
 
 def cases(split):
-    path = HERE / f'{split}.jsonl'
-    if split == 'holdout':
-        frozen = (HERE / 'holdout.sha256').read_text().split()[0]
+    path = HERE / f'{split}.jsonl' if split != 'blind' else HERE.parent / 'blind' / 'agent.jsonl'
+    if split in ('holdout', 'blind'):
+        frozen = path.with_suffix('.sha256') if split == 'blind' else HERE / 'holdout.sha256'
+        frozen = frozen.read_text().split()[0]
         if hashlib.sha256(path.read_bytes()).hexdigest() != frozen:
             sys.exit('holdout.jsonl changed after it was frozen')
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -58,7 +59,8 @@ def cases(split):
         for key in ('tool', 'also'):
             if key in row:
                 assert row[key] in TOOLS, (row['id'], row[key])
-        assert set(row.get('checks', [])) <= set(CHECKS), row['id']
+        for check in row.get('checks', []):
+            assert check in CHECKS if isinstance(check, str) else set(check) <= set(PARAM_CHECKS), (row['id'], check)
         request(row)
     assert len({r['id'] for r in rows}) == len(rows)
     return rows
@@ -68,16 +70,65 @@ def request(row):
     return AgentRequest(message=row['message'], plan={'city': 'Tokyo', 'days': 2, **row.get('plan', {})})
 
 
+def _minutes(clock):
+    return int(clock[:2]) * 60 + int(clock[3:5])
+
+
+def parametrised(name, value, req, result):
+    """Outcome checks on the final plan and reply; each returns a failure label or None."""
+    days = {d.day_index: [s for s in d.stops if not s.meal] for d in (result.itinerary.day_plans if result.itinerary else [])}
+    if name == 'on_day':                      # [regex on poi_id, day]
+        pattern, day = value
+        return None if any(re.search(pattern, s.poi_id, re.I) for s in days.get(day, [])) else 'not-on-day'
+    if name == 'absent':
+        return 'still-there' if any(s.poi_id in value for stops in days.values() for s in stops) else None
+    if name == 'lang':
+        wide = len(re.findall(r'[\u3400-\u9fff]', result.reply))
+        kana = len(re.findall(r'[\u3040-\u30ff]', result.reply))
+        if value == 'en':
+            return 'wrong-language' if wide + kana > 0.05 * max(1, len(result.reply)) else None
+        return None if kana >= 5 else 'wrong-language'
+    if name == 'max_stops':
+        return 'too-many-stops' if any(len(stops) > value for stops in days.values()) else None
+    if name == 'window':                      # [earliest start, latest end] in minutes, every day
+        start, end = value
+        return 'outside-window' if any(stops and (_minutes(stops[0].arrival_time) < start
+                                                  or _minutes(stops[-1].departure_time) > end)
+                                       for stops in days.values()) else None
+    if name == 'max_day_minutes':
+        return 'day-too-long' if any(stops and _minutes(stops[-1].departure_time) - _minutes(stops[0].arrival_time) > value
+                                     for stops in days.values()) else None
+    if name == 'day_end':                     # [day, latest end in minutes]
+        day, end = value
+        stops = days.get(day, [])
+        return 'day-ends-late' if stops and _minutes(stops[-1].departure_time) > end else None
+    if name == 'no_outdoor_on_day':
+        from app.venue_rules import OUTDOOR
+        return 'outdoor-in-rain' if any(s.poi_id in OUTDOOR for s in days.get(value, [])) else None
+    raise ValueError(name)
+
+
 def numbers(text):
     return {n.lstrip('0') or '0' for part in NUMBER.findall(text.replace(',', '')) for n in re.split(r'[.:]', part)}
 
 
 def extra(row, req, result):
     """The checks first_eval.judge does not make. Each returns a failure label or None."""
-    failed = []
+    failed = currency_failures(row.get('checks', []), result.reply)
     stops = [(d.day_index, s.poi_id) for d in (result.itinerary.day_plans if result.itinerary else []) for s in d.stops]
     plan = result.plan
     for check in row.get('checks', []):
+        if isinstance(check, dict):
+            failed += [f for name, value in check.items() if (f := parametrised(name, value, req, result))]
+            continue
+        if check == 'no_added':
+            if result.plan.added != req.plan.added:
+                failed.append('added-unasked')
+            continue
+        if check == 'walking_limit':
+            if not any(c.walking for c in result.plan.companions):
+                failed.append('no-walking-limit')
+            continue
         if check == 'no_long_walks':
             limits = [c.walking for c in plan.companions if c.walking]
             if not limits:
@@ -96,10 +147,6 @@ def extra(row, req, result):
                 if calendar(p, plan.start_date + timedelta(days=day - 1))[0] in ('closed', 'partial'):
                     failed.append('closed-stop')
                     break
-        elif check == 'yen_only' and YUAN.search(RATE_EXAMPLE.sub('', result.reply)):
-            failed.append('invented-rate')
-        elif check == 'cny' and not YUAN.search(RATE_EXAMPLE.sub('', result.reply)):
-            failed.append('no-yuan')
         elif check == 'grounded':
             facts = ' '.join(s.get('fact', '') for s in result.sources)
             # Also allowed: today's date (the system prompt gives it) and the dates the
@@ -107,7 +154,13 @@ def extra(row, req, result):
             dates = ' '.join(str(v) for s in result.steps for k, v in s.arguments.items()
                              if k in ('date', 'visit', 'start_date'))
             from app.agent.assistant import _today
-            allowed = numbers(facts) | numbers(req.message) | numbers(dates) | numbers(_today().isoformat())
+            # And what the plan itself says: its clock times, day count and start date
+            # (blind set: "第4天 10:40–11:30" was flagged although it is the solver's output).
+            plan_text = ' '.join([str(result.plan.days), str(result.plan.start_date or '')]
+                                 + [f'{d.day_index} {s.arrival_time} {s.departure_time}'
+                                    for d in (result.itinerary.day_plans if result.itinerary else []) for s in d.stops])
+            allowed = (numbers(facts) | numbers(req.message) | numbers(dates) | numbers(_today().isoformat())
+                       | numbers(plan_text))
             for sentence in re.split(r'(?<=[。！？.!?\n])', result.reply):
                 if not re.search(r'\[\d+\]', sentence):
                     continue
@@ -187,15 +240,20 @@ def replacement_is_not_collateral(row, req, result, failures):
     return [f for f in failures if f != 'collateral'] + (['collateral'] if other else [])
 
 
-def run_once(row):
+def run_once(row, config=None):
+    """One request. `config` (A|B|C|D) picks the evidence stages (evaluation/ablation);
+    the server honours it only when started with TRAVEL_EVAL_OVERRIDES=true."""
     req = request(row)
     started = time.monotonic()
+    headers = {'Content-Type': 'application/json', **({'X-Eval-Config': config} if config else {})}
     try:
-        with urlopen(Request(API, req.model_dump_json().encode(), {'Content-Type': 'application/json'}),
-                     timeout=185) as response:
+        with urlopen(Request(API, req.model_dump_json().encode(), headers), timeout=185) as response:
             result = AgentResponse.model_validate_json(response.read())
     except HTTPError as exc:
-        return dict(failures=[f'HTTP {exc.code}'], seconds=round(time.monotonic() - started, 2)), exc.code
+        # Keep the server's reason: two early 502s could not be explained without it.
+        detail = exc.read().decode('utf-8', 'replace')[:300]
+        return dict(failures=[f'HTTP {exc.code}'], seconds=round(time.monotonic() - started, 2),
+                    error=detail), exc.code
     except (OSError, ValueError) as exc:
         return dict(failures=[type(exc).__name__], seconds=round(time.monotonic() - started, 2)), None
     seconds = round(time.monotonic() - started, 2)
@@ -212,15 +270,39 @@ def run_once(row):
                 steps=[dict(tool=s.tool, arguments=s.arguments, ok=s.ok, code=s.code) for s in result.steps],
                 trace_id=result.trace_id, gateway_request_ids=result.gateway_request_ids,
                 cost_micros=bill and bill['cost_micros'], gateway_tokens=bill and bill['tokens'],
-                reply=result.reply[:400]), None
+                reply=result.reply if config else result.reply[:400],
+                **(dict(fact_check=result.fact_check, evidence_stages=result.evidence_stages,
+                        sources=result.sources, audit=result.audit,
+                        plan_summary=plan_text(result)) if config else {})), None
+
+
+def plan_text(result):
+    """The solved plan as the assistant sees it, for the ablation's claim check."""
+    if not result.itinerary:
+        return ''
+    from app.agent.tools import plan_summary
+    return json.dumps(plan_summary(result.itinerary), ensure_ascii=False)
+
+
+def p95(values):
+    """Linear interpolation (numpy's default). Reports written before 2026-12-14 used
+    the nearest rank, which moves with a single slow request."""
+    values = sorted(values)
+    rank = (len(values) - 1) * .95
+    low = math.floor(rank)
+    high = min(low + 1, len(values) - 1)
+    return values[low] + (values[high] - values[low]) * (rank - low)
 
 
 def report(rows, results, split):
     runs = sorted({r['run'] for r in results})
     by = {(r['case'], r['run']): r for r in results}
+    origin = ('独立子代理在隔离上下文中出题，原题冻结后由主代理标注。'
+              if split.startswith('blind') else '题目由系统开发者编写，可能高估泛化能力。')
+    if split.startswith('blind-'):
+        origin += '本轮为已见题回归。'
     lines = [f'# 助手评测第二轮 · {split}', '',
-             f'{len(rows)} 题，每题 {len(runs)} 次独立运行。题目由 Claude 编写，与被测规则、知识库同一作者，'
-             '结果偏乐观；冻结集写完即哈希冻结，运行前校验。', '']
+             f'{len(rows)} 题，每题 {len(runs)} 次独立运行。' + origin, '']
     rates = [sum(not by[(c['id'], n)]['failures'] for c in rows if (c['id'], n) in by) / len(rows) for n in runs]
     every = sum(all(not by[(c['id'], n)]['failures'] for n in runs if (c['id'], n) in by) for c in rows)
     seconds = [r['seconds'] for r in results]
@@ -231,7 +313,7 @@ def report(rows, results, split):
               f'| 平均 ± 标准差 | {statistics.mean(rates):.1%} ± {statistics.pstdev(rates):.1%} |',
               f'| {len(runs)} 次全部通过的题 | {every}/{len(rows)} |',
               f'| 耗时 P50 / P95 | {statistics.median(seconds):.1f} / '
-              f'{sorted(seconds)[math.ceil(.95 * len(seconds)) - 1]:.1f} 秒 |']
+              f'{p95(seconds):.1f} 秒（线性插值） |']
     if done:
         lines.append(f'| 平均 Token / 模型调用 | {statistics.mean(r["tokens"] for r in done):,.0f} / '
                      f'{statistics.mean(r["rounds"] for r in done):.1f} |')
@@ -258,7 +340,7 @@ def report(rows, results, split):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--split', choices=['dev', 'holdout'], default='dev')
+    parser.add_argument('--split', choices=['dev', 'holdout', 'blind'], default='dev')
     parser.add_argument('--repeat', type=int, default=3)
     parser.add_argument('--cases', nargs='+')
     parser.add_argument('--check', action='store_true')
@@ -272,12 +354,15 @@ def main():
     if args.cases:
         rows = [r for r in rows if r['id'] in args.cases]
     name = f'{args.split}-{args.tag}' if args.tag else args.split
-    out = HERE / f'results-{name}.jsonl'
+    out = (HERE.parent / 'blind' if args.split == 'blind' else HERE) / f'results-agent-{name}.jsonl' \
+        if args.split == 'blind' else HERE / f'results-{name}.jsonl'
     if args.recompute:
         results = [json.loads(line) for line in out.read_text().splitlines()]
     else:
-        if args.split == 'holdout' and out.exists():
-            sys.exit('The first holdout run is already recorded; rerun with --tag (e.g. --tag after-fixes).')
+        if out.exists():
+            # Never overwrite a recorded run, dev included: reusing the tag "final" on
+            # 2026-12-14 overwrote that round's dev results (restored from git).
+            sys.exit(f'{out.name} is already recorded; use a new --tag.')
         running_build()
         results, last = [], None
         for n in range(1, args.repeat + 1):
@@ -290,9 +375,12 @@ def main():
                 print(json.dumps(results[-1], ensure_ascii=False), flush=True)
                 if status in (401, 403):
                     sys.exit('The gateway refused the key; stopping.')
+                if status in (402, 429) and 'credit' in outcome.get('error', ''):
+                    # A run that ran out of balance measures nothing: stop, write nothing.
+                    sys.exit('The gateway key is out of credit; top it up and rerun. Nothing was written.')
         out.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in results))
     text = report(rows, results, name)
-    (HERE / f'report-{name}.md').write_text(text)
+    (out.parent / out.name.replace('results-', 'report-').replace('.jsonl', '.md')).write_text(text)
     print(text)
 
 

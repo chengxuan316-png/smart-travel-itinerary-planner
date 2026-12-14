@@ -21,6 +21,7 @@ from typing_extensions import Literal
 from app import knowledge, preview_tool, trip_tools
 from app.agent import checks
 from app.venue_rules import VENUES, WALKING
+from app.optimization.distance import haversine_km
 from app.api.planning import PlanRequestError, place_summary, solve_request
 from app.api.schemas import (
     Booking,
@@ -205,6 +206,25 @@ class TripSession:
 
     # -- tools ---------------------------------------------------------------
 
+    def _churn(self, op: str, ids: List[str]) -> None:
+        """Refuse a third add/remove of the same place in one turn (blind test a06: the
+        model kept re-adding places the solver had dropped until it ran out of rounds)."""
+        seen = self.__dict__.setdefault("_edits", {})
+        for poi_id in ids:
+            if len(seen.get(poi_id, [])) >= 2:
+                raise ToolError(f"{self.place(poi_id).name} was already added or removed twice this turn.", "churn")
+        for poi_id in ids:
+            seen.setdefault(poi_id, []).append(op)
+
+    def _city_reach(self):
+        """Centre of the city's own places and how far from it a place may be: the
+        farthest of them plus a margin (Tokyo Disney Resort fits, Kamakura does not)."""
+        places = list(self.city_places().values())
+        if not places:
+            return None, 0.0
+        centre = (sum(p.lat for p in places) / len(places), sum(p.lng for p in places) / len(places))
+        return centre, max(haversine_km(*centre, p.lat, p.lng) for p in places) + 12.0
+
     def walking_limit(self) -> Optional[str]:
         """The tightest walking limit among the companions, if any."""
         limits = [c.walking for c in self.request.companions if c.walking]
@@ -219,18 +239,30 @@ class TripSession:
         candidates = {**self.city_places(), **self._found}
         matches = _rank(candidates.values(), args.query)[: args.limit]
         source = "city"
+        outside_note = None
         if not matches and google_places.is_available() and self.request.city:
             try:
                 found = google_places.search_places(args.query, self.request.city)
             except google_places.PlacesApiError as error:
                 raise ToolError(f"Google search failed: {error}", "places_unavailable") from error
+            centre, reach = self._city_reach()
+            outside = [poi for poi in found if centre and haversine_km(*centre, poi.lat, poi.lng) > reach]
+            found = [poi for poi in found if poi not in outside]
             for poi in found:
                 self._found[poi.id] = place_summary(poi)
             matches = [self._found[poi.id] for poi in found][: args.limit]
             source = "google"
+            if outside:
+                # Blind test a25: "add a Kamakura day trip" put Kamakura and Enoshima into a
+                # Tokyo plan. The planner only routes within the city's area.
+                outside_note = (f"Left out {len(outside)} result(s) outside the {self.request.city} area "
+                                f"(e.g. {outside[0].name}): this planner cannot schedule them. Tell the traveller.")
+            else:
+                outside_note = None
         scheduled = self._scheduled_days()
         result: Dict[str, Any] = {
             "source": source,
+            **({"outside_city": outside_note} if source == "google" and outside_note else {}),
             "places": [_brief(place, scheduled.get(place.poi_id)) for place in matches],
         }
         limit = self.walking_limit()
@@ -287,10 +319,15 @@ class TripSession:
         for place in places:
             self._keep_extra(place)
         ids = [p.poi_id for p in places]
+        self._churn("add", ids)
+        already = [p.name for p in places if p.poi_id in self.request.added]
         added = list(dict.fromkeys([*self.request.added, *ids]))
         removed = [poi_id for poi_id in self.request.removed if poi_id not in ids]
         self._edit(added=added, removed=removed)
         result: Dict[str, Any] = {"ok": True, "added": [p.name for p in places]}
+        if already:
+            result["already_in_trip"] = (f"{', '.join(already)} was already in the trip. If the plan leaves it "
+                                         "out, the days are full: say so instead of adding it again.")
         heavy = [p.name for p in places if self.too_much_walking(p.poi_id)]
         if heavy:
             # Named places stay even past a walking limit; the traveller should hear about it.
@@ -300,6 +337,7 @@ class TripSession:
 
     def remove_places(self, args: PlaceIdsArgs) -> Dict[str, Any]:
         names = [self.place(poi_id).name for poi_id in args.poi_ids]
+        self._churn("remove", list(args.poi_ids))
         ids = set(args.poi_ids)
         self._edit(
             removed=list(dict.fromkeys([*self.request.removed, *args.poi_ids])),
@@ -632,9 +670,12 @@ TOOL_SPECS: List[Dict[str, Any]] = [
         trip_tools.BudgetArgs.model_json_schema()["properties"], []),
     _fn("preview_conditions","Preview Tokyo calendar or indoor changes with the solver. "
         "Provide start_date only when the traveller gives the trip start. rainy_days replaces "
-        "the list of 1-based days, [] clears it. Do not change other constraints.",
+        "the list of 1-based days, [] clears it. indoor_only true when the traveller wants the rainy "
+        "days indoors: outdoor places fixed to them move to the nearest dry day (booked times stay). "
+        "Do not change other constraints.",
         {"start_date":{"type":"string","format":"date"},
-         "rainy_days":{"type":"array","items":{"type":"integer","minimum":1,"maximum":14}}},[]),
+         "rainy_days":{"type":"array","items":{"type":"integer","minimum":1,"maximum":14}},
+         "indoor_only":{"type":"boolean"}},[]),
     _fn("search_knowledge", "Search reviewed Tokyo facts about admission, closing dates, opening hours, "
         "transit passes, reservations and rainy-day alternatives. Give place and topic in query.",
         {"query":{"type":"string","maxLength":300},"visit":{"type":"string","format":"date"}},["query"]),
@@ -744,6 +785,7 @@ NEXT = {
                   "and if it still fails ask the traveller which constraint to relax.",
     "unknown_place": "Call find_places and use an id it returns.",
     "no_start_date": "Ask the traveller for the trip's start date.",
+    "churn": "Stop editing this place. Answer with the plan as it stands and say what did not fit.",
     "search_limit": "Answer from the evidence you already have. For one place's hours on a date use "
                     "get_opening_hours; to check every stop of a plan use validate_itinerary.",
 }

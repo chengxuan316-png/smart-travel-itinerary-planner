@@ -1,4 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Header, HTTPException
+
+from app import stages
 
 from app.agent import assistant
 from app.api.schemas import (
@@ -41,7 +45,10 @@ def health() -> dict:
     measure a stale build (evaluation/agent_v2/run.py compares both with the checkout)."""
     from app.agent.tools import TOOLS
     from app.venue_rules import CATALOG_SHA256, code_digest
-    return {"status": "ok", "build": {"catalog": CATALOG_SHA256, "tools": sorted(TOOLS), "code": code_digest()}}
+    default = stages.default()
+    return {"status": "ok", "build": {"catalog": CATALOG_SHA256, "tools": sorted(TOOLS), "code": code_digest()},
+            "evidence": {"coverage": default.coverage, "fact_check": default.fact_check,
+                         "eval_overrides": stages.overrides_allowed()}}
 
 
 @router.post("/itinerary", response_model=ItineraryResponse)
@@ -69,9 +76,24 @@ _summary = place_summary
 
 
 @router.post("/agent", response_model=AgentResponse)
-def ask_assistant(request: AgentRequest) -> AgentResponse:
+def ask_assistant(request: AgentRequest,
+                  x_eval_config: Optional[str] = Header(default=None)) -> AgentResponse:
     """One message to the trip assistant: it edits the plan with tools and
-    the solver re-plans. Needs the LLM gateway."""
+    the solver re-plans. Needs the LLM gateway.
+
+    X-Eval-Config (A|B|C|D) picks the evidence stages for an ablation run; it is honoured
+    only when TRAVEL_EVAL_OVERRIDES=true (app/stages.py)."""
+    try:
+        token = stages.use(x_eval_config)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+    try:
+        return _ask(request)
+    finally:
+        stages.reset(token)
+
+
+def _ask(request: AgentRequest) -> AgentResponse:
     if not gateway.is_configured():
         raise HTTPException(
             status_code=422,

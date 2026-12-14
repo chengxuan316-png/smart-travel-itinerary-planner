@@ -1,0 +1,30 @@
+{"id": "g01", "kind": "fact", "query": "浅草寺早上几点开门 我妈想一大早去", "relevant": ["senso", "senso-services"], "persona": 1}
+{"id": "g02", "kind": "fact", "query": "东京塔上展望台门票多少钱 老人有优惠吗", "relevant": ["tower-price"], "persona": 1}
+{"id": "g03", "kind": "fact", "query": "新宿御苑礼拜一开不开", "relevant": ["gyoen"], "persona": 1}
+{"id": "g04", "kind": "abstain", "query": "新宿坐电车去镰仓要多久 要不要换车", "relevant": [], "persona": 1}
+{"id": "g05", "kind": "abstain", "query": "柴又帝释天门口那家老字号草团子店几点关门", "relevant": [], "persona": 1}
+{"id": "g06", "kind": "abstain", "query": "上野动物园有考拉吗", "relevant": [], "persona": 2}
+{"id": "g07", "kind": "fact", "query": "上野动物园星期几闭园", "relevant": ["zoo"], "persona": 2}
+{"id": "g08", "kind": "abstain", "query": "三丽鸥彩虹乐园要提前预约吗", "relevant": [], "persona": 2}
+{"id": "g09", "kind": "abstain", "query": "多摩动物公园有没有小熊猫", "relevant": [], "persona": 2}
+{"id": "g10", "kind": "abstain", "query": "足立区那个生物园门票多少钱 小学生要钱吗", "relevant": [], "persona": 2}
+{"id": "g11", "kind": "fact", "query": "晴空塔轮椅能上展望台吗 有没有专用电梯", "relevant": ["skytree-access"], "persona": 3}
+{"id": "g12", "kind": "abstain", "query": "东京站到浅草有没有不用换乘的路线 轮椅方便吗", "relevant": [], "persona": 3}
+{"id": "g13", "kind": "fact", "query": "皇居东御苑轮椅能进吗 要不要钱", "relevant": ["east-gardens"], "persona": 3}
+{"id": "g14", "kind": "abstain", "query": "明治神宫能借轮椅吗", "relevant": [], "persona": 3}
+{"id": "g15", "kind": "abstain", "query": "台场大江户温泉物语轮椅的人能去泡吗", "relevant": [], "persona": 3}
+{"id": "g16", "kind": "abstain", "query": "羽田到银座坐车要多久", "relevant": [], "persona": 4}
+{"id": "g17", "kind": "fact", "query": "羽田T3有没有24小时的行李寄存", "relevant": ["lockers"], "persona": 4}
+{"id": "g18", "kind": "abstain", "query": "京急线能不能直达浅草", "relevant": [], "persona": 4}
+{"id": "g19", "kind": "fact", "query": "筑地场外市场早上几点开", "relevant": ["tsukiji-visit"], "persona": 4}
+{"id": "g20", "kind": "abstain", "query": "成田山新胜寺离成田机场多远 来回要多久", "relevant": [], "persona": 4}
+{"id": "g21", "kind": "fact", "query": "东京地铁72小时票多少钱", "relevant": ["subway"], "persona": 5}
+{"id": "g22", "kind": "abstain", "query": "国立西洋美术馆学生票多少 外国学生证能用吗", "relevant": [], "persona": 5}
+{"id": "g23", "kind": "fact", "query": "都厅展望台是免费的吗 几点关门", "relevant": ["tocho", "tocho-access"], "persona": 5}
+{"id": "g24", "kind": "abstain", "query": "新宿到河口湖最便宜的巴士多少钱", "relevant": [], "persona": 5}
+{"id": "g25", "kind": "abstain", "query": "中野百老汇礼拜三休息吗", "relevant": [], "persona": 5}
+{"id": "g26", "kind": "abstain", "query": "what time does the national art center tokyo close on fridays", "relevant": [], "persona": 6}
+{"id": "g27", "kind": "abstain", "query": "is the sumida hokusai museum closed on mondays", "relevant": [], "persona": 6}
+{"id": "g28", "kind": "fact", "query": "how much is a ticket to mori art museum", "relevant": ["mori-price"], "persona": 6}
+{"id": "g29", "kind": "hard-negative", "query": "what exhibitions are on at the tokyo metropolitan art museum this month", "relevant": [], "persona": 6}
+{"id": "g30", "kind": "abstain", "query": "does the meguro parasite museum charge admission", "relevant": [], "persona": 6}

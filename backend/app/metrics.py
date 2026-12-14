@@ -29,6 +29,8 @@ TOOL_CALLS = Counter("travel_assistant_tool_calls_total", "Tool calls", ["tool",
 SOLVES = Histogram("travel_solver_seconds", "Solver runs", ["outcome"],
                    buckets=(.05, .1, .25, .5, 1, 2, 4, 8, 16))
 LOOKUPS = Counter("travel_knowledge_lookups_total", "Knowledge searches", ["outcome"])
+#: Post-generation fact check: pass, fixed (after one rewrite), stripped, refused.
+FACT_CHECKS = Counter("travel_fact_checks_total", "Assistant replies fact-checked", ["outcome"])
 
 
 @router.get("/metrics", include_in_schema=False)

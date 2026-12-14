@@ -22,7 +22,8 @@ from typing import Any, Dict, List, Optional
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
-from app import metrics, telemetry
+from app import metrics, stages, telemetry
+from app.agent import factcheck
 from app.agent.impact import impact
 from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
 from app.api.schemas import AgentRequest, AgentResponse, AgentStep
@@ -65,8 +66,13 @@ between two places use get_transit_time. After planning a trip with a start date
 walking limit, call validate_itinerary and fix its errors before answering. To check whether the
 plan's places are open on the trip dates, call validate_itinerary once instead of searching each place. Older or less mobile
 travellers: record set_companion with walking low or medium. When a place takes more walking than the
-group's limit (tool results mark it), say so before suggesting it. For "X instead of Y" use replace_place.
+group's limit (tool results mark it), say so before suggesting it. For "X instead of Y" use replace_place. When the traveller wants a rainy day made indoor, call
+preview_conditions with rainy_days and indoor_only true.
 When a tool fails, read its code and next fields: ask the traveller when a choice is theirs.
+This planner covers one city. Places outside it (day trips such as Kamakura, Hakone, Nikko, other
+cities) cannot be added: say so and offer to keep that day free, never put them in the plan.
+State facts about a place (animals, exhibits, events, what is on now, opening on a date) only when a
+tool returned them; otherwise say you could not verify it. Never present guessed hours or prices.
 Saved preferences are optional context only. Current requests override them. Do not change a trip
 just because defaults exist. Do not claim a restaurant can meet a dietary need without verification.
 For a rainy-day replan or an explicit trip start date, use preview_conditions. This tool
@@ -198,6 +204,11 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         rounds += 1
         round_span = telemetry.tracer.start_span("assistant.round", attributes={"assistant.round": rounds})
         with trace.use_span(round_span, end_on_exit=True):
+            if rounds == settings.agent_max_steps - 1:
+                # Blind test: complex requests (a02, a28) spent every round on small re-edits
+                # and ended on the step limit. Two rounds before the end, say so once.
+                messages.append({"role": "user", "content": "(System: one tool round left after this one. "
+                                 "Make only the edits that are still needed, then answer the traveller.)"})
             compact(messages)
             result = _call(messages, model, usage, request_ids, tool_choice="auto")
             if result is None:
@@ -281,14 +292,20 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
             if not reply:
                 reply = str(error)
 
+    model_written = bool(reply)
     if session.dirty and session.changed:
         session.request = request.plan
         session.itinerary = before
         session.changed = False
         reply = _unsolved_reply(unsolved.code if unsolved else None, unsolved.detail if unsolved else {},
                                 bool(re.search(r"[一-鿿]", request.message)))
+        model_written = False
     if not reply:
         reply = _fallback_reply(request.message, session.changed)
+
+    fact_check = None
+    if model_written and stages.current().fact_check:
+        reply, fact_check = _fact_check(reply, messages, session, request, current_plan, model, usage, request_ids)
 
     if session.searched and not session.sources and not session.changed:
         chinese = bool(re.search(r"[一-鿿]", request.message))
@@ -297,7 +314,16 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         # A turn that only looked things up has nothing else to say. A turn that also
         # checked the weather or the budget keeps that answer, under the notice.
         lookups_only = all(s.tool in ("search_knowledge", "find_places") for s in steps)
-        reply = notice if lookups_only or not reply else notice + "\n" + reply
+        # Blind set 2: replacing the whole reply also threw away the part that needed no
+        # source ("I can't book it, but here is how") and the model's own statement of
+        # what it could not verify; 19 of 90 replies became this one sentence. A reply
+        # that already says what it could not verify is kept, provided it states no
+        # unchecked value: either the fact check has run on it, or it has no typed claim.
+        if model_written and factcheck.says_unverified(reply) and (
+                fact_check is not None or not factcheck.claim_kinds(reply)):
+            pass
+        else:
+            reply = notice if lookups_only or not reply else notice + "\n" + reply
     if not session.changed:
         from app.preview_tool import conflict_reply
         reply = conflict_reply(steps, request.message) or reply
@@ -307,6 +333,7 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         changes.insert(0, description(session.request))
         if session.itinerary and not session.dirty and all(step.tool in ("preview_conditions","plan","search_knowledge","show_as_preview") for step in steps):
             reply = summary(session.request,session.itinerary,bool(re.search(r"[一-鿿]",request.message)))
+    reply = _budget_rate_prompt(request.message, steps, reply)
     return AgentResponse(
         sources=list(session.sources.values()),
         preview=session.preview and session.changed,
@@ -322,7 +349,70 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         prompt_tokens=usage["prompt_tokens"],
         completion_tokens=usage["completion_tokens"],
         rounds=rounds,
+        fact_check=fact_check,
+        evidence_stages=stages.current().name or None,
+        audit=factcheck.tool_texts(messages) if stages.overrides_allowed() else None,
     )
+
+
+def _budget_rate_prompt(message: str, steps: List[AgentStep], reply: str) -> str:
+    """Fact checking may remove a rate example and the whole question with it."""
+    budget = next((s for s in reversed(steps) if s.ok and s.tool == "calculate_budget"), None)
+    if budget is None or budget.arguments.get("jpy_per_cny") is not None:
+        return reply
+    if not re.search(r"人民币|CNY|RMB|yuan", message, re.I):
+        return reply
+    if re.search(r"汇率|多少日元兑|exchange rate|conversion rate|JPY per (?:CNY|yuan)", reply, re.I):
+        return reply
+    if re.search(r"(?:不用|不要|无需|不必)(?:换算|折算|转|换)?(?:成|为)?(?:人民币|CNY|RMB)", message, re.I):
+        return reply
+    prompt = ("如需换算成人民币，请提供汇率（每元人民币可兑换多少日元）。"
+              if re.search(r"[一-鿿]", message) else
+              "To convert the yen total to CNY, what exchange rate should I use in JPY per yuan?")
+    return reply.rstrip() + "\n\n" + prompt
+
+
+def _fact_check(reply, messages, session, request, current_plan, model, usage, request_ids):
+    """Check the reply's typed claims against this turn's evidence (agent/factcheck.py).
+
+    Pass: returned as is. Fail: the model rewrites once with the failed claims listed and
+    tools off. Still failing: the sentences holding them are removed and the reply says
+    what could not be verified. Never more than one extra model call.
+    """
+    chinese = bool(re.search(r"[一-鿿]", request.message))
+    plans = [current_plan]
+    if session.itinerary is not None:
+        plans.append(json.dumps(plan_summary(session.itinerary), ensure_ascii=False))
+    user = "\n".join([t.content for t in request.history if t.role == "user"] + [request.message])
+    evidence = factcheck.Evidence.build(factcheck.tool_texts(messages), factcheck.facts_of(session.sources.values()),
+                                        plans, user, _today())
+    first = factcheck.unsupported(reply, evidence)
+    report = {"claims_failed": [c.as_dict() for c in first], "regenerated": False, "removed": []}
+    if not first:
+        report["outcome"] = "pass"
+        metrics.FACT_CHECKS.labels("pass").inc()
+        return reply, report
+    with telemetry.tracer.start_as_current_span("assistant.fact_check", attributes={"fact_check.failed": len(first)}):
+        retry = messages + [{"role": "assistant", "content": reply},
+                            {"role": "user", "content": factcheck.regenerate_instruction(first)}]
+        result = _call(retry, model, usage, request_ids, tool_choice="none")
+    report["regenerated"] = result is not None
+    answer = (result.message.get("content") or "").strip() if result is not None else ""
+    rewritten = factcheck.splice(reply, first, answer) if answer else None
+    report["spliced"] = rewritten is not None
+    if rewritten:
+        second = factcheck.unsupported(rewritten, evidence)
+        if not second:
+            report["outcome"] = "fixed"
+            metrics.FACT_CHECKS.labels("fixed").inc()
+            return rewritten, report
+        reply, first = rewritten, second
+    stripped = factcheck.strip(reply, first, chinese)
+    report["removed"] = [c.as_dict() for c in first]
+    report["outcome"] = "refused" if not any(s not in {c.sentence for c in first}
+                                             for s in factcheck.sentences(reply)) else "stripped"
+    metrics.FACT_CHECKS.labels(report["outcome"]).inc()
+    return stripped, report
 
 
 def compact(messages: List[Dict[str, Any]]) -> None:

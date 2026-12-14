@@ -123,6 +123,18 @@ def _hours(rules, day):
     return None
 
 
+def usual_calendar(place, visit):
+    """What the weekly, holiday and seasonal rules give for a date, ignoring the review
+    window and dated exceptions. Not a check of that date: callers must say so."""
+    rules = VENUES[place]
+    if visit.isoformat() > HOLIDAYS_THROUGH:
+        return 'unknown', None, 0
+    if _weekly_closed(rules, visit) or (rules.get('holiday_closed') and holiday(visit)):
+        return 'closed', None, 0
+    hours = _hours(rules, visit)
+    return ('regular' if hours else 'unknown'), hours, rules.get('last_entry_min', 0) if hours else 0
+
+
 def calendar(place, visit):
     """Return status, hours, last-entry margin. Unknown is not verified open.
 

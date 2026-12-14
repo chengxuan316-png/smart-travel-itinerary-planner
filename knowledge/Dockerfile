@@ -3,6 +3,6 @@
 FROM python:3.11-slim
 WORKDIR /service
 RUN pip install --no-cache-dir fastapi==0.115.0 uvicorn==0.30.6 onnxruntime==1.23.2 tokenizers==0.22.1 'psycopg[binary]==3.2.12' redis==6.4.0 rank-bm25==0.2.2
-COPY knowledge/approved.sha256 knowledge/server.py backend/app/venue_rules.py ./
+COPY knowledge/approved.sha256 knowledge/server.py knowledge/coverage.py backend/app/venue_rules.py ./
 USER 10001
 CMD ["uvicorn","server:app","--host","0.0.0.0","--port","8010","--no-access-log"]

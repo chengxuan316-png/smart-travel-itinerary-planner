@@ -23,6 +23,8 @@ from pydantic import BaseModel, Field
 from rank_bm25 import BM25Okapi
 from tokenizers import Tokenizer
 
+import coverage as evidence_coverage
+
 cache = redis.Redis(host="cache", socket_timeout=.3, socket_connect_timeout=.3)
 catalog = {}          # passage id -> passage
 venues = {}           # place id -> reviewed venue rules and names
@@ -139,6 +141,9 @@ class Query(BaseModel):
     #: Ablation switches. Unset: on for rerank, off for the two baselines.
     rewrite: Optional[bool] = None
     entity_filter: Optional[bool] = None
+    #: Evidence coverage check (coverage.py). Unset: EVIDENCE_COVERAGE (default on) in
+    #: rerank mode, off for the baselines.
+    coverage: Optional[bool] = None
 
 
 def linked(q):
@@ -205,20 +210,31 @@ def eligible(doc_id, entities):
 
 
 def retrieve(q, ids, mode):
+    """Ranked passage ids; see scored() for the reranker's logits."""
+    return scored(q, ids, mode)[0]
+
+
+def scored(q, ids, mode):
+    """(ranked ids above the threshold, every reranked candidate with its logit).
+
+    The candidates are returned so the abstention threshold can be chosen from data
+    (evaluation/retrieval/threshold.py) instead of by hand.
+    """
     with connect() as db:
         rows = db.execute('SELECT id,1-(embedding <=> %s::vector) AS score FROM docs WHERE id=ANY(%s) ORDER BY score DESC LIMIT 10',
                           (vector(q), ids)).fetchall()
     dense = [k for k, _ in rows]
     if mode == 'vector':
-        return dense
+        return dense, []
     scores = BM25Okapi([tokens(passage(catalog[k])) for k in ids]).get_scores(tokens(q))
     sparse = [ids[i] for i in np.argsort(-scores) if scores[i] > 0][:10]
     fused = {k: sum(1/(61+r.index(k)) for r in (dense, sparse) if k in r) for k in dict.fromkeys(dense+sparse)}
     candidates = sorted(fused, key=fused.get, reverse=True)[:8]
     if mode == 'hybrid':
-        return candidates
+        return candidates, []
     logits = {k: float(rank.run(q, catalog[k]['title']+' '+catalog[k]['fact']).item()) for k in candidates}
-    return [k for k in sorted(candidates, key=logits.get, reverse=True) if logits[k] >= THRESHOLD]
+    ranked = sorted(candidates, key=logits.get, reverse=True)
+    return [k for k in ranked if logits[k] >= THRESHOLD], [[k, round(logits[k], 3)] for k in ranked]
 
 
 @app.post('/search')
@@ -230,6 +246,8 @@ def search(req: Query):
         return empty
     use_rewrite = req.mode == 'rerank' if req.rewrite is None else req.rewrite
     use_filter = req.mode == 'rerank' if req.entity_filter is None else req.entity_filter
+    use_coverage = (req.mode == 'rerank' and os.environ.get('EVIDENCE_COVERAGE', '1') == '1'
+                    if req.coverage is None else req.coverage)
     named, entities = link(q)
     if use_filter and not entities:
         return empty
@@ -248,13 +266,15 @@ def search(req: Query):
     except redis.RedisError:
         hit = None
     if hit is None:
-        order = retrieve(text, ids, req.mode)
+        order, reranked = scored(text, ids, req.mode)
         try:
-            cache.setex(key, 900, json.dumps(order))
+            cache.setex(key, 900, json.dumps([order, reranked]))
         except redis.RedisError:
             pass
     else:
-        order = json.loads(hit)
+        cached = json.loads(hit)
+        # Entries written before the logits were cached are a bare list of ids.
+        order, reranked = (cached, []) if not cached or isinstance(cached[0], str) else cached
     order = [k for k in order if k in ids]
     if visit:
         # A reviewed notice about the visit date for a place the question names is always
@@ -262,8 +282,16 @@ def search(req: Query):
         dated = [k for k in ids if catalog[k].get('dates') and catalog[k].get('place') in entities
                  and catalog[k]['dates'][0] <= visit <= catalog[k]['dates'][1]]
         order = dated + [k for k in order if k not in dated]
+    report = None
+    if use_coverage and order:
+        # A dated closure notice for a named place is never removed (see above).
+        protected = dated if visit else []
+        rest = [k for k in order if k not in protected]
+        kept, report = evidence_coverage.check(q, [catalog[k] for k in rest], aliases, squash,
+                                               places=[n for n in named if n in venues])
+        order = protected + [d['id'] for d in kept]
     if not order:
-        return empty
+        return {**empty, 'entities': entities, 'reranked': reranked, 'coverage': report}
     from venue_rules import calendar
     results = []
     for k in order[:5]:
@@ -274,4 +302,5 @@ def search(req: Query):
             if state != "unknown":
                 doc.update(visit_status=state, visit_hours=hours, last_entry_margin=margin)
         results.append(doc)
-    return {'results': results, 'cached': hit is not None, 'entities': entities}
+    return {'results': results, 'cached': hit is not None, 'entities': entities, 'reranked': reranked,
+            'coverage': report}

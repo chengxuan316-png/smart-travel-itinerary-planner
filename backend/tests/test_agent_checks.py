@@ -161,8 +161,9 @@ def test_a_failed_lookup_does_not_erase_the_rest_of_the_answer(model, monkeypatc
         answer("预算小计 12,000 日元；teamLab Borderless 的票价查不到。"),
     )
     response = ask("算一下预算，顺便问 teamLab Borderless 多少钱")
-    assert response.reply.startswith("没有查到可靠资料")
-    assert "12,000" in response.reply
+    # The reply already says what it could not find and its one number is checked:
+    # kept whole, no second notice on top (blind set 2, whole-reply refusals).
+    assert response.reply == "预算小计 12,000 日元；teamLab Borderless 的票价查不到。"
 
 
 def test_yuan_only_with_the_travellers_rate():
@@ -325,9 +326,121 @@ def test_a_calendar_answer_does_not_replace_the_passage_already_cited(monkeypatc
     from app import knowledge
     row = {"id": "edo-tokyo-museum", "title": "江户东京博物馆", "source": "https://x", "checked": "2026-12-13",
            "fact": "周六 9:30–19:30", "place": "edo-tokyo-museum"}
-    monkeypatch.setattr(knowledge, "lookup", lambda city, args: [row])
+    monkeypatch.setattr(knowledge, "lookup_checked", lambda city, args: ([row], None))
     s = session()
     run_tool(s, "search_knowledge", {"query": "江户东京博物馆 周六"})
     run_tool(s, "get_opening_hours", {"poi_id": "edo-tokyo-museum", "date": "2026-12-19"})
     assert s.sources["edo-tokyo-museum"]["fact"] == "周六 9:30–19:30"
     assert list(s.sources)[0] == "edo-tokyo-museum" and "calendar:edo-tokyo-museum" in s.sources
+
+
+# ------------------------------------------------------------------ blind-test failures
+
+
+def test_google_results_outside_the_city_are_left_out(monkeypatch):
+    from types import SimpleNamespace
+    from app.places import google_places
+    far = SimpleNamespace(id="g-kamakura", name="Kamakura", lat=35.319, lng=139.546)
+    near = SimpleNamespace(id="g-disney", name="Tokyo Disneyland", lat=35.6329, lng=139.8804)
+    monkeypatch.setattr(google_places, "is_available", lambda: True)
+    monkeypatch.setattr(google_places, "search_places", lambda q, city: [far, near])
+    real = agent_tools.place_summary
+    monkeypatch.setattr("app.agent.tools.place_summary", lambda poi: real(poi) if not isinstance(poi, SimpleNamespace)
+                        else agent_tools.PlaceSummary(poi_id=poi.id, name=poi.name, lat=poi.lat, lng=poi.lng,
+                                                      category="attraction", district="", opening_hours="09:00-17:00",
+                                                      hours_estimated=True, tags=[], price_tier="medium"))
+    ok, result = run_tool(session(), "find_places", {"query": "kamakura day trip xyz"})
+    assert ok and [p["poi_id"] for p in result["places"]] == ["g-disney"]
+    assert "Kamakura" in result["outside_city"]
+
+
+def test_re_adding_and_removing_the_same_place_is_stopped_on_the_third_edit():
+    s = session()
+    assert run_tool(s, "add_places", {"poi_ids": ["tokyo-tower"]})[0]
+    ok, again = run_tool(s, "add_places", {"poi_ids": ["senso-ji", "tokyo-tower"]})
+    assert ok and "already in the trip" in again["already_in_trip"]
+    ok, third = run_tool(s, "remove_places", {"poi_ids": ["tokyo-tower"]})
+    assert not ok and third["code"] == "churn" and "Answer" in third["next"]
+
+
+def test_a_rain_preview_names_outdoor_stops_fixed_to_the_rainy_day():
+    s = session(days=3, day_assignments=[DayAssignment(poi_id="meiji-shrine", day_index=2),
+                                         DayAssignment(poi_id="yoyogi-park", day_index=2)])
+    ok, result = run_tool(s, "preview_conditions", {"rainy_days": [2]})
+    assert ok and {k["poi_id"] for k in result["kept_outdoor"]} == {"meiji-shrine", "yoyogi-park"}
+    assert "indoor_only" in result["next"]
+
+
+def test_after_the_review_window_the_usual_weekly_pattern_is_given_and_marked():
+    s = session()
+    ok, result = run_tool(s, "get_opening_hours", {"poi_id": "tokyo-national-museum", "date": "2027-01-18"})
+    assert ok and result["verified"] is False and result["usual_status"] == "closed"
+    assert "usual pattern" in result["note"]
+    ok, tuesday = run_tool(s, "get_opening_hours", {"poi_id": "tokyo-national-museum", "date": "2027-01-19"})
+    assert tuesday["usual_status"] == "regular" and tuesday["usual_hours"] == "09:30-17:00"
+
+
+def test_a_dropped_pooled_connection_is_retried_once(monkeypatch):
+    import httpx
+    from app.llm import gateway
+    calls = []
+
+    class Client:
+        def post(self, *a, **k):
+            calls.append(1)
+            if len(calls) == 1:
+                raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+            return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]},
+                                  request=httpx.Request("POST", "http://g"))
+    monkeypatch.setattr(gateway, "_http_client", lambda: Client())
+    monkeypatch.setattr(gateway, "is_configured", lambda: True)
+    monkeypatch.setattr(gateway.settings, "llm_gateway_url", "http://gateway/v1")
+    result = gateway._chat([{"role": "user", "content": "hi"}], "m", tools=None, tool_choice=None,
+                           response_format=None, temperature=None, max_tokens=None, timeout=5)
+    assert result.message["content"] == "ok" and len(calls) == 2
+
+
+def test_indoor_only_moves_outdoor_places_fixed_to_a_rainy_day_to_the_nearest_dry_day():
+    s = session(days=3, day_assignments=[DayAssignment(poi_id="meiji-shrine", day_index=2),
+                                         DayAssignment(poi_id="tokyo-tower", day_index=2)],
+                bookings=[Booking(poi_id="yoyogi-park", day_index=2, minute=600)])
+    ok, result = run_tool(s, "preview_conditions", {"rainy_days": [2], "indoor_only": True})
+    assert ok and result["moved_to_dry_days"] == [{"poi_id": "meiji-shrine", "from": 2, "to": 1}]
+    day2 = [st.poi_id for st in s.itinerary.day_plans[1].stops]
+    assert "meiji-shrine" not in day2 and "tokyo-tower" in day2
+    assert "meiji-shrine" in [st.poi_id for st in s.itinerary.day_plans[0].stops]
+    assert {(a.poi_id, a.day_index) for a in s.request.day_assignments} == {("meiji-shrine", 1), ("tokyo-tower", 2)}
+    assert [k["poi_id"] for k in result.get("kept_outdoor", [])] == ["yoyogi-park"]  # booked: stays
+
+
+def test_the_model_is_told_before_its_last_tool_round(model):
+    scripted = model(*[tools(call("find_places", {"query": f"q{i}"}, f"c{i}")) for i in range(7)], answer("好"))
+    ask("帮我找找")
+    reminders = [m for m in scripted.calls[-1]["messages"] if "one tool round left" in str(m.get("content"))]
+    assert len(reminders) == 1
+
+
+def test_budget_requests_rate_after_price_sentence_removed(model, monkeypatch):
+    monkeypatch.setenv('TRAVEL_FACT_CHECK', 'true')
+    model(tools(call('calculate_budget', {'adults': 2, 'food_daily': 4000})),
+          answer('餐费按日元计算。折合987654元人民币。'),
+          answer('1. 折合987654元人民币。'))
+    response = ask('按两个人每天每人餐费4000日元估算，需要准备多少人民币？')
+    assert '987654' not in response.reply
+    assert '餐费按日元计算' in response.reply and '汇率' in response.reply
+
+
+@pytest.mark.parametrize('question,arguments,reply,expected', [
+    ('预算多少人民币？', {}, '预算已算好。', True),
+    ('How much in CNY?', {}, 'Here is the estimate.', True),
+    ('预算多少人民币？', {}, '请提供汇率。', False),
+    ('预算多少人民币？', {'jpy_per_cny': 20}, '折合500元。', False),
+    ('不用换算成人民币，只要日元', {}, '日元预算。', False),
+    ('日元预算', {}, '日元预算。', False),
+])
+def test_budget_rate_prompt(question, arguments, reply, expected):
+    from app.api.schemas import AgentStep
+    step = AgentStep(tool='calculate_budget', ok=True, summary='', arguments=arguments)
+    result = assistant._budget_rate_prompt(question, [step], reply)
+    assert (result != reply) == expected
+    assert assistant._budget_rate_prompt(question, [], reply) == reply

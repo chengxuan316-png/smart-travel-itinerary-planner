@@ -549,6 +549,14 @@ class AgentResponse(BaseModel):
     completion_tokens: int = 0
     #: Model calls made this turn (each may have run several tools).
     rounds: int = 0
+    #: Post-generation fact check: outcome pass|fixed|stripped|refused, the claims that
+    #: failed, whether the reply was rewritten, what was removed. None when it is off.
+    fact_check: Optional[Dict[str, Any]] = None
+    #: A|B|C|D when the evidence stages match an ablation configuration (app/stages.py).
+    evidence_stages: Optional[str] = None
+    #: Evaluation only (TRAVEL_EVAL_OVERRIDES=true): every tool result the model saw this
+    #: turn, so the ablation can measure unsupported claims against the same evidence.
+    audit: Optional[List[str]] = None
 
 
 # ---------------------------------------------------------------- shared trips

@@ -45,11 +45,23 @@ def reviewed_results(rows, city, visit):
     return list(results.values())
 
 def lookup(city, args):
+    return lookup_checked(city, args)[0]
+
+
+def lookup_checked(city, args):
+    """Reviewed evidence, and the knowledge service's coverage report (or None).
+
+    Whether the coverage check runs is decided here, per request (app/stages.py), and
+    always sent explicitly: the service's own default never decides an ablation run."""
+    from app import stages
     try:
         response = httpx.post(KNOWLEDGE_URL + "/search", timeout=8, trust_env=False,
-                              json={**args.model_dump(mode="json"), "city":city})
+                              json={**args.model_dump(mode="json"), "city":city,
+                                    "coverage": stages.current().coverage})
         response.raise_for_status()
-        return reviewed_results(response.json()["results"],city,args.visit)
+        body = response.json()
+        report = body.get("coverage")
+        return reviewed_results(body["results"],city,args.visit), report if isinstance(report, dict) else None
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(503, "Knowledge service unavailable") from exc
 
@@ -57,6 +69,38 @@ def lookup(city, args):
 def search(req: Request):
     results = lookup(req.city,req)
     return {"results":results,"reason":None if results else "No reliable matching Tokyo records"}
+
+
+#: What the assistant is told when the coverage check found a gap. Plain instructions,
+#: keyed by the kind of fact, so the reply says what it could not verify.
+_KIND = {"price": "the price", "hours": "the opening hours", "closure": "whether it is open that day",
+         "booking": "the booking or ticket-buying rules", "duration": "the travel time",
+         "direct": "whether there is a direct (no-transfer) route", "dynamic": "the event, exhibition or animal asked about",
+         "height": "the height", "rule": "the rule asked about",
+         "access": "the accessibility details (wheelchair, pram, lifts, steps)",
+         "lend": "whether wheelchairs or prams can be borrowed there",
+         "exists": "whether that thing is there"}
+
+
+def coverage_note(report):
+    """One instruction for the model from a coverage report, or None."""
+    if not report:
+        return None
+    if report.get("unknown_entities"):
+        names = "、".join(report["unknown_entities"])
+        return (f"No reviewed record is about {names}. Do not answer about it from a similarly named "
+                f"place; say you cannot verify anything about {names}.")
+    if report.get("reason") == "entity_mismatch":
+        return ("No reviewed record about the place asked about covers this; records about Tokyo "
+                "in general or about other places do not answer it. Say you cannot verify it for that place.")
+    if report.get("reason") == "relation_unverified":
+        return ("No reviewed record covers this route from one end to the other. Say you cannot "
+                "verify the connection or its travel time; do not infer it from records about one end.")
+    gaps = [_KIND.get(k, k) for k in report.get("uncovered") or []]
+    if gaps:
+        return ("The evidence does not state " + " or ".join(gaps) +
+                ". Say you could not verify that part; answer only what the evidence states.")
+    return None
 
 from app.metrics import LOOKUPS
 
@@ -84,7 +128,7 @@ def tool(session, args):
 
 def _search(session, args):
     try:
-        rows = lookup(session.request.city, args)
+        rows, report = lookup_checked(session.request.city, args)
     except HTTPException:
         LOOKUPS.labels("unavailable").inc()
         return {"evidence": [], "reason":"Knowledge service unavailable. Say you cannot verify."}
@@ -97,11 +141,12 @@ def _search(session, args):
             session.sources[key] = {k:row[k] for k in ("title","source","checked","fact")}
         evidence.append({"ref":list(session.sources).index(key)+1, "fact":row["fact"],
                          "place":row["place"],"visit_status":row.get("visit_status"),"visit_hours":row.get("visit_hours")})
+    note = coverage_note(report)
     if not evidence:
-        LOOKUPS.labels("empty").inc()
-        return {"evidence": [], "reason":"No reliable evidence. Do not guess."}
+        LOOKUPS.labels("uncovered" if note else "empty").inc()
+        return {"evidence": [], "reason": note or "No reliable evidence. Do not guess."}
     LOOKUPS.labels("evidence").inc()
-    return {"evidence":evidence}
+    return {"evidence":evidence, "coverage": note} if note else {"evidence":evidence}
 
 from app.api.schemas import ItineraryRequest, AgentResponse, AgentStep
 from app.preview_tool import Conditions, description

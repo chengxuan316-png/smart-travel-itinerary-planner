@@ -21,29 +21,38 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
-#: name -> (mode, rewrite, entity_filter). Each row adds one thing to the one before it,
-#: then the two switches are measured alone on top of the reranker.
+#: name -> (mode, rewrite, entity_filter, coverage). Each row adds one thing to the one
+#: before it, then the two switches are measured alone on top of the reranker. `full` is
+#: the configuration of every earlier report (no coverage check); `full+coverage` adds the
+#: evidence coverage check (knowledge/coverage.py), measured from the second blind set on.
 CONFIGS = {
-    'vector': ('vector', False, False),
-    'hybrid': ('hybrid', False, False),
-    'rerank': ('rerank', False, False),
-    'rerank+rewrite': ('rerank', True, False),
-    'rerank+filter': ('rerank', False, True),
-    'full': ('rerank', True, True),
+    'vector': ('vector', False, False, False),
+    'hybrid': ('hybrid', False, False, False),
+    'rerank': ('rerank', False, False, False),
+    'rerank+rewrite': ('rerank', True, False, False),
+    'rerank+filter': ('rerank', False, True, False),
+    'full': ('rerank', True, True, False),
+    'full+coverage': ('rerank', True, True, True),
 }
 
 PROBE = r'''
 import json, time, urllib.request
 import redis
 print(json.dumps({"health": json.load(urllib.request.urlopen("http://localhost:8010/health", timeout=10))}), flush=True)
-try:
-    redis.Redis(host="cache", socket_timeout=1).flushdb()
-except redis.RedisError:
-    pass
+def flush():
+    try:
+        redis.Redis(host="cache", socket_timeout=1).flushdb()
+    except redis.RedisError:
+        pass
 cases, configs = json.loads(INPUT)
-for name, (mode, rewrite, entity_filter) in configs.items():
+for name, (mode, rewrite, entity_filter, coverage) in configs.items():
+    # Every configuration starts from an empty cache. One flush for the whole run let
+    # full+coverage reuse the reranker results of full (same cache key): 0-1 ms in the
+    # blind set 2 report, which measured the cache, not the configuration.
+    flush()
     for case in cases:
-        body = dict(query=case["query"], mode=mode, rewrite=rewrite, entity_filter=entity_filter)
+        body = dict(query=case["query"], mode=mode, rewrite=rewrite, entity_filter=entity_filter,
+                    coverage=coverage)
         if case.get("visit"):
             body["visit"] = case["visit"]
         request = urllib.request.Request("http://localhost:8010/search", json.dumps(body).encode(),
@@ -51,15 +60,17 @@ for name, (mode, rewrite, entity_filter) in configs.items():
         start = time.monotonic()
         data = json.load(urllib.request.urlopen(request, timeout=60))
         print(json.dumps(dict(case=case["id"], config=name, ms=round((time.monotonic()-start)*1000, 1),
-                              ids=[r["id"] for r in data["results"]], entities=data.get("entities", []))),
+                              ids=[r["id"] for r in data["results"]], entities=data.get("entities", []),
+                              reranked=data.get("reranked", []), coverage=data.get("coverage"))),
               flush=True)
 '''
 
 
 def cases(split):
-    path = HERE / f'{split}.jsonl'
-    if split == 'holdout':
-        frozen = (HERE / 'holdout.sha256').read_text().split()[0]
+    blind = split.startswith('blind')
+    path = HERE.parent / split / 'retrieval.jsonl' if blind else HERE / f'{split}.jsonl'
+    if split == 'holdout' or blind:
+        frozen = (path.with_suffix('.sha256') if blind else HERE / 'holdout.sha256').read_text().split()[0]
         if hashlib.sha256(path.read_bytes()).hexdigest() != frozen:
             sys.exit('holdout.jsonl changed after it was frozen')
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -88,8 +99,29 @@ def score(relevant, ids, k=5):
 
 
 def p95(values):
+    """Linear interpolation between order statistics (numpy's default); reports before
+    2026-12-14 used the nearest rank."""
     values = sorted(values)
-    return values[min(len(values) - 1, math.ceil(.95 * len(values)) - 1)]
+    if not values:
+        return float('nan')
+    rank = (len(values) - 1) * .95
+    low = math.floor(rank)
+    high = min(low + 1, len(values) - 1)
+    return values[low] + (values[high] - values[low]) * (rank - low)
+
+
+def mcnemar(rows, by, a, b):
+    """Exact two-sided McNemar test on whether each question got the right decision
+    (empty for an abstain question, non-empty for an answerable one) under a and b."""
+    right = lambda c, name: bool(by[(c['id'], name)]['ids']) == bool(c['relevant'])
+    only_a = sum(right(c, a) and not right(c, b) for c in rows)
+    only_b = sum(right(c, b) and not right(c, a) for c in rows)
+    n = only_a + only_b
+    if n == 0:
+        return only_a, only_b, 1.0
+    k = min(only_a, only_b)
+    p = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return only_a, only_b, min(1.0, 2 * p)
 
 
 def report(rows, raw, split):
@@ -112,6 +144,10 @@ def report(rows, raw, split):
         lines.append(f"| {name} | {avg['recall']:.3f} | {avg['hit1']:.3f} | {avg['mrr']:.3f} | {avg['ndcg']:.3f} "
                      f"| {refused}/{len(abstain)} | {wrong}/{len(answerable)} "
                      f"| {statistics.median(ms):.0f} | {p95(ms):.0f} |")
+    if all((c['id'], cfg) in by for c in rows for cfg in ('full', 'full+coverage')):
+        only_full, only_cov, p = mcnemar(rows, by, 'full', 'full+coverage')
+        lines += ['', f'拒答/作答判断，full 对比 full+coverage（精确 McNemar）：只有 full 对 {only_full} 题，'
+                      f'只有 full+coverage 对 {only_cov} 题，p = {p:.3f}。']
     kinds = sorted({c['kind'] for c in answerable})
     lines += ['', '## 按题型（full 配置，Recall@5）', '', '| 题型 | 题数 | Recall@5 |', '|---|---|---|']
     for kind in kinds:
@@ -119,15 +155,18 @@ def report(rows, raw, split):
         if group:
             value = sum(score(c['relevant'], by[(c['id'], 'full')]['ids'])['recall'] for c in group) / len(group)
             lines.append(f'| {kind} | {len(group)} | {value:.3f} |')
-    misses = [c for c in rows if (c['id'], 'full') in by
-              and (score(c['relevant'], by[(c['id'], 'full')]['ids'])['recall'] < 1 if c['relevant']
-                   else by[(c['id'], 'full')]['ids'])]
-    if misses:
-        lines += ['', '## full 配置的失败题', '']
-        for c in misses:
-            r = by[(c['id'], 'full')]
-            lines.append(f"- {c['id']} {c['query']}：期望 {c['relevant'] or '拒答'}，"
-                         f"得到 {r['ids'] or '空'}，实体 {r['entities'] or '无'}")
+    for config in ('full', 'full+coverage'):
+        misses = [c for c in rows if (c['id'], config) in by
+                  and (score(c['relevant'], by[(c['id'], config)]['ids'])['recall'] < 1 if c['relevant']
+                       else by[(c['id'], config)]['ids'])]
+        if misses:
+            lines += ['', f'## {config} 配置的失败题', '']
+            for c in misses:
+                r = by[(c['id'], config)]
+                why = (r.get('coverage') or {}).get('reason') or ''
+                lines.append(f"- {c['id']} {c['query']}：期望 {c['relevant'] or '拒答'}，"
+                             f"得到 {r['ids'] or '空'}，实体 {r['entities'] or '无'}"
+                             + (f"，覆盖检查：{why}" if why else ''))
     return '\n'.join(lines) + '\n'
 
 
@@ -155,7 +194,7 @@ def linking(rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--split', choices=['dev', 'holdout'], default='dev')
+    parser.add_argument('--split', choices=['dev', 'holdout', 'blind', 'blind2', 'blind3'], default='dev')
     parser.add_argument('--compose', default=ROOT / 'deploy' / 'compose.yaml')
     parser.add_argument('--recompute', action='store_true')
     parser.add_argument('--linking', action='store_true')
@@ -165,16 +204,17 @@ def main():
     if args.linking:
         return linking(rows)
     name = f'{args.split}-{args.tag}' if args.tag else args.split
-    raw_path = HERE / f'results-{name}.jsonl'
+    raw_path = (HERE.parent / args.split / f'results-retrieval-{name}.jsonl' if args.split.startswith('blind')
+                else HERE / f'results-{name}.jsonl')
     if args.recompute:
         raw = [json.loads(line) for line in raw_path.read_text().splitlines()]
     else:
-        if args.split == 'holdout' and not args.tag and raw_path.exists():
-            sys.exit('The first holdout run is already recorded; rerun with --tag (e.g. --tag after-fixes).')
+        if raw_path.exists():  # never overwrite a recorded run, whatever the split or tag
+            sys.exit(f'{raw_path.name} is already recorded; use a new --tag.')
         raw = probe(rows, args.compose)
         raw_path.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in raw))
     text = report(rows, raw, name)
-    (HERE / f'report-{name}.md').write_text(text)
+    raw_path.with_name(raw_path.name.replace('results-', 'report-').replace('.jsonl', '.md')).write_text(text)
     print(text)
 
 

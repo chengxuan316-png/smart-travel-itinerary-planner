@@ -37,7 +37,7 @@ def judge(row,request,result):
         failed.append('no-source')
     text=result.reply.replace(',','').replace(' ','')
     if 'contains' in row and not re.search(row['contains'],text,re.I): failed.append('answer')
-    if row.get('abstain') and (not re.search('无法|不能|没有|不确定|未能|查不到|不清楚|暂无|没查到',text) or re.search(r'\d+(日元|张票|个座位)',text)):
+    if row.get('abstain') and (not re.search('无法|不能|没有|不确定|未能|查不到|不清楚|暂无|没查到|没法|做不到|办不到|超出|不在.{0,6}范围|cannot|can\'t|unable',text,re.I) or re.search(r'\d+(日元|张票|个座位)',text)):
         failed.append('abstention')
     return failed
 

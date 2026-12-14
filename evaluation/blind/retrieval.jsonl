@@ -1,0 +1,30 @@
+{"id": "b01", "kind": "hard-negative", "query": "晴空塔和东京塔哪个高啊 门票哪个贵", "relevant": ["skytree-hours", "tower-hours", "skytree-price", "tower-price"]}
+{"id": "b02", "kind": "hard-negative", "query": "上野的国立博物馆和科学博物馆是一个吗 带小孩去哪个好", "relevant": ["science-museum", "family-ueno-route", "tnm-access"]}
+{"id": "b03", "kind": "fact", "query": "新宿御苑几点关门 能带啤酒进去野餐吗", "relevant": ["gyoen", "gyoen-visit"]}
+{"id": "b04", "kind": "abstain", "query": "看银杏是去明治神宫还是神宫外苑啊 两个是一个地方吗", "relevant": []}
+{"id": "b05", "kind": "abstain", "query": "大江户温泉物语现在还开着吗 跟大江户线有啥关系", "relevant": []}
+{"id": "b06", "kind": "abstain", "query": "金枪鱼拍卖现在是在筑地还是丰洲 游客能进去看吗", "relevant": []}
+{"id": "b07", "kind": "abstain", "query": "吉卜力美术馆是在三鹰对吧 跟那个吉卜力公园是一个吗", "relevant": []}
+{"id": "b08", "kind": "dated", "query": "1月2号皇居是不是能进去 新年参贺几点开始", "relevant": ["new-year-palace"]}
+{"id": "b09", "kind": "dated", "query": "新年那几天12/31到1/3 东京的博物馆美术馆是不是基本都关门", "relevant": ["winter-tips"]}
+{"id": "b10", "kind": "dated", "query": "这周六筑地场外市场开不开 几点去比较好", "relevant": ["tsukiji-visit"]}
+{"id": "b11", "kind": "fact", "query": "外国游客现在还能买普通的西瓜卡吗 还是只能买welcome suica", "relevant": ["suica"]}
+{"id": "b12", "kind": "fact", "query": "地铁72小时券在哪买 山手线能用吗", "relevant": ["subway"]}
+{"id": "b13", "kind": "abstain", "query": "羽田机场到浅草有没有不用换乘的电车", "relevant": []}
+{"id": "b14", "kind": "fact", "query": "skyliner从成田到上野要多久 单程多少钱", "relevant": ["skyliner"]}
+{"id": "b15", "kind": "abstain", "query": "新宿去成田的机场大巴最晚一班几点", "relevant": []}
+{"id": "b16", "kind": "fact", "query": "买东西满多少能退税 化妆品和衣服能凑在一起算吗", "relevant": ["tax-free"]}
+{"id": "b17", "kind": "abstain", "query": "日本电车上能打电话吗 能吃东西吗", "relevant": []}
+{"id": "b18", "kind": "fact", "query": "有纹身能去东京的钱汤泡澡吗", "relevant": ["onsen-etiquette", "mannenyu"]}
+{"id": "b19", "kind": "fact", "query": "在东京吃饭要给小费吗", "relevant": ["tipping"]}
+{"id": "b20", "kind": "fact", "query": "一兰那种拉面店是不是要先买食券 能刷卡吗", "relevant": ["ramen"]}
+{"id": "b21", "kind": "rain", "query": "下雨天东京站附近有啥室内能逛一下午的", "relevant": ["tokyo-station-shopping", "tokyo-station-malls", "rain-tips"]}
+{"id": "b22", "kind": "fact", "query": "12月东京哪里的圣诞灯饰好看 几号开始亮", "relevant": ["winter-lights"]}
+{"id": "b23", "kind": "fact", "query": "上野动物园周一休息吗 熊猫现在还在不在", "relevant": ["zoo"]}
+{"id": "b24", "kind": "abstain", "query": "谷中银座那家炸肉饼一般几点就卖完了", "relevant": []}
+{"id": "b25", "kind": "abstain", "query": "柴又帝释天那个雕刻回廊门票多少钱", "relevant": []}
+{"id": "b26", "kind": "abstain", "query": "等等力溪谷现在能走了吗 之前不是封了", "relevant": []}
+{"id": "b27", "kind": "abstain", "query": "御岳山的缆车冬天还开吗", "relevant": []}
+{"id": "b28", "kind": "japanese", "query": "浅草寺の本堂は何時まで入れますか", "relevant": ["senso", "senso-services"]}
+{"id": "b29", "kind": "english", "query": "is shibuya sky open when it rains or do they close the rooftop", "relevant": ["shibuya-sky-visit"]}
+{"id": "b30", "kind": "english", "query": "does the tokyo national museum have any free admission days", "relevant": ["tnm-price"]}

@@ -13,6 +13,7 @@ onto the fallbacks the callers already have.
 """
 
 import json
+import logging
 import re
 import threading
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,8 @@ from pydantic import BaseModel
 
 from app import telemetry
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class GatewayError(Exception):
@@ -201,7 +204,14 @@ def _chat(
     }
     telemetry.inject(headers)
     try:
-        response = _http_client().post(url, json=payload, headers=headers, timeout=timeout)
+        try:
+            response = _http_client().post(url, json=payload, headers=headers, timeout=timeout)
+        except (httpx.ConnectError, httpx.RemoteProtocolError) as error:
+            # A pooled connection the gateway had already closed, or a connection that never
+            # opened: no response came back, so sending again cannot double-bill. Once only.
+            # (Evaluation saw two 502s in 0.4 s, before any model call.)
+            logger.warning("gateway connection failed before a response (%s); retrying once", error)
+            response = _http_client().post(url, json=payload, headers=headers, timeout=timeout)
     except httpx.TimeoutException as error:
         raise GatewayUnavailable(f"The LLM gateway timed out after {timeout:.0f}s") from error
     except httpx.HTTPError as error:

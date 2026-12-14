@@ -34,3 +34,19 @@
 {"id": "d34", "kind": "abstain", "query": "三鹰吉卜力美术馆怎么预约", "relevant": []}
 {"id": "d35", "kind": "abstain", "query": "大阪城几点开门", "relevant": []}
 {"id": "d36", "kind": "abstain", "query": "teamLab Borderless 麻布台票价", "relevant": []}
+{"id": "d37", "kind": "fact", "query": "代代木公园可以借轮椅吗", "relevant": ["yoyogi-visit"]}
+{"id": "d38", "kind": "fact", "query": "东京国立博物馆推婴儿车进得去吗 有电梯吗", "relevant": ["tnm-access"]}
+{"id": "d39", "kind": "fact", "query": "上野动物园能看到大猩猩吗", "relevant": ["zoo-visit"]}
+{"id": "d40", "kind": "fact", "query": "森美术馆最近在办什么展", "relevant": ["mori", "mori-price"]}
+{"id": "d41", "kind": "fact", "query": "京成线能直达上野吗", "relevant": ["skyliner"]}
+{"id": "d42", "kind": "fact", "query": "羽田机场坐单轨到滨松町多久", "relevant": ["monorail"]}
+{"id": "d43", "kind": "fact", "query": "冬天丸之内的灯饰几点点灯", "relevant": ["winter-lights"]}
+{"id": "d44", "kind": "fact", "query": "神田明神什么时候办祭典", "relevant": ["kanda-visit"]}
+{"id": "d45", "kind": "fact", "query": "晴空塔能借婴儿车吗", "relevant": ["skytree-access"]}
+{"id": "d46", "kind": "abstain", "query": "滨离宫能借婴儿车吗", "relevant": []}
+{"id": "d47", "kind": "abstain", "query": "明治神宫有没有电梯", "relevant": []}
+{"id": "d48", "kind": "abstain", "query": "上野动物园有没有北极熊", "relevant": []}
+{"id": "d49", "kind": "abstain", "query": "品川能直达浅草吗", "relevant": []}
+{"id": "d50", "kind": "abstain", "query": "新宿到箱根要多久", "relevant": []}
+{"id": "d51", "kind": "abstain", "query": "大江户温泉还营业吗", "relevant": []}
+{"id": "d52", "kind": "abstain", "query": "皇居东御苑能借轮椅吗", "relevant": []}

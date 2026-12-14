@@ -1,0 +1,216 @@
+{"case": "d01", "config": "vector", "ms": 87.0, "ids": ["skytree-hours", "skytree", "tower-hours", "edo-tokyo-museum", "tower-access"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d02", "config": "vector", "ms": 46.1, "ids": ["tower-price", "skytree-price", "tower-hours", "tower-access", "tnm-price"], "entities": ["tokyo-tower"]}
+{"case": "d03", "config": "vector", "ms": 25.9, "ids": ["skytree-price", "tower-price", "skytree", "skytree-hours", "shibuya-sky-visit"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d04", "config": "vector", "ms": 19.2, "ids": ["tower-hours", "skytree-hours", "tower-access", "tocho", "edo-tokyo-museum"], "entities": ["tokyo-tower"]}
+{"case": "d05", "config": "vector", "ms": 32.4, "ids": ["roppongi-hills-visit", "skytree-hours", "winter-lights", "shibuya-sky-visit", "mori-visit"], "entities": ["roppongi-hills", "mori-art-museum"]}
+{"case": "d06", "config": "vector", "ms": 27.7, "ids": ["mori", "mori-visit", "tnm-hours", "edo-tokyo-museum", "photographic-museum"], "entities": ["mori-art-museum", "roppongi-hills"]}
+{"case": "d07", "config": "vector", "ms": 27.2, "ids": ["family-ueno-route", "ueno-park-visit", "family-tips", "science-museum", "tnm-access"], "entities": ["ueno-park", "family-tips", "ueno-zoo", "tokyo-national-museum", "national-museum-nature-science"]}
+{"case": "d08", "config": "vector", "ms": 20.3, "ids": ["zoo-visit", "ueno-park-visit", "zoo", "science-museum", "kyu-iwasaki"], "entities": ["ueno-zoo", "ueno-park"]}
+{"case": "d09", "config": "vector", "ms": 21.6, "ids": ["tsukiji-visit", "tnm-hours", "photographic-museum", "tnm-dec", "gyoen"], "entities": ["tsukiji-outer-market"]}
+{"case": "d10", "config": "vector", "ms": 26.0, "ids": ["shibuya-sky-rules", "lockers", "shibuya-sky-visit", "family-tips", "tnm-access"], "entities": ["shibuya-sky", "lockers"]}
+{"case": "d11", "config": "vector", "ms": 15.0, "ids": ["suica", "lockers", "tipping", "shibuya-sky-visit", "izakaya"], "entities": ["suica"]}
+{"case": "d12", "config": "vector", "ms": 18.6, "ids": ["metro-1day", "subway", "yurikamome-keikyu", "jr-passes", "tower-price"], "entities": ["metro-1day", "subway"]}
+{"case": "d13", "config": "vector", "ms": 23.0, "ids": ["nex", "skyliner", "monorail", "taxi", "lockers"], "entities": ["nex", "tokyo-station-malls"]}
+{"case": "d14", "config": "vector", "ms": 29.6, "ids": ["monorail", "skyliner", "nex", "hama-access", "yurikamome-keikyu"], "entities": ["monorail"]}
+{"case": "d15", "config": "vector", "ms": 18.9, "ids": ["tipping", "izakaya", "ryokan-pricing", "garden", "golden-gai"], "entities": ["tipping"]}
+{"case": "d16", "config": "vector", "ms": 21.6, "ids": ["izakaya", "tipping", "vegetarian", "gyoen-visit", "ryokan-pricing"], "entities": ["izakaya"]}
+{"case": "d17", "config": "vector", "ms": 21.8, "ids": ["tax-free", "jr-passes", "lockers", "tnm-price", "suica"], "entities": ["money", "tax-free"]}
+{"case": "d18", "config": "vector", "ms": 21.9, "ids": ["mannenyu", "onsen-etiquette", "ryokan-pricing", "money", "nakamise-visit"], "entities": ["onsen-etiquette"]}
+{"case": "d19", "config": "vector", "ms": 15.3, "ids": ["meiji-access", "meiji", "gyoen-visit", "tnm-access", "hatsumode"], "entities": ["meiji-shrine"]}
+{"case": "d20", "config": "vector", "ms": 25.1, "ids": ["edo-tokyo-museum", "tnm-hours", "photographic-museum", "gyoen", "mori-visit"], "entities": ["edo-tokyo-museum"]}
+{"case": "d21", "config": "vector", "ms": 22.8, "ids": ["tower-price", "skytree-price", "metro-1day", "subway", "tnm-price"], "entities": ["tokyo-tower"]}
+{"case": "d22", "config": "vector", "ms": 18.9, "ids": ["miraikan-closed", "winter-lights", "new-year-palace", "meiji", "mori"], "entities": ["miraikan"]}
+{"case": "d23", "config": "vector", "ms": 20.6, "ids": ["gyoen", "meiji", "edo-tokyo-museum", "tnm-dec", "skytree-hours"], "entities": ["shinjuku-gyoen", "winter-tips"]}
+{"case": "d24", "config": "vector", "ms": 21.9, "ids": ["tsukiji-visit", "east-gardens", "tnm-hours", "gyoen", "edo-tokyo-museum"], "entities": ["tsukiji-outer-market"]}
+{"case": "d25", "config": "vector", "ms": 18.3, "ids": ["taxi", "ramen", "tower-price", "subway", "metro-1day"], "entities": ["taxi"]}
+{"case": "d26", "config": "vector", "ms": 19.2, "ids": ["vegetarian", "ramen", "mitsukoshi-visit", "tsukiji-visit", "tokyo-station-malls"], "entities": ["vegetarian"]}
+{"case": "d27", "config": "vector", "ms": 17.9, "ids": ["emergency", "taxi", "tokyo-station-shopping", "rain-tips", "accessible-tour"], "entities": ["emergency"]}
+{"case": "d28", "config": "vector", "ms": 21.1, "ids": ["accessibility", "accessible-tour", "skytree-access", "tnm-access", "tocho-access"], "entities": ["accessibility"]}
+{"case": "d29", "config": "vector", "ms": 22.8, "ids": ["rain-tips", "odaiba-rain", "ueno-park-visit", "science-museum", "family-ueno-route"], "entities": ["area:ueno", "tokyo-national-museum", "national-museum-nature-science", "family-ueno-route"]}
+{"case": "d30", "config": "vector", "ms": 21.6, "ids": ["odaiba-rain", "rain-tips", "family-tips", "sumida-aquarium", "akiba"], "entities": ["family-tips", "tokyo-national-museum", "mori-art-museum", "tocho-observatory", "yodobashi-akiba", "tokyo-skytree", "kabuki-za", "roppongi-hills", "tokyo-tower", "ginza-department-store", "national-museum-nature-science", "sumida-aquarium", "teamlab-planets", "miraikan", "edo-tokyo-museum", "science-museum-kitanomaru", "photographic-art-museum"]}
+{"case": "d31", "config": "vector", "ms": 23.8, "ids": ["tnm-dec", "tnm-hours", "winter-tips", "science-museum", "edo-tokyo-museum"], "entities": ["tokyo-national-museum", "ueno-park"]}
+{"case": "d32", "config": "vector", "ms": 20.9, "ids": ["shibuya-sky-visit", "shibuya-sky-rules", "new-year-palace", "gyoen", "hatsumode"], "entities": ["shibuya-sky"]}
+{"case": "d33", "config": "vector", "ms": 14.8, "ids": ["tower-price", "tnm-price", "skytree-price", "subway", "yurikamome-keikyu"], "entities": []}
+{"case": "d34", "config": "vector", "ms": 21.4, "ids": ["skytree", "edo-tokyo-museum", "science-museum", "photographic-museum", "tnm-hours"], "entities": []}
+{"case": "d35", "config": "vector", "ms": 19.1, "ids": ["edo-tokyo-museum", "meiji", "gyoen", "skytree-hours", "tower-hours"], "entities": []}
+{"case": "d36", "config": "vector", "ms": 24.5, "ids": ["tower-price", "skytree-price", "yurikamome-keikyu", "mori-price", "tnm-price"], "entities": []}
+{"case": "d01", "config": "hybrid", "ms": 28.3, "ids": ["skytree-hours", "skytree", "sumida-aquarium", "skytree-town", "tower-hours"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d02", "config": "hybrid", "ms": 26.6, "ids": ["tower-price", "tower-access", "tower-hours", "skytree-price", "subway"], "entities": ["tokyo-tower"]}
+{"case": "d03", "config": "hybrid", "ms": 27.8, "ids": ["skytree-price", "skytree-hours", "tower-price", "skytree", "skytree-town"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d04", "config": "hybrid", "ms": 23.5, "ids": ["tower-hours", "skytree-hours", "tower-access", "tower-price", "skytree"], "entities": ["tokyo-tower"]}
+{"case": "d05", "config": "hybrid", "ms": 29.0, "ids": ["roppongi-hills-visit", "winter-lights", "mori-visit", "tower-access", "tower-hours"], "entities": ["roppongi-hills", "mori-art-museum"]}
+{"case": "d06", "config": "hybrid", "ms": 24.5, "ids": ["mori", "mori-visit", "photographic-museum", "mori-price", "tnm-hours"], "entities": ["mori-art-museum", "roppongi-hills"]}
+{"case": "d07", "config": "hybrid", "ms": 22.8, "ids": ["ueno-park-visit", "family-ueno-route", "family-tips", "science-museum", "zoo-visit"], "entities": ["ueno-park", "family-tips", "ueno-zoo", "tokyo-national-museum", "national-museum-nature-science"]}
+{"case": "d08", "config": "hybrid", "ms": 22.3, "ids": ["zoo-visit", "ueno-park-visit", "zoo", "kyu-iwasaki", "science-museum"], "entities": ["ueno-zoo", "ueno-park"]}
+{"case": "d09", "config": "hybrid", "ms": 23.7, "ids": ["tsukiji-visit", "tnm-hours", "sushi", "photographic-museum", "hama-access"], "entities": ["tsukiji-outer-market"]}
+{"case": "d10", "config": "hybrid", "ms": 28.5, "ids": ["shibuya-sky-rules", "lockers", "shibuya-sky-visit", "nex", "family-tips"], "entities": ["shibuya-sky", "lockers"]}
+{"case": "d11", "config": "hybrid", "ms": 18.5, "ids": ["suica", "lockers", "tipping", "shibuya-sky-visit", "izakaya"], "entities": ["suica"]}
+{"case": "d12", "config": "hybrid", "ms": 22.5, "ids": ["metro-1day", "subway", "yurikamome-keikyu", "tower-price", "ramen"], "entities": ["metro-1day", "subway"]}
+{"case": "d13", "config": "hybrid", "ms": 25.3, "ids": ["nex", "skyliner", "monorail", "taxi", "lockers"], "entities": ["nex", "tokyo-station-malls"]}
+{"case": "d14", "config": "hybrid", "ms": 31.3, "ids": ["monorail", "skyliner", "nex", "lockers", "kyu-shiba"], "entities": ["monorail"]}
+{"case": "d15", "config": "hybrid", "ms": 21.6, "ids": ["tipping", "izakaya", "garden", "vegetarian", "ryokan-pricing"], "entities": ["tipping"]}
+{"case": "d16", "config": "hybrid", "ms": 24.6, "ids": ["izakaya", "omoide-visit", "tipping", "vegetarian", "kabukicho-visit"], "entities": ["izakaya"]}
+{"case": "d17", "config": "hybrid", "ms": 25.0, "ids": ["tax-free", "mitsukoshi-visit", "tnm-price", "jr-passes", "lockers"], "entities": ["money", "tax-free"]}
+{"case": "d18", "config": "hybrid", "ms": 25.6, "ids": ["mannenyu", "onsen-etiquette", "ryokan-pricing", "money", "nakamise-visit"], "entities": ["onsen-etiquette"]}
+{"case": "d19", "config": "hybrid", "ms": 18.0, "ids": ["meiji-access", "meiji", "hatsumode", "gyoen-visit", "tnm-access"], "entities": ["meiji-shrine"]}
+{"case": "d20", "config": "hybrid", "ms": 26.3, "ids": ["edo-tokyo-museum", "tnm-hours", "skytree-hours", "tnm-dec", "photographic-museum"], "entities": ["edo-tokyo-museum"]}
+{"case": "d21", "config": "hybrid", "ms": 18.5, "ids": ["tower-price", "metro-1day", "subway", "jr-passes", "yurikamome-keikyu"], "entities": ["tokyo-tower"]}
+{"case": "d22", "config": "hybrid", "ms": 21.7, "ids": ["miraikan-closed", "winter-lights", "mori", "meiji", "new-year-palace"], "entities": ["miraikan"]}
+{"case": "d23", "config": "hybrid", "ms": 24.9, "ids": ["gyoen", "winter-tips", "meiji", "gyoen-visit", "edo-tokyo-museum"], "entities": ["shinjuku-gyoen", "winter-tips"]}
+{"case": "d24", "config": "hybrid", "ms": 25.2, "ids": ["tsukiji-visit", "east-gardens", "senso-services", "tnm-hours", "sushi"], "entities": ["tsukiji-outer-market"]}
+{"case": "d25", "config": "hybrid", "ms": 22.7, "ids": ["taxi", "ramen", "subway", "tipping", "tower-price"], "entities": ["taxi"]}
+{"case": "d26", "config": "hybrid", "ms": 21.6, "ids": ["vegetarian", "ramen", "sushi", "tokyo-station-malls", "rain-tips"], "entities": ["vegetarian"]}
+{"case": "d27", "config": "hybrid", "ms": 18.2, "ids": ["emergency", "tokyo-station-shopping", "rain-tips", "accessibility", "taxi"], "entities": ["emergency"]}
+{"case": "d28", "config": "hybrid", "ms": 22.3, "ids": ["accessibility", "hama-access", "skytree-access", "accessible-tour", "tnm-access"], "entities": ["accessibility"]}
+{"case": "d29", "config": "hybrid", "ms": 26.1, "ids": ["rain-tips", "odaiba-rain", "ameyoko-visit", "tnm-hours", "science-museum"], "entities": ["area:ueno", "tokyo-national-museum", "national-museum-nature-science", "family-ueno-route"]}
+{"case": "d30", "config": "hybrid", "ms": 24.5, "ids": ["family-tips", "rain-tips", "odaiba-rain", "tokyo-station-shopping", "mori"], "entities": ["family-tips", "tokyo-national-museum", "mori-art-museum", "tocho-observatory", "yodobashi-akiba", "tokyo-skytree", "kabuki-za", "roppongi-hills", "tokyo-tower", "ginza-department-store", "national-museum-nature-science", "sumida-aquarium", "teamlab-planets", "miraikan", "edo-tokyo-museum", "science-museum-kitanomaru", "photographic-art-museum"]}
+{"case": "d31", "config": "hybrid", "ms": 26.5, "ids": ["tnm-dec", "tnm-hours", "tnm-access", "winter-tips", "science-museum"], "entities": ["tokyo-national-museum", "ueno-park"]}
+{"case": "d32", "config": "hybrid", "ms": 23.5, "ids": ["shibuya-sky-visit", "shibuya-sky-rules", "hatsumode", "new-year-palace", "gyoen"], "entities": ["shibuya-sky"]}
+{"case": "d33", "config": "hybrid", "ms": 18.3, "ids": ["tower-price", "tnm-price", "skytree-price", "subway", "yurikamome-keikyu"], "entities": []}
+{"case": "d34", "config": "hybrid", "ms": 24.3, "ids": ["skytree", "mori-visit", "photographic-museum", "mori", "mori-price"], "entities": []}
+{"case": "d35", "config": "hybrid", "ms": 21.6, "ids": ["skytree-hours", "gyoen", "edo-tokyo-museum", "senso", "meiji"], "entities": []}
+{"case": "d36", "config": "hybrid", "ms": 26.5, "ids": ["tower-price", "mori-price", "teamlab-planets", "skytree-price", "subway"], "entities": []}
+{"case": "d01", "config": "rerank", "ms": 739.3, "ids": ["skytree-hours", "tower-hours", "edo-tokyo-museum", "skytree"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d02", "config": "rerank", "ms": 882.7, "ids": ["tower-price", "skytree-price", "shibuya-sky-visit", "metro-1day", "tnm-price"], "entities": ["tokyo-tower"]}
+{"case": "d03", "config": "rerank", "ms": 902.6, "ids": ["skytree-price", "tower-price", "shibuya-sky-visit"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d04", "config": "rerank", "ms": 761.4, "ids": ["skytree-hours", "tower-hours", "tower-access", "tocho", "edo-tokyo-museum"], "entities": ["tokyo-tower"]}
+{"case": "d05", "config": "rerank", "ms": 938.2, "ids": ["roppongi-hills-visit"], "entities": ["roppongi-hills", "mori-art-museum"]}
+{"case": "d06", "config": "rerank", "ms": 829.4, "ids": ["mori", "mori-visit", "photographic-museum", "edo-tokyo-museum"], "entities": ["mori-art-museum", "roppongi-hills"]}
+{"case": "d07", "config": "rerank", "ms": 803.6, "ids": ["ueno-park-visit", "family-ueno-route", "science-museum", "tnm-access"], "entities": ["ueno-park", "family-tips", "ueno-zoo", "tokyo-national-museum", "national-museum-nature-science"]}
+{"case": "d08", "config": "rerank", "ms": 764.8, "ids": ["zoo-visit", "ueno-park-visit", "kyu-iwasaki"], "entities": ["ueno-zoo", "ueno-park"]}
+{"case": "d09", "config": "rerank", "ms": 945.7, "ids": ["tsukiji-visit"], "entities": ["tsukiji-outer-market"]}
+{"case": "d10", "config": "rerank", "ms": 939.8, "ids": ["shibuya-sky-rules"], "entities": ["shibuya-sky", "lockers"]}
+{"case": "d11", "config": "rerank", "ms": 944.2, "ids": ["suica"], "entities": ["suica"]}
+{"case": "d12", "config": "rerank", "ms": 899.6, "ids": ["metro-1day", "subway", "yurikamome-keikyu", "jr-passes", "skytree-price"], "entities": ["metro-1day", "subway"]}
+{"case": "d13", "config": "rerank", "ms": 867.4, "ids": ["nex", "skyliner", "monorail", "taxi"], "entities": ["nex", "tokyo-station-malls"]}
+{"case": "d14", "config": "rerank", "ms": 992.7, "ids": ["monorail", "skyliner"], "entities": ["monorail"]}
+{"case": "d15", "config": "rerank", "ms": 768.3, "ids": ["tipping", "izakaya"], "entities": ["tipping"]}
+{"case": "d16", "config": "rerank", "ms": 801.1, "ids": ["izakaya", "tipping"], "entities": ["izakaya"]}
+{"case": "d17", "config": "rerank", "ms": 982.0, "ids": ["tax-free"], "entities": ["money", "tax-free"]}
+{"case": "d18", "config": "rerank", "ms": 773.4, "ids": ["mannenyu", "onsen-etiquette"], "entities": ["onsen-etiquette"]}
+{"case": "d19", "config": "rerank", "ms": 759.2, "ids": ["meiji-access", "hatsumode", "yoyogi", "tnm-access"], "entities": ["meiji-shrine"]}
+{"case": "d20", "config": "rerank", "ms": 783.8, "ids": ["edo-tokyo-museum", "tnm-hours", "photographic-museum", "skytree-hours", "mori-visit"], "entities": ["edo-tokyo-museum"]}
+{"case": "d21", "config": "rerank", "ms": 797.0, "ids": ["tower-price", "metro-1day", "subway", "yurikamome-keikyu", "tnm-price"], "entities": ["tokyo-tower"]}
+{"case": "d22", "config": "rerank", "ms": 897.9, "ids": [], "entities": []}
+{"case": "d23", "config": "rerank", "ms": 825.9, "ids": ["gyoen", "meiji", "edo-tokyo-museum"], "entities": ["shinjuku-gyoen", "winter-tips"]}
+{"case": "d24", "config": "rerank", "ms": 915.9, "ids": ["tsukiji-visit"], "entities": ["tsukiji-outer-market"]}
+{"case": "d25", "config": "rerank", "ms": 903.6, "ids": ["taxi", "subway", "metro-1day"], "entities": ["taxi"]}
+{"case": "d26", "config": "rerank", "ms": 917.7, "ids": ["vegetarian"], "entities": ["vegetarian"]}
+{"case": "d27", "config": "rerank", "ms": 925.4, "ids": ["emergency"], "entities": ["emergency"]}
+{"case": "d28", "config": "rerank", "ms": 1006.3, "ids": ["accessibility", "accessible-tour", "tnm-access", "tocho-access", "skytree-access"], "entities": ["accessibility"]}
+{"case": "d29", "config": "rerank", "ms": 827.9, "ids": ["tnm-hours", "odaiba-rain", "tokyo-station-shopping", "rain-tips", "ueno-park-visit"], "entities": ["area:ueno", "tokyo-national-museum", "national-museum-nature-science", "family-ueno-route"]}
+{"case": "d30", "config": "rerank", "ms": 844.4, "ids": ["odaiba-rain", "rain-tips", "sumida-aquarium", "family-tips", "tokyo-station-shopping"], "entities": ["family-tips", "tokyo-national-museum", "mori-art-museum", "tocho-observatory", "yodobashi-akiba", "tokyo-skytree", "kabuki-za", "roppongi-hills", "tokyo-tower", "ginza-department-store", "national-museum-nature-science", "sumida-aquarium", "teamlab-planets", "miraikan", "edo-tokyo-museum", "science-museum-kitanomaru", "photographic-art-museum"]}
+{"case": "d31", "config": "rerank", "ms": 789.1, "ids": ["tnm-dec", "tnm-price", "tnm-hours"], "entities": ["tokyo-national-museum", "ueno-park"]}
+{"case": "d32", "config": "rerank", "ms": 784.1, "ids": ["shibuya-sky-visit"], "entities": ["shibuya-sky"]}
+{"case": "d33", "config": "rerank", "ms": 863.0, "ids": ["skytree-price", "tower-price", "tnm-price", "yurikamome-keikyu"], "entities": []}
+{"case": "d34", "config": "rerank", "ms": 808.9, "ids": [], "entities": []}
+{"case": "d35", "config": "rerank", "ms": 778.0, "ids": ["edo-tokyo-museum", "tower-hours", "gyoen", "tsukiji-visit", "meiji"], "entities": []}
+{"case": "d36", "config": "rerank", "ms": 875.6, "ids": [], "entities": []}
+{"case": "d01", "config": "rerank+rewrite", "ms": 975.2, "ids": ["skytree-hours", "edo-tokyo-museum", "tower-hours", "skytree", "skytree-town"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d02", "config": "rerank+rewrite", "ms": 1060.1, "ids": ["tower-price", "skytree-price", "tower-access", "tower-hours", "tnm-price"], "entities": ["tokyo-tower"]}
+{"case": "d03", "config": "rerank+rewrite", "ms": 1067.0, "ids": ["skytree-price", "tower-price", "skytree-hours", "skytree", "tower-hours"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d04", "config": "rerank+rewrite", "ms": 901.7, "ids": ["tower-hours", "skytree-hours", "tower-access", "edo-tokyo-museum", "tnm-hours"], "entities": ["tokyo-tower"]}
+{"case": "d05", "config": "rerank+rewrite", "ms": 1092.9, "ids": ["roppongi-hills-visit", "skytree-hours", "tower-access", "tower-hours", "mori-visit"], "entities": ["roppongi-hills", "mori-art-museum"]}
+{"case": "d06", "config": "rerank+rewrite", "ms": 1051.2, "ids": ["mori-visit", "mori", "photographic-museum", "edo-tokyo-museum", "mori-price"], "entities": ["mori-art-museum", "roppongi-hills"]}
+{"case": "d07", "config": "rerank+rewrite", "ms": 904.2, "ids": ["ueno-park-visit", "family-ueno-route", "family-tips", "science-museum", "tnm-access"], "entities": ["ueno-park", "family-tips", "ueno-zoo", "tokyo-national-museum", "national-museum-nature-science"]}
+{"case": "d08", "config": "rerank+rewrite", "ms": 806.4, "ids": ["zoo-visit", "ueno-park-visit", "kyu-iwasaki", "ameyoko-visit", "zoo"], "entities": ["ueno-zoo", "ueno-park"]}
+{"case": "d09", "config": "rerank+rewrite", "ms": 995.5, "ids": ["tsukiji-visit", "edo-tokyo-museum", "photographic-museum", "hama-access"], "entities": ["tsukiji-outer-market"]}
+{"case": "d10", "config": "rerank+rewrite", "ms": 1295.6, "ids": ["shibuya-sky-rules", "shibuya-sky-visit", "lockers"], "entities": ["shibuya-sky", "lockers"]}
+{"case": "d11", "config": "rerank+rewrite", "ms": 979.5, "ids": ["suica"], "entities": ["suica"]}
+{"case": "d12", "config": "rerank+rewrite", "ms": 1283.6, "ids": ["metro-1day", "subway", "yurikamome-keikyu", "skytree-price", "tower-price"], "entities": ["metro-1day", "subway"]}
+{"case": "d13", "config": "rerank+rewrite", "ms": 1055.3, "ids": ["nex", "skyliner", "monorail", "taxi"], "entities": ["nex", "tokyo-station-malls"]}
+{"case": "d14", "config": "rerank+rewrite", "ms": 1092.1, "ids": ["monorail", "nex", "skyliner", "taxi"], "entities": ["monorail"]}
+{"case": "d15", "config": "rerank+rewrite", "ms": 794.7, "ids": ["tipping", "izakaya"], "entities": ["tipping"]}
+{"case": "d16", "config": "rerank+rewrite", "ms": 860.1, "ids": ["izakaya", "tipping"], "entities": ["izakaya"]}
+{"case": "d17", "config": "rerank+rewrite", "ms": 1120.4, "ids": ["tax-free", "money"], "entities": ["money", "tax-free"]}
+{"case": "d18", "config": "rerank+rewrite", "ms": 934.2, "ids": ["onsen-etiquette", "mannenyu"], "entities": ["onsen-etiquette"]}
+{"case": "d19", "config": "rerank+rewrite", "ms": 730.4, "ids": ["meiji-access", "yoyogi", "hatsumode"], "entities": ["meiji-shrine"]}
+{"case": "d20", "config": "rerank+rewrite", "ms": 969.7, "ids": ["edo-tokyo-museum", "tnm-hours", "photographic-museum", "skytree-hours", "tower-hours"], "entities": ["edo-tokyo-museum"]}
+{"case": "d21", "config": "rerank+rewrite", "ms": 1074.0, "ids": ["tower-price", "skytree-price", "tnm-price", "subway", "yurikamome-keikyu"], "entities": ["tokyo-tower"]}
+{"case": "d22", "config": "rerank+rewrite", "ms": 921.9, "ids": ["miraikan-closed"], "entities": ["miraikan"]}
+{"case": "d23", "config": "rerank+rewrite", "ms": 930.8, "ids": ["gyoen", "winter-tips", "meiji", "edo-tokyo-museum", "gyoen-visit"], "entities": ["shinjuku-gyoen", "winter-tips"]}
+{"case": "d24", "config": "rerank+rewrite", "ms": 1019.8, "ids": ["tsukiji-visit", "edo-tokyo-museum"], "entities": ["tsukiji-outer-market"]}
+{"case": "d25", "config": "rerank+rewrite", "ms": 933.3, "ids": ["taxi", "subway", "metro-1day"], "entities": ["taxi"]}
+{"case": "d26", "config": "rerank+rewrite", "ms": 908.2, "ids": ["vegetarian"], "entities": ["vegetarian"]}
+{"case": "d27", "config": "rerank+rewrite", "ms": 868.3, "ids": ["emergency"], "entities": ["emergency"]}
+{"case": "d28", "config": "rerank+rewrite", "ms": 1062.0, "ids": ["accessibility", "accessible-tour", "tnm-access", "skytree-access", "tocho-access"], "entities": ["accessibility"]}
+{"case": "d29", "config": "rerank+rewrite", "ms": 875.1, "ids": ["tnm-hours", "ueno-park-visit", "family-ueno-route", "science-museum", "tnm-access"], "entities": ["area:ueno", "tokyo-national-museum", "national-museum-nature-science", "family-ueno-route"]}
+{"case": "d30", "config": "rerank+rewrite", "ms": 2004.6, "ids": ["rain-tips", "sumida-aquarium", "ueno-park-visit", "family-ueno-route", "science-museum"], "entities": ["family-tips", "tokyo-national-museum", "mori-art-museum", "tocho-observatory", "yodobashi-akiba", "tokyo-skytree", "kabuki-za", "roppongi-hills", "tokyo-tower", "ginza-department-store", "national-museum-nature-science", "sumida-aquarium", "teamlab-planets", "miraikan", "edo-tokyo-museum", "science-museum-kitanomaru", "photographic-art-museum"]}
+{"case": "d31", "config": "rerank+rewrite", "ms": 825.0, "ids": ["tnm-dec", "tnm-price", "tnm-hours", "tnm-access"], "entities": ["tokyo-national-museum", "ueno-park"]}
+{"case": "d32", "config": "rerank+rewrite", "ms": 911.1, "ids": ["shibuya-sky-visit", "new-year-palace", "skytree-hours"], "entities": ["shibuya-sky"]}
+{"case": "d33", "config": "rerank+rewrite", "ms": 1009.6, "ids": ["tower-price", "skytree-price", "tnm-price"], "entities": []}
+{"case": "d34", "config": "rerank+rewrite", "ms": 885.6, "ids": [], "entities": []}
+{"case": "d35", "config": "rerank+rewrite", "ms": 891.0, "ids": ["edo-tokyo-museum", "tower-hours", "gyoen", "meiji", "senso"], "entities": []}
+{"case": "d36", "config": "rerank+rewrite", "ms": 1064.4, "ids": ["teamlab-planets"], "entities": []}
+{"case": "d01", "config": "rerank+filter", "ms": 648.7, "ids": ["skytree-hours", "skytree"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d02", "config": "rerank+filter", "ms": 301.3, "ids": ["tower-price", "tower-access"], "entities": ["tokyo-tower"]}
+{"case": "d03", "config": "rerank+filter", "ms": 661.6, "ids": ["skytree-price"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d04", "config": "rerank+filter", "ms": 288.0, "ids": ["tower-hours", "tower-access"], "entities": ["tokyo-tower"]}
+{"case": "d05", "config": "rerank+filter", "ms": 640.1, "ids": ["roppongi-hills-visit"], "entities": ["roppongi-hills", "mori-art-museum"]}
+{"case": "d06", "config": "rerank+filter", "ms": 613.3, "ids": ["mori", "mori-visit"], "entities": ["mori-art-museum", "roppongi-hills"]}
+{"case": "d07", "config": "rerank+filter", "ms": 840.8, "ids": ["ueno-park-visit", "family-ueno-route", "science-museum", "zoo", "tnm-access"], "entities": ["ueno-park", "family-tips", "ueno-zoo", "tokyo-national-museum", "national-museum-nature-science"]}
+{"case": "d08", "config": "rerank+filter", "ms": 378.8, "ids": ["zoo-visit", "ueno-park-visit"], "entities": ["ueno-zoo", "ueno-park"]}
+{"case": "d09", "config": "rerank+filter", "ms": 224.2, "ids": ["tsukiji-visit"], "entities": ["tsukiji-outer-market"]}
+{"case": "d10", "config": "rerank+filter", "ms": 407.5, "ids": ["shibuya-sky-rules"], "entities": ["shibuya-sky", "lockers"]}
+{"case": "d11", "config": "rerank+filter", "ms": 182.7, "ids": ["suica"], "entities": ["suica"]}
+{"case": "d12", "config": "rerank+filter", "ms": 245.8, "ids": ["metro-1day", "subway"], "entities": ["metro-1day", "subway"]}
+{"case": "d13", "config": "rerank+filter", "ms": 266.3, "ids": ["nex"], "entities": ["nex", "tokyo-station-malls"]}
+{"case": "d14", "config": "rerank+filter", "ms": 113.2, "ids": ["monorail"], "entities": ["monorail"]}
+{"case": "d15", "config": "rerank+filter", "ms": 101.4, "ids": ["tipping"], "entities": ["tipping"]}
+{"case": "d16", "config": "rerank+filter", "ms": 149.2, "ids": ["izakaya"], "entities": ["izakaya"]}
+{"case": "d17", "config": "rerank+filter", "ms": 234.2, "ids": ["tax-free"], "entities": ["money", "tax-free"]}
+{"case": "d18", "config": "rerank+filter", "ms": 140.2, "ids": ["onsen-etiquette"], "entities": ["onsen-etiquette"]}
+{"case": "d19", "config": "rerank+filter", "ms": 236.1, "ids": ["meiji-access", "hatsumode"], "entities": ["meiji-shrine"]}
+{"case": "d20", "config": "rerank+filter", "ms": 101.2, "ids": ["edo-tokyo-museum"], "entities": ["edo-tokyo-museum"]}
+{"case": "d21", "config": "rerank+filter", "ms": 281.0, "ids": ["tower-price"], "entities": ["tokyo-tower"]}
+{"case": "d22", "config": "rerank+filter", "ms": 103.4, "ids": [], "entities": []}
+{"case": "d23", "config": "rerank+filter", "ms": 318.6, "ids": ["gyoen"], "entities": ["shinjuku-gyoen", "winter-tips"]}
+{"case": "d24", "config": "rerank+filter", "ms": 192.8, "ids": ["tsukiji-visit"], "entities": ["tsukiji-outer-market"]}
+{"case": "d25", "config": "rerank+filter", "ms": 128.6, "ids": ["taxi"], "entities": ["taxi"]}
+{"case": "d26", "config": "rerank+filter", "ms": 117.1, "ids": ["vegetarian"], "entities": ["vegetarian"]}
+{"case": "d27", "config": "rerank+filter", "ms": 142.1, "ids": ["emergency"], "entities": ["emergency"]}
+{"case": "d28", "config": "rerank+filter", "ms": 131.1, "ids": ["accessibility"], "entities": ["accessibility"]}
+{"case": "d29", "config": "rerank+filter", "ms": 677.4, "ids": ["tnm-hours"], "entities": ["area:ueno", "tokyo-national-museum", "national-museum-nature-science", "family-ueno-route"]}
+{"case": "d30", "config": "rerank+filter", "ms": 853.0, "ids": ["sumida-aquarium", "family-tips", "mori"], "entities": ["family-tips", "tokyo-national-museum", "mori-art-museum", "tocho-observatory", "yodobashi-akiba", "tokyo-skytree", "kabuki-za", "roppongi-hills", "tokyo-tower", "ginza-department-store", "national-museum-nature-science", "sumida-aquarium", "teamlab-planets", "miraikan", "edo-tokyo-museum", "science-museum-kitanomaru", "photographic-art-museum"]}
+{"case": "d31", "config": "rerank+filter", "ms": 664.9, "ids": ["tnm-dec", "tnm-price", "tnm-hours"], "entities": ["tokyo-national-museum", "ueno-park"]}
+{"case": "d32", "config": "rerank+filter", "ms": 239.0, "ids": ["shibuya-sky-visit"], "entities": ["shibuya-sky"]}
+{"case": "d33", "config": "rerank+filter", "ms": 0.6, "ids": [], "entities": []}
+{"case": "d34", "config": "rerank+filter", "ms": 0.4, "ids": [], "entities": []}
+{"case": "d35", "config": "rerank+filter", "ms": 0.4, "ids": [], "entities": []}
+{"case": "d36", "config": "rerank+filter", "ms": 0.4, "ids": [], "entities": []}
+{"case": "d01", "config": "full", "ms": 842.7, "ids": ["skytree-hours", "skytree", "skytree-town", "sumida-aquarium", "skytree-access"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d02", "config": "full", "ms": 386.1, "ids": ["tower-price", "tower-access", "tower-hours"], "entities": ["tokyo-tower"]}
+{"case": "d03", "config": "full", "ms": 833.4, "ids": ["skytree-price", "skytree-hours", "skytree", "skytree-town", "skytree-access"], "entities": ["tokyo-skytree", "sumida-aquarium"]}
+{"case": "d04", "config": "full", "ms": 383.4, "ids": ["tower-hours", "tower-access", "tower-price"], "entities": ["tokyo-tower"]}
+{"case": "d05", "config": "full", "ms": 774.5, "ids": ["roppongi-hills-visit", "mori-visit", "winter-lights"], "entities": ["roppongi-hills", "mori-art-museum"]}
+{"case": "d06", "config": "full", "ms": 785.6, "ids": ["mori-visit", "mori", "mori-price", "roppongi-hills-visit"], "entities": ["mori-art-museum", "roppongi-hills"]}
+{"case": "d07", "config": "full", "ms": 919.3, "ids": ["ueno-park-visit", "family-ueno-route", "family-tips", "science-museum", "tnm-access"], "entities": ["ueno-park", "family-tips", "ueno-zoo", "tokyo-national-museum", "national-museum-nature-science"]}
+{"case": "d08", "config": "full", "ms": 404.7, "ids": ["zoo-visit", "ueno-park-visit", "zoo"], "entities": ["ueno-zoo", "ueno-park"]}
+{"case": "d09", "config": "full", "ms": 203.5, "ids": ["tsukiji-visit"], "entities": ["tsukiji-outer-market"]}
+{"case": "d10", "config": "full", "ms": 479.8, "ids": ["shibuya-sky-rules", "shibuya-sky-visit", "lockers"], "entities": ["shibuya-sky", "lockers"]}
+{"case": "d11", "config": "full", "ms": 199.9, "ids": ["suica"], "entities": ["suica"]}
+{"case": "d12", "config": "full", "ms": 357.4, "ids": ["metro-1day", "subway"], "entities": ["metro-1day", "subway"]}
+{"case": "d13", "config": "full", "ms": 337.9, "ids": ["nex"], "entities": ["nex", "tokyo-station-malls"]}
+{"case": "d14", "config": "full", "ms": 132.0, "ids": ["monorail"], "entities": ["monorail"]}
+{"case": "d15", "config": "full", "ms": 114.8, "ids": ["tipping"], "entities": ["tipping"]}
+{"case": "d16", "config": "full", "ms": 168.8, "ids": ["izakaya"], "entities": ["izakaya"]}
+{"case": "d17", "config": "full", "ms": 296.7, "ids": ["tax-free", "money"], "entities": ["money", "tax-free"]}
+{"case": "d18", "config": "full", "ms": 157.2, "ids": ["onsen-etiquette"], "entities": ["onsen-etiquette"]}
+{"case": "d19", "config": "full", "ms": 257.0, "ids": ["meiji-access", "hatsumode"], "entities": ["meiji-shrine"]}
+{"case": "d20", "config": "full", "ms": 156.9, "ids": ["edo-tokyo-museum"], "entities": ["edo-tokyo-museum"]}
+{"case": "d21", "config": "full", "ms": 390.5, "ids": ["tower-price", "tower-hours", "tower-access"], "entities": ["tokyo-tower"]}
+{"case": "d22", "config": "full", "ms": 160.3, "ids": ["miraikan-closed"], "entities": ["miraikan"]}
+{"case": "d23", "config": "full", "ms": 364.8, "ids": ["gyoen", "winter-tips", "gyoen-visit"], "entities": ["shinjuku-gyoen", "winter-tips"]}
+{"case": "d24", "config": "full", "ms": 204.9, "ids": ["tsukiji-visit"], "entities": ["tsukiji-outer-market"]}
+{"case": "d25", "config": "full", "ms": 149.6, "ids": ["taxi"], "entities": ["taxi"]}
+{"case": "d26", "config": "full", "ms": 141.8, "ids": ["vegetarian"], "entities": ["vegetarian"]}
+{"case": "d27", "config": "full", "ms": 154.3, "ids": ["emergency"], "entities": ["emergency"]}
+{"case": "d28", "config": "full", "ms": 150.1, "ids": ["accessibility"], "entities": ["accessibility"]}
+{"case": "d29", "config": "full", "ms": 778.1, "ids": ["tnm-hours", "family-ueno-route", "science-museum", "tnm-access"], "entities": ["area:ueno", "tokyo-national-museum", "national-museum-nature-science", "family-ueno-route"]}
+{"case": "d30", "config": "full", "ms": 1988.6, "ids": ["sumida-aquarium", "family-ueno-route", "science-museum", "roppongi-hills-visit", "tocho"], "entities": ["family-tips", "tokyo-national-museum", "mori-art-museum", "tocho-observatory", "yodobashi-akiba", "tokyo-skytree", "kabuki-za", "roppongi-hills", "tokyo-tower", "ginza-department-store", "national-museum-nature-science", "sumida-aquarium", "teamlab-planets", "miraikan", "edo-tokyo-museum", "science-museum-kitanomaru", "photographic-art-museum"]}
+{"case": "d31", "config": "full", "ms": 706.6, "ids": ["tnm-dec", "tnm-price", "tnm-hours", "tnm-access"], "entities": ["tokyo-national-museum", "ueno-park"]}
+{"case": "d32", "config": "full", "ms": 248.0, "ids": ["shibuya-sky-visit"], "entities": ["shibuya-sky"]}
+{"case": "d33", "config": "full", "ms": 0.7, "ids": [], "entities": []}
+{"case": "d34", "config": "full", "ms": 0.4, "ids": [], "entities": []}
+{"case": "d35", "config": "full", "ms": 0.4, "ids": [], "entities": []}
+{"case": "d36", "config": "full", "ms": 0.4, "ids": [], "entities": []}

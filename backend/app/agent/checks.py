@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.models.hours import format_minutes
 from app.optimization.travel import SOURCE_ESTIMATE, build_travel_matrix
-from app.venue_rules import VENUES, WALKING, calendar, moved_closure, source, valid
+from app.venue_rules import VENUES, WALKING, calendar, moved_closure, source, usual_calendar, valid
 
 
 class HoursArgs(BaseModel):
@@ -72,6 +72,19 @@ def get_opening_hours(session, args: HoursArgs) -> Dict[str, Any]:
         poi_id, name, usual = venue, VENUES[venue]["title"], None
     visit = _visit(session, args.day, args.date)
     result: Dict[str, Any] = {"poi_id": poi_id, "name": name, "date": visit.isoformat() if visit else None}
+    if poi_id in VENUES and visit is not None and valid(poi_id) and not valid(poi_id, visit):
+        # Reviewed rules in force today but not yet re-checked for that date (blind test
+        # a11: asked about a Monday after the rules' review window, the reply did not even
+        # say the museum usually closes on Mondays). Give the usual pattern, marked as such.
+        status, hours, margin = usual_calendar(poi_id, visit)
+        session.sources["calendar:" + poi_id] = {**source(poi_id), "fact": f"{name}: usual pattern on a "
+                                                 f"{visit.strftime('%A')} ({visit.isoformat()}): {status}"
+                                                 + (f" {hours}" if hours else "")
+                                                 + f"; rules reviewed up to {VENUES[poi_id]['expires']}"}
+        result.update(verified=False, usual_status=status, usual_hours=hours,
+                      note=f"Reviewed rules cover dates up to {VENUES[poi_id]['expires']}. This is the usual "
+                           "pattern for that weekday and holiday, not a check of that date: say so.")
+        return result
     if poi_id not in VENUES or not valid(poi_id, visit):
         result.update(verified=False, usual_hours=usual,
                       note="No reviewed calendar for this place: these are usual hours, not checked "

@@ -108,3 +108,13 @@ docker compose up -d --build --wait knowledge api
 - **上下文压缩**：同一轮里只保留最新一次 `plan` / 预览 / 校验结果；估算超过 12000 Token 时，较早的地点搜索只留 id 和名称。知识库证据不压缩（回答要引用）。历史只发最近 8 条，前 4 条超过 400 字的截断。
 
 评测和实验见 [evaluation/README.md](../evaluation/README.md)。
+
+## 证据校验开关
+
+`api` 服务读取三个变量（`backend/app/stages.py`）：
+
+- `TRAVEL_EVIDENCE_COVERAGE`（默认 `true`）：检索阶段的证据覆盖检查；
+- `TRAVEL_FACT_CHECK`（默认 `true`）：生成后的事实一致性校验；
+- `TRAVEL_EVAL_OVERRIDES`（默认 `false`）：设为 `true` 时，每个请求可以用 `X-Eval-Config: A|B|C|D` 选择配置。这个开关只在消融评测时打开（`evaluation/ablation.sh`）。
+
+`/api/health` 的 `evidence` 字段会显示当前设置。Grafana 可以查询 `travel_fact_checks_total{outcome}` 和 `travel_knowledge_lookups_total{outcome="uncovered"}`。

@@ -23,3 +23,6 @@ data/curated_route_places.json
 
 # Shared trips (SQLite, created on first share)
 data/trips.sqlite3*
+
+# Keep the unopened third evaluation local. Only its digest is released.
+/evaluation/blind3/questions.raw.json

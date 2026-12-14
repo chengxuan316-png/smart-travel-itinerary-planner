@@ -11,6 +11,11 @@ services:
       LLM_GATEWAY_URL: ${TRAVEL_GATEWAY_URL:-http://host.docker.internal:8080/v1}
       # Spans go to the gateway's Tempo when this is set (deploy/README.md, 全链路监控).
       OTEL_EXPORTER_OTLP_ENDPOINT: ${TRAVEL_OTLP_ENDPOINT:-}
+      # Evidence stages (backend/app/stages.py). Both on by default. The ablation sets
+      # TRAVEL_EVAL_OVERRIDES=true so each request can pick A/B/C/D with X-Eval-Config.
+      TRAVEL_EVIDENCE_COVERAGE: ${TRAVEL_EVIDENCE_COVERAGE:-true}
+      TRAVEL_FACT_CHECK: ${TRAVEL_FACT_CHECK:-true}
+      TRAVEL_EVAL_OVERRIDES: ${TRAVEL_EVAL_OVERRIDES:-false}
       PREFER_LIVE_PLACES: "false"
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
@@ -41,6 +46,10 @@ services:
       context: ..
       dockerfile: knowledge/Dockerfile
     networks: [search]
+    environment:
+      # Chosen from recorded logits by evaluation/retrieval/threshold.py.
+      # -2.25 chosen 2026-12-14 from the `fixes` run (dev + holdout only; see evaluation/retrieval/README.md).
+      RERANK_THRESHOLD: ${TRAVEL_RERANK_THRESHOLD:--2.25}
     volumes:
       - ./models:/models:ro
       - ../backend/app/tokyo.json:/catalog.json:ro
