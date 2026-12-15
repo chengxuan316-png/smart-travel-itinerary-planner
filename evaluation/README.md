@@ -2,6 +2,8 @@
 
 **v1.1** [第三套助手修订后重跑](blind3/RERUN.md)已完成 288 次，保留[首次中止与检索结果](blind3/RESULTS.md)。[修订记录](blind3/AMENDMENT.md)仅允许这一次重跑。ablation 目录的 blind3 结果对应修订后构建。
 
+[部分回答事后逐条复核](blind3/PARTIAL_REVIEW.md)覆盖 D 组仅因部分回答判定失败的 6 次请求。未调整冻结评分。
+
 **v1.0.0** 请先看[统一结果表](FINAL.md)。下方是早期及分项实验。部分脚本无需 `--live` 也会产生真实费用，例如 `ablation.sh` 和 `regression.sh`。
 
 命令在仓库根目录运行，Python 用 `backend/.venv`。带 `--live` 的命令会通过网关消耗真实模型额度，需要先按 [deploy/README.md](../deploy/README.md) 启动本机预览。各轮结果见 [REPORT.md](REPORT.md)。

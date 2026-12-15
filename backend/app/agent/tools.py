@@ -20,6 +20,7 @@ from typing_extensions import Literal
 
 from app import knowledge, preview_tool, trip_tools
 from app.agent import checks
+from app.agent.booking_authority import authorized_booking
 from app.venue_rules import VENUES, WALKING
 from app.optimization.distance import haversine_km
 from app.api.planning import PlanRequestError, place_summary, solve_request
@@ -161,6 +162,8 @@ class TripSession:
         #: Knowledge searches this turn, by normalised query, for the per-turn budget.
         self.lookups: Dict[str, Any] = {}
         self.user_message = None
+        self.original_start = plan.start_date
+        self.original_days = plan.days
         self.original_ids = frozenset()
         self.last_edit = None
         self.preferences = None
@@ -450,9 +453,14 @@ class TripSession:
         if args.day > self.request.days:
             raise ToolError(f"The trip has {self.request.days} days; there is no day {args.day}.", "no_such_day")
         minute = _minutes(args.time, "time")
-        from app.agent.scope import authorized_time
-        if self.user_message is not None and not authorized_time(self.user_message, minute):
-            raise ToolError("No explicit fixed time authorized. Do not pin a time.", "unauthorized_booking")
+        if args.day > self.original_days or not authorized_booking(
+            self.user_message, places={**self._found, **self.city_places()}, poi_id=place.poi_id,
+            day=args.day, minute=minute,
+            start=self.original_start if self.request.start_date == self.original_start else None,
+        ):
+            raise ToolError("Only pin a stop if the current message explicitly authorizes that place, "
+                            "day and exact time. Ask for clarification. Never infer a pin from a ticket query.",
+                            "unauthorized_booking")
         self._keep_extra(place)
         bookings = [b for b in self.request.bookings if b.poi_id != place.poi_id]
         bookings.append(Booking(poi_id=place.poi_id, day_index=args.day, minute=minute))
@@ -717,8 +725,8 @@ TOOL_SPECS: List[Dict[str, Any]] = [
                      "description": "Most walking they manage at one place, e.g. older parents: low"}},
         ["name"]),
     _fn("remove_companion", "Take a companion out of the group.", {"name": {"type": "string"}}, ["name"]),
-    _fn("book", "Hold a place on a given day at a set arrival time (a ticket or reservation). "
-                "The rest of that day is planned around it.",
+    _fn("book", "Pin a local arrival time only for an explicit request or an existing ticket. "
+                "Match the named place, day and exact time in one instruction. Never buy or check tickets.",
         {"poi_id": {"type": "string"}, "day": {"type": "integer", "minimum": 1}, "time": _TIME},
         ["poi_id", "day", "time"]),
     _fn("set_day_hours", "Set when one day starts and ends, e.g. an arrival day from 15:00.",

@@ -24,6 +24,7 @@ from opentelemetry.trace import Status, StatusCode
 
 from app import metrics, stages, telemetry
 from app.agent import factcheck
+from app.agent.booking_authority import protected_changes
 from app.agent.impact import impact
 from app.agent.scope import MOVE, broad, move_preview
 from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
@@ -96,8 +97,9 @@ why, using the reason the planner gave, and offer a change that would help.
 - Search with `find_places` in English, since place names are in English. A kind of place \
 ("ramen", "museum", "beach"), an area or neighbourhood of the trip's city, or a place's own \
 name all work; translate the traveller's words first (涩谷 -> Shibuya, 卢浮宫 -> Louvre).
-- For "on day N" without a time, use `move_to_day`; for a set time (tickets, reservations), \
-use `book`. `add_places` lets the planner choose the day.
+- For "on day N" without a time, use `move_to_day`. Only use `book` for an explicit local time pin \
+or a ticket the traveller already holds. Match place, day and time in the same user instruction. \
+Never edit for availability or price questions. `add_places` lets the planner choose the day.
 - Make the smallest change that does what the traveller asked. Do not change things they did \
 not ask about.
 - When the traveller mentions someone coming along and what they like, can or cannot do, \
@@ -358,9 +360,13 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
                  if chinese else "Nothing changed. Which stop in your itinerary should I move? "
                  "If it isn't there, should I check whether it can be added in a preview?")
     blocked = any(s.code == "unauthorized_booking" for s in steps)
-    if blocked:
+    pinned = any(s.tool == "book" and s.ok for s in steps)
+    if blocked and not pinned:
         reply = ("未设置固定时间。请明确需要固定的景点、日期和时间。" if chinese else
                  "No time was pinned. Please specify the stop, day and exact time to pin.")
+        if re.search(r"余票|还有票|票还|有票吗|tickets?.{0,60}available|ticket availability", request.message, re.I):
+            reply = ("我无法确认实时余票，未设置固定时间。请通过场馆官方售票渠道查询。" if chinese else
+                     "I cannot verify live ticket availability. No time was pinned. Check the venue's ticket office.")
     # A new stop is always a proposal, even if the wording evades MOVE.
     if session.changed and any(s.ok and s.tool in {
             "add_places", "remove_places", "move_to_day", "replace_place", "book"
@@ -374,6 +380,16 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         reply = (("仅预览，原行程未修改。请查看变更后再确认。" if chinese else
                   "Preview only. Your trip is unchanged until you apply these changes.")
                  + "\n" + reply)
+    if session.changed and pinned:
+        affected = protected_changes(request.message, before, session.itinerary, request.plan.start_date)
+        if affected:
+            days = ", ".join(map(str, affected))
+            message = (f"你要求保留第 {days} 天，但固定时间后该日行程也会改变。原行程未修改，是否允许这项连带调整？"
+                       if chinese else f"Pinning this time would also change day {days}, which you asked to keep. "
+                       "Your original trip is unchanged. Allow this additional change?")
+            session.preview = True
+            changes.insert(0, message)
+            reply = message
     reply = _budget_rate_prompt(request.message, steps, reply)
     return AgentResponse(
         sources=list(session.sources.values()),
