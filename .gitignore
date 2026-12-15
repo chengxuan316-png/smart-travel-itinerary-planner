@@ -29,3 +29,6 @@ data/trips.sqlite3*
 # Sealed local inputs retain the independent question text. Track the digests.
 /evaluation/blind3/agent.jsonl
 /evaluation/blind3/retrieval.jsonl
+
+# The generated breakdown quotes the local test questions.
+/evaluation/blind3/report-retrieval-blind3.md
