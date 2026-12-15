@@ -27,7 +27,8 @@ from app.agent import factcheck
 from app.agent.booking_authority import protected_changes
 from app.agent.impact import impact
 from app.agent.scope import MOVE, broad, move_preview
-from app.agent.tools import TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
+from app.agent.turn_authority import exact_departure_shift
+from app.agent.tools import READ_ONLY, TOOL_SPECS, ToolError, TripSession, plan_summary, run_tool
 from app.api.schemas import AgentRequest, AgentResponse, AgentStep
 from app.config import settings
 from app.llm import gateway
@@ -164,8 +165,10 @@ def run(request: AgentRequest) -> AgentResponse:
 def _run(request: AgentRequest, model: str) -> AgentResponse:
     session = TripSession(request.plan)
     current_plan = _initial_plan(session)
-    before = session.itinerary
     session.user_message = request.message
+    read_only = session.read_only
+    before = session.itinerary.model_copy(deep=True) if session.itinerary else None
+    specs = session.tool_specs
     session.original_ids = frozenset(session._scheduled_days())
     # A what-if must never be applied by mistake, so a plainly hypothetical
     # question is a preview whatever the model decides; the model can also
@@ -196,11 +199,18 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
     messages[0]["content"] += (
         "\nA move applies only to a scheduled stop. Ask before adding a missing stop. Do not offer substitutes unless asked. "
         "Never infer a fixed reservation from a time window. All stop edits are previews. Use conditional language until confirmed.")
-    if forced_preview:
+    if read_only:
+        messages[0]["content"] += (
+            "\nThis turn is read-only. Answer from the existing plan and lookup tools only. "
+            "Do not propose edits or claim any change was made.")
+    elif forced_preview:
         messages[0]["content"] += (
             "\n\nThis message is a what-if. Whatever you change is shown to the traveller as a "
             "preview and applied only if they choose; describe the result conditionally."
         )
+
+    if not read_only:
+        messages[0]["content"] += "\nTreat edits as proposals until the traveller confirms them."
 
     steps: List[AgentStep] = []
     request_ids: List[str] = []
@@ -210,6 +220,21 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
 
     continuations = 0
     rounds = 0
+
+    def rollback_query():
+        # Discard the entire working copy, even if the provider batches calls or
+        # a supposedly read-only implementation accidentally mutates its input.
+        chinese = bool(re.search(r"[一-鿿]", request.message))
+        if re.search(r"余票|还有票|票还|有票吗|tickets?.{0,60}available|ticket availability", request.message, re.I):
+            text = ("我无法确认实时余票，原行程未修改。请通过场馆官方售票渠道查询。" if chinese else
+                    "I cannot verify live ticket availability. Your trip is unchanged. Check the venue's ticket office.")
+        else:
+            text = ("本次只查询信息，已拦截行程修改。原行程未修改。" if chinese else
+                    "I blocked an edit during this lookup. Your trip is unchanged.")
+        return AgentResponse(reply=text, plan=request.plan, itinerary=before, steps=steps, model=model,
+                             rounds=usage["calls"], gateway_request_ids=request_ids,
+                             prompt_tokens=usage["prompt_tokens"], completion_tokens=usage["completion_tokens"])
+
     for _ in range(settings.agent_max_steps):
         rounds += 1
         round_span = telemetry.tracer.start_span("assistant.round", attributes={"assistant.round": rounds})
@@ -220,7 +245,7 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
                 messages.append({"role": "user", "content": "(System: one tool round left after this one. "
                                  "Make only the edits that are still needed, then answer the traveller.)"})
             compact(messages)
-            result = _call(messages, model, usage, request_ids, tool_choice="auto")
+            result = _call(messages, model, usage, request_ids, tool_choice="auto", specs=specs)
             if result is None:
                 stop_reason = "token_limit"
                 break
@@ -232,6 +257,13 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
                 for call in calls:
                     step, content = _execute(session, call)
                     steps.append(step)
+                    if read_only and (step.tool not in READ_ONLY or session.changed or session.dirty
+                                      or session.request != request.plan or session.itinerary != before):
+                        step.ok = False
+                        if step.code != "unauthorized_booking":
+                            step.code = "read_only_turn"
+                        step.summary = "Blocked an edit during a read-only query. No changes made."
+                        return rollback_query()
                     if step.code == "confirm_add":
                         return AgentResponse(
                             reply=("原行程没有这个景点，尚未修改。要先添加它并预览调整吗？"
@@ -282,7 +314,7 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         rounds += 1
         with telemetry.tracer.start_as_current_span(
                 "assistant.round", attributes={"assistant.round": rounds, "assistant.final": True}):
-            result = _call(messages, model, usage, request_ids, tool_choice="none")
+            result = _call(messages, model, usage, request_ids, tool_choice="none", specs=specs)
         if result is None:
             stop_reason = "token_limit"
         else:
@@ -390,10 +422,31 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
             session.preview = True
             changes.insert(0, message)
             reply = message
+    if session.changed and before and session.itinerary:
+        old_start = before.preferences.day_start_minute
+        new_start = session.itinerary.preferences.day_start_minute
+        if old_start != new_start:
+            from app.models.hours import format_minutes
+            label = "每天的默认出发时间" if chinese else "Default departure each day"
+            changes.insert(0, f"{label} {format_minutes(old_start)} → {format_minutes(new_start)}")
+
+    # The final decision covers ALL attempted writes, including earlier rounds.
+    # Neither an unrecognised instruction nor a partial match authorises a save.
+    writes = [s for s in steps if s.tool not in READ_ONLY]
+    auto_apply = (
+        session.changed and not read_only and not forced_preview and not session.preview
+        and stop_reason == "answered" and len(writes) == 1 and writes[0].tool == "set_day_hours"
+        and all(s.ok for s in steps)
+        and exact_departure_shift(request.message, request.plan, session.request, before, session.itinerary)
+    )
+    if session.changed and not auto_apply and not session.preview:
+        reply = ("仅预览，原行程未修改。请确认后再应用。\n" if chinese else
+                 "Preview only. Your trip is unchanged until you confirm.\n") + reply
     reply = _budget_rate_prompt(request.message, steps, reply)
     return AgentResponse(
         sources=list(session.sources.values()),
-        preview=session.preview and session.changed,
+        preview=session.changed and not auto_apply,
+        auto_apply=auto_apply,
         impact=changes,
         reply=reply,
         plan=session.request,
@@ -451,7 +504,7 @@ def _fact_check(reply, messages, session, request, current_plan, model, usage, r
     with telemetry.tracer.start_as_current_span("assistant.fact_check", attributes={"fact_check.failed": len(first)}):
         retry = messages + [{"role": "assistant", "content": reply},
                             {"role": "user", "content": factcheck.regenerate_instruction(first)}]
-        result = _call(retry, model, usage, request_ids, tool_choice="none")
+        result = _call(retry, model, usage, request_ids, tool_choice="none", specs=session.tool_specs)
     report["regenerated"] = result is not None
     answer = (result.message.get("content") or "").strip() if result is not None else ""
     rewritten = factcheck.splice(reply, first, answer) if answer else None
@@ -538,8 +591,8 @@ def _reserve(value):
     return int((wide + (len(text) - wide) / 3) * 1.25) + 128
 
 
-def _call(messages, model, usage, request_ids, tool_choice):
-    prompt_reserve = _reserve([messages, TOOL_SPECS, tool_choice, model])
+def _call(messages, model, usage, request_ids, tool_choice, *, specs=TOOL_SPECS):
+    prompt_reserve = _reserve([messages, specs, tool_choice, model])
     remaining = settings.agent_token_budget - usage["prompt_tokens"] - usage["completion_tokens"] - prompt_reserve
     if remaining < 128:
         return None
@@ -547,7 +600,7 @@ def _call(messages, model, usage, request_ids, tool_choice):
     result = gateway.chat(
         messages,
         model,
-        tools=TOOL_SPECS,
+        tools=specs,
         tool_choice=tool_choice,
         temperature=_TEMPERATURE,
         max_tokens=min(_MAX_TOKENS, remaining),

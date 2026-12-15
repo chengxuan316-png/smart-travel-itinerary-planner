@@ -20,6 +20,7 @@ from typing_extensions import Literal
 
 from app import knowledge, preview_tool, trip_tools
 from app.agent import checks
+from app.agent.turn_authority import query_only
 from app.agent.booking_authority import authorized_booking
 from app.venue_rules import VENUES, WALKING
 from app.optimization.distance import haversine_km
@@ -161,7 +162,7 @@ class TripSession:
         self.searched = False
         #: Knowledge searches this turn, by normalised query, for the per-turn budget.
         self.lookups: Dict[str, Any] = {}
-        self.user_message = None
+        self.user_message: Optional[str] = None
         self.original_start = plan.start_date
         self.original_days = plan.days
         self.original_ids = frozenset()
@@ -174,6 +175,18 @@ class TripSession:
         self.changed = False
         self._city_places: Optional[Dict[str, PlaceSummary]] = None
         self._found: Dict[str, PlaceSummary] = {p.poi_id: p for p in plan.extra_places}
+
+    @property
+    def read_only(self):
+        # Sessions outside the assistant (e.g. the explicit conditions form)
+        # have no conversational turn. They do not receive model tool calls.
+        return self.user_message is not None and query_only(self.user_message)
+
+    @property
+    def tool_specs(self):
+        if not self.read_only:
+            return TOOL_SPECS
+        return [spec for spec in TOOL_SPECS if spec["function"]["name"] in READ_ONLY]
 
     # -- places --------------------------------------------------------------
 
@@ -491,6 +504,9 @@ class TripSession:
         return {"ok": True, "note": "These changes will be shown as a what-if, not applied."}
 
     def plan(self, _: NoArgs) -> Dict[str, Any]:
+        # Answer lookups against the original solve, without re-running routing.
+        if self.read_only and self.itinerary is not None and not self.dirty:
+            return plan_summary(self.itinerary)
         try:
             self.itinerary = solve_request(self.request)
         except (
@@ -809,6 +825,9 @@ def run_tool(session: TripSession, name: str, arguments: Dict[str, Any]) -> Tupl
     entry = TOOLS.get(name)
     if entry is None:
         return False, {"error": f"No tool named {name!r}. Tools: {', '.join(TOOLS)}", "code": "unknown_tool"}
+    if name not in READ_ONLY and session.read_only:
+        return False, {"code": "unauthorized_booking" if name == "book" else "read_only_turn",
+                       "error": "This turn is read-only. The original trip is unchanged."}
     model, method = entry
     try:
         if name == "calculate_budget" and session.preferences:

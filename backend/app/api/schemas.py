@@ -534,6 +534,8 @@ class AgentResponse(BaseModel):
     #: A what-if: `plan` and `itinerary` show the change, but the client does
     #: not apply it until the traveller chooses to.
     preview: bool = False
+    #: Positive server grant. A missing or false grant cannot trigger a client write.
+    auto_apply: bool = False
     #: What the change does to the days, line by line.
     impact: List[str] = Field(default_factory=list)
     #: "answered", or "step_limit" when it ran out of tool rounds.

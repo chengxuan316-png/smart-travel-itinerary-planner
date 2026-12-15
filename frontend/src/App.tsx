@@ -650,6 +650,10 @@ export default function App() {
       const response = settings ? await previewConditions(base, settings) : await askAssistant(message, base, history, undefined, readDefaults());
       if (generation !== tripGeneration.current) return;
       const id = ++chatId.current;
+      // Auto-apply needs an explicit grant for this turn. Fail closed for
+      // missing fields, older APIs and edits made while the answer was pending.
+      const needsConfirmation = response.preview !== false || response.auto_apply !== true
+        || request.current !== base || Boolean(settings);
       const entry: ChatEntry = {
         id,
         role: 'assistant',
@@ -658,12 +662,13 @@ export default function App() {
         steps: response.steps,
         cutShort: response.stop_reason === 'step_limit',
         usage: response.rounds ? (response.prompt_tokens + response.completion_tokens).toLocaleString() + ' tokens · ' + response.rounds + ' calls' : undefined,
-        impact: response.changed ? response.impact : undefined,
-        preview: response.changed && response.preview ? 'open' : undefined,
+        impact: response.changed ? (response.impact?.length ? response.impact
+          : ['Review the proposed itinerary before applying it.']) : undefined,
+        preview: response.changed && response.itinerary && needsConfirmation ? 'open' : undefined,
       };
       setChat((entries) => [...entries, entry]);
       if (!response.changed || !response.itinerary) return;
-      if (response.preview) {
+      if (needsConfirmation) {
         // A what-if: nothing changes until the traveller says so.
         previews.current.set(id, { base, plan: response.plan, itinerary: response.itinerary });
         return;

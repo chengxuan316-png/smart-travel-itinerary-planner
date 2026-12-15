@@ -566,6 +566,8 @@ export interface AgentResponse {
   changed: boolean;
   /** A what-if: shown, applied only if the traveller chooses. */
   preview: boolean;
+  /** Older responses without a server grant must be confirmed. */
+  auto_apply?: boolean;
   /** What the change does to the days, line by line. */
   impact: string[];
   stop_reason: 'answered' | 'step_limit' | 'token_limit';
