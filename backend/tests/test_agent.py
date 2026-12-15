@@ -571,3 +571,34 @@ def test_move_with_separate_lookup_keeps_the_answer(model):
                 call("calculate_budget", {"adults": 1}, "c2")), answer("保留预算说明。"))
     r = ask("把明治神宫移到第二天，顺便估算预算", days=4)
     assert r.preview and "保留预算说明" in r.reply
+
+@pytest.mark.parametrize("config,enabled,expected", [("A", True, "A"), ("D", True, "D"), ("A", False, "D")])
+@pytest.mark.parametrize("reason", ["token_limit", "confirm_add"])
+def test_early_exit_reports_effective_stages(model, monkeypatch, config, enabled, expected, reason):
+    monkeypatch.setenv("TRAVEL_EVAL_OVERRIDES", str(enabled).lower())
+    monkeypatch.setenv("TRAVEL_EVIDENCE_COVERAGE", "true")
+    monkeypatch.setenv("TRAVEL_FACT_CHECK", "true")
+    if reason == "token_limit":
+        monkeypatch.setattr(settings, "agent_token_budget", 40000)
+        monkeypatch.setattr(settings, "agent_max_steps", 1)
+        first = tools(call("update_trip", {"days": 3}))
+        first.usage.update(prompt_tokens=36500)
+        script = model(first)
+        message = "Make this three days."
+    else:
+        script = model(tools(call("add_places", {"poi_ids": ["not-scheduled"]})))
+        message = "把吉卜力美术馆移动到第二天上午"
+    response = TestClient(app).post(
+        "/api/agent", headers={"X-Eval-Config": config},
+        json={"message": message, "plan": {"city": "Tokyo", "days": 2}},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert len(script.calls) == 1
+    if reason == "token_limit":
+        assert result["stop_reason"] == reason
+    else:
+        assert result["steps"][-1]["code"] == reason
+    assert not result["changed"] and not result["preview"]
+    assert result["plan"]["days"] == 2 and not result["plan"]["added"]
+    assert result["evidence_stages"] == expected

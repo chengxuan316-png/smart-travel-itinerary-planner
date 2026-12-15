@@ -137,6 +137,8 @@ def run(request: AgentRequest) -> AgentResponse:
         span.set_attribute("gen_ai.request.model", model)
         span.set_attribute("assistant.mode", request.mode or "")
         response = _run(request, model)
+        # Report the effective configuration even on budget and confirmation exits.
+        response.evidence_stages = stages.current().name or None
         span.set_attribute("assistant.rounds", response.rounds)
         span.set_attribute("assistant.tool_calls", len(response.steps))
         span.set_attribute("assistant.stop_reason", response.stop_reason)
@@ -389,7 +391,6 @@ def _run(request: AgentRequest, model: str) -> AgentResponse:
         completion_tokens=usage["completion_tokens"],
         rounds=rounds,
         fact_check=fact_check,
-        evidence_stages=stages.current().name or None,
         audit=factcheck.tool_texts(messages) if stages.overrides_allowed() else None,
     )
 
