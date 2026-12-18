@@ -25,11 +25,3 @@
 | japanese | 1 | 1.000 |
 | paraphrase | 5 | 1.000 |
 | rain | 2 | 1.000 |
-
-## full 配置的失败题
-
-- h08 歌舞伎町晚上有什么好玩：期望 ['kabukicho-visit', 'shinjuku-night-tour']，得到 ['kabukicho-visit', 'subnade']，实体 ['kabukicho']
-
-## full+coverage 配置的失败题
-
-- h08 歌舞伎町晚上有什么好玩：期望 ['kabukicho-visit', 'shinjuku-night-tour']，得到 ['kabukicho-visit', 'subnade']，实体 ['kabukicho']

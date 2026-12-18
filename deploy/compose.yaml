@@ -97,11 +97,13 @@ services:
     ports:
       - "127.0.0.1:3001:3000"
     environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${TRAVEL_GRAFANA_PASSWORD:?Run sh prepare.sh first}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
+      - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
@@ -117,6 +119,7 @@ services:
       context: ${GATEWAY_REPO:-../../llm-gateway}
     environment:
       MYSQL_HOST: gateway-db
+      MYSQL_PASSWORD: ${TRAVEL_MYSQL_PASSWORD:-}
       REDIS_HOST: gateway-cache
       GATEWAY_ADMIN_TOKEN: ${GATEWAY_ADMIN_TOKEN:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
@@ -140,12 +143,12 @@ services:
     environment:
       MYSQL_DATABASE: llm_gateway
       MYSQL_USER: gateway
-      MYSQL_PASSWORD: gateway
+      MYSQL_PASSWORD: ${TRAVEL_MYSQL_PASSWORD:-}
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     volumes:
       - gateway_db:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ugateway", "-pgateway"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ugateway"]
       interval: 5s
       retries: 30
   gateway-cache:
@@ -158,6 +161,7 @@ secrets:
   pgpass:
     file: ./pgpass
 volumes:
+  grafana_data:
   knowledge_db:
   state:
   gateway_db:

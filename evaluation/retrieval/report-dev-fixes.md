@@ -22,10 +22,3 @@
 | japanese | 1 | 1.000 |
 | paraphrase | 4 | 0.875 |
 | rain | 2 | 0.833 |
-
-## full 配置的失败题
-
-- d13 从成田机场到东京站最快多久：期望 ['nex', 'skyliner']，得到 ['nex']，实体 ['nex', 'tokyo-station-malls']
-- d18 有纹身能去钱汤吗：期望 ['onsen-etiquette', 'mannenyu']，得到 ['onsen-etiquette']，实体 ['onsen-etiquette']
-- d28 坐轮椅逛东京方便吗：期望 ['accessibility', 'accessible-tour']，得到 ['accessibility']，实体 ['accessibility']
-- d30 东京下雨了想带孩子去室内玩：期望 ['sumida-aquarium', 'teamlab-planets', 'science-museum']，得到 ['sumida-aquarium', 'family-ueno-route', 'science-museum', 'roppongi-hills-visit', 'tocho']，实体 ['family-tips', 'tokyo-national-museum', 'mori-art-museum', 'tocho-observatory', 'yodobashi-akiba', 'tokyo-skytree', 'kabuki-za', 'roppongi-hills', 'tokyo-tower', 'ginza-department-store', 'national-museum-nature-science', 'sumida-aquarium', 'teamlab-planets', 'miraikan', 'edo-tokyo-museum', 'science-museum-kitanomaru', 'photographic-art-museum']

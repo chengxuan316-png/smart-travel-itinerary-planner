@@ -32,3 +32,40 @@ data/trips.sqlite3*
 
 # The generated breakdown quotes the local test questions.
 /evaluation/blind3/report-retrieval-blind3.md
+
+# Local credentials, private exports and runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.log
+*.dump
+*.sql.gz
+*.sqlite*
+*.db
+*.db-*
+*.zip
+*.tar.gz
+*.har
+*.jfr
+*.hprof
+*.local
+.secrets/
+.DS_Store
+
+# Private run artifacts. Publish only reviewed aggregate reports.
+/backend/evals/results/agent-*
+/evaluation/logs/
+/evaluation/**/results-*.jsonl
+/evaluation/**/dimensions-*.jsonl
+/evaluation/*-results.json*
+/evaluation/*-recheck.jsonl
+/evaluation/pilot.jsonl
+/evaluation/provenance/evaluation/holdout-results.jsonl
+/evaluation/**/report-*.md
+/evaluation/*-report.md
+/evaluation/live/out/
+/evaluation/routes/*.json

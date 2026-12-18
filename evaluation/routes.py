@@ -50,6 +50,7 @@ def model_plan(name,n,start,end,ids):
     payload=json.loads(content[content.index("{"):content.rindex("}")+1])
     result=dict(model=model,seconds=round(time.monotonic()-begin,3),usage=r.json()["usage"],thinking="disabled",
                 captured=datetime.now(timezone.utc).isoformat(),prompt=prompt,days=payload['days'])
+    cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(result,ensure_ascii=False,indent=2))
     return result
 

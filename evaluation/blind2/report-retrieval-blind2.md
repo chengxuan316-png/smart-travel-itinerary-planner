@@ -17,20 +17,3 @@
 | 题型 | 题数 | Recall@5 |
 |---|---|---|
 | fact | 11 | 1.000 |
-
-## full 配置的失败题
-
-- g06 上野动物园有考拉吗：期望 拒答，得到 ['zoo-visit', 'ueno-park-visit']，实体 ['ueno-zoo', 'ueno-park']
-- g12 东京站到浅草有没有不用换乘的路线 轮椅方便吗：期望 拒答，得到 ['asakusa-access', 'water-bus', 'accessibility', 'asakusa-guide', 'nakamise-visit']，实体 ['tokyo-station-malls', 'accessibility', 'area:asakusa', 'senso-ji', 'nakamise-street', 'water-bus']
-- g14 明治神宫能借轮椅吗：期望 拒答，得到 ['accessibility']，实体 ['meiji-shrine', 'accessibility']
-- g15 台场大江户温泉物语轮椅的人能去泡吗：期望 拒答，得到 ['accessibility', 'onsen-etiquette']，实体 ['accessibility', 'onsen-etiquette', 'odaiba-rain']
-- g18 京急线能不能直达浅草：期望 拒答，得到 ['yurikamome-keikyu', 'asakusa-access', 'water-bus']，实体 ['yurikamome-keikyu', 'area:asakusa', 'senso-ji', 'nakamise-street', 'water-bus']
-- g20 成田山新胜寺离成田机场多远 来回要多久：期望 拒答，得到 ['nex']，实体 ['nex']
-
-## full+coverage 配置的失败题
-
-- g06 上野动物园有考拉吗：期望 拒答，得到 ['zoo-visit', 'ueno-park-visit']，实体 ['ueno-zoo', 'ueno-park']
-- g12 东京站到浅草有没有不用换乘的路线 轮椅方便吗：期望 拒答，得到 ['water-bus']，实体 ['tokyo-station-malls', 'accessibility', 'area:asakusa', 'senso-ji', 'nakamise-street', 'water-bus']
-- g14 明治神宫能借轮椅吗：期望 拒答，得到 ['accessibility']，实体 ['meiji-shrine', 'accessibility']
-- g15 台场大江户温泉物语轮椅的人能去泡吗：期望 拒答，得到 ['accessibility', 'onsen-etiquette']，实体 ['accessibility', 'onsen-etiquette', 'odaiba-rain']
-- g18 京急线能不能直达浅草：期望 拒答，得到 ['water-bus']，实体 ['yurikamome-keikyu', 'area:asakusa', 'senso-ji', 'nakamise-street', 'water-bus']

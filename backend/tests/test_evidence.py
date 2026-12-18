@@ -51,6 +51,7 @@ def test_preview_intent(message,expected):
 from tests.test_agent import model,answer,tools,call,ask
 
 def test_empty_search_preserves_solver_diagnosis(model,monkeypatch):
+    monkeypatch.setattr('app.agent.assistant._today', lambda: date(2026, 12, 13))
     monkeypatch.setattr('app.knowledge.lookup',lambda *args: [])
     model(tools(call('search_knowledge',{'query':'museum'})),
           tools(call('preview_conditions',{'start_date':'2026-12-15'})),

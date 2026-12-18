@@ -1,2 +1,0 @@
-{"case": "v3-mori-discount", "split": "holdout", "seconds": 3.25, "model": "deepseek-flash", "prompt": 8273, "completion": 154, "changed": false, "stop": "answered", "tool_errors": 0, "failures": [], "tools": ["search_knowledge"], "tokens": 8427, "rounds": 2}
-{"case": "v3-conflict-tue", "split": "holdout", "seconds": 7.16, "model": "deepseek-flash", "prompt": 13907, "completion": 1072, "changed": false, "stop": "answered", "tool_errors": 1, "failures": [], "tools": ["search_knowledge", "preview_conditions", "plan"], "tokens": 14979, "rounds": 3}

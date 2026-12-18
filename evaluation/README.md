@@ -1,5 +1,7 @@
 # 评测与实验
 
+源码分发仅包含审核后的汇总、测试输入与工具。原始回复、调用记录、账单与请求级结果仅在私有环境保存。依赖这些文件的复算脚本需使用本地结果。
+
 **v1.1** [第三套助手修订后重跑](blind3/RERUN.md)已完成 288 次，保留[首次中止与检索结果](blind3/RESULTS.md)。[修订记录](blind3/AMENDMENT.md)仅允许这一次重跑。ablation 目录的 blind3 结果对应修订后构建。
 
 [部分回答事后逐条复核](blind3/PARTIAL_REVIEW.md)覆盖 D 组仅因部分回答判定失败的 6 次请求。未调整冻结评分。
@@ -50,7 +52,7 @@ docker compose exec -T knowledge python - < ../knowledge/checks.py
 
 ## 路线与网关故障实验
 
-路线实验默认复用 `routes/` 里保存的模型输出，不调用模型；缓存缺失且显式加 `--generate` 才经本机网关生成。故障实验需要 Java 21、Docker 和已经构建好的网关 JAR（默认 `~/llm-gateway/target`，可用 `GATEWAY_REPO` 指定），会启动临时数据库和独立的回环网关，结束后自动清理。
+实际模型输出不随源码发布。路线实验默认复用 `routes/` 里保存的模型输出，不调用模型；缓存缺失且显式加 `--generate` 才经本机网关生成。故障实验需要 Java 21、Docker 和已经构建好的网关 JAR（默认 `~/llm-gateway/target`，可用 `GATEWAY_REPO` 指定），会启动临时数据库和独立的回环网关，结束后自动清理。
 
 ```sh
 LOKY_MAX_CPU_COUNT=2 PYTHONDONTWRITEBYTECODE=1 backend/.venv/bin/python evaluation/routes.py

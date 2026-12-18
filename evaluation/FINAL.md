@@ -18,7 +18,7 @@ A 为原有 RAG，B 增加检索覆盖检查，C 增加生成后事实校验，D
 
 ## 已见题回归
 
-[本轮记录](reliability3-summary.md)保留上游 502 失败。币种评分离线更正后 [dev](agent_v2/report-dev-reliability3-currency.md) 42/42、[holdout](agent_v2/report-holdout-reliability3-currency.md) 34/36。该检查识别币种表达，不校验换算算术。第一套 84/90，第二套 62/90，P95 分别为 15.7 和 16.2 秒。179 次可核对请求的 Token 均一致，内部估算合计 $1.200820，账面减少 $1.216310，差额未查明。
+[本轮记录](reliability3-summary.md)保留上游 502 失败。币种评分离线更正后 [dev](agent_v2/report-dev-reliability3-currency.md) 42/42、[holdout](agent_v2/report-holdout-reliability3-currency.md) 34/36。该检查识别币种表达，不校验换算算术。第一套 84/90，第二套 62/90，P95 分别为 15.7 和 16.2 秒。179 次可核对请求的 Token 均一致，账本与估算存在未查明差额。
 
 | 第二套 D 组 | [旧回复严格重算](ablation/report-blind2-recomputed.md) | [本轮严格回归](ablation/report-blind2-reliability3.md) |
 |---|---:|---:|

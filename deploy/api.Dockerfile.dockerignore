@@ -1,6 +1,8 @@
 **
 !backend/requirements.txt
 !backend/app/**
-!data/*.json
+!data/tokyo_pois.json
+!data/curated_routes.json
+!data/city_place_ids.json
 **/__pycache__
 **/.env*

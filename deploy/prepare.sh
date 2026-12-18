@@ -2,6 +2,7 @@
 # Builds what compose mounts: the frontend bundle and the local Postgres password.
 set -eu
 cd "$(dirname "$0")"
+sh init-env.sh
 [ -f pgpass ] || (umask 077; openssl rand -hex 32 > pgpass)
 # Only a reviewed catalog may be served (see knowledge/approved.sha256).
 shasum -a 256 ../backend/app/tokyo.json | cut -d" " -f1 | cmp - ../knowledge/approved.sha256

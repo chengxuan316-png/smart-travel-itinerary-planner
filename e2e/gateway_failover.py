@@ -14,8 +14,9 @@ Then, following the gateway request ids the assistant reports back, it checks:
 
 Needs a running gateway with its default mock providers and an admin token:
 
-    cd llm-gateway && docker compose up -d mysql redis
-    GATEWAY_ADMIN_TOKEN=e2e-admin java -jar target/llm-gateway-*.jar
+    cd llm-gateway && sh init-env.sh && docker compose up -d mysql redis
+    java -jar target/llm-gateway-*.jar
+    # Export GATEWAY_ADMIN_TOKEN from the gateway .env in a second terminal.
     cd travel/backend && .venv/bin/python ../e2e/gateway_failover.py
 
 Ports 9000 and 9001 must be free (the gateway's own mock must not be running).
@@ -36,7 +37,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 GATEWAY = os.environ.get("GATEWAY_URL", "http://localhost:8080")
-ADMIN_TOKEN = os.environ.get("GATEWAY_ADMIN_TOKEN", "e2e-admin")
+ADMIN_TOKEN = os.environ["GATEWAY_ADMIN_TOKEN"]
 MODEL = "mock-gpt-ha"
 MESSAGE = "把浅草寺移到第二天"
 TARGET = "senso-ji"

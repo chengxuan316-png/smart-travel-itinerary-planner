@@ -25,23 +25,3 @@
 | japanese | 1 | 1.000 |
 | paraphrase | 4 | 0.875 |
 | rain | 2 | 0.833 |
-
-## full 配置的失败题
-
-- d13 从成田机场到东京站最快多久：期望 ['nex', 'skyliner']，得到 ['nex']，实体 ['nex', 'tokyo-station-malls']
-- d18 有纹身能去钱汤吗：期望 ['onsen-etiquette', 'mannenyu']，得到 ['onsen-etiquette']，实体 ['onsen-etiquette']
-- d28 坐轮椅逛东京方便吗：期望 ['accessibility', 'accessible-tour']，得到 ['accessibility']，实体 ['accessibility']
-- d30 东京下雨了想带孩子去室内玩：期望 ['sumida-aquarium', 'teamlab-planets', 'science-museum']，得到 ['sumida-aquarium', 'family-ueno-route', 'science-museum', 'roppongi-hills-visit']，实体 ['family-tips', 'tokyo-national-museum', 'mori-art-museum', 'tocho-observatory', 'yodobashi-akiba', 'tokyo-skytree', 'kabuki-za', 'roppongi-hills', 'tokyo-tower', 'ginza-department-store', 'national-museum-nature-science', 'sumida-aquarium', 'teamlab-planets', 'miraikan', 'edo-tokyo-museum', 'science-museum-kitanomaru', 'photographic-art-museum']
-- d46 滨离宫能借婴儿车吗：期望 拒答，得到 ['hama-access', 'family-tips']，实体 ['hamarikyu-gardens', 'family-tips']
-- d47 明治神宫有没有电梯：期望 拒答，得到 ['meiji-access']，实体 ['meiji-shrine']
-- d48 上野动物园有没有北极熊：期望 拒答，得到 ['zoo-visit', 'ueno-park-visit', 'zoo']，实体 ['ueno-zoo', 'ueno-park']
-- d49 品川能直达浅草吗：期望 拒答，得到 ['water-bus', 'asakusa-access']，实体 ['area:asakusa', 'senso-ji', 'nakamise-street', 'water-bus']
-- d51 大江户温泉还营业吗：期望 拒答，得到 ['onsen-etiquette']，实体 ['onsen-etiquette']
-- d52 皇居东御苑能借轮椅吗：期望 拒答，得到 ['accessibility']，实体 ['imperial-palace-east-gardens', 'accessibility']
-
-## full+coverage 配置的失败题
-
-- d13 从成田机场到东京站最快多久：期望 ['nex', 'skyliner']，得到 ['nex']，实体 ['nex', 'tokyo-station-malls']
-- d18 有纹身能去钱汤吗：期望 ['onsen-etiquette', 'mannenyu']，得到 ['onsen-etiquette']，实体 ['onsen-etiquette']
-- d28 坐轮椅逛东京方便吗：期望 ['accessibility', 'accessible-tour']，得到 ['accessibility']，实体 ['accessibility']
-- d30 东京下雨了想带孩子去室内玩：期望 ['sumida-aquarium', 'teamlab-planets', 'science-museum']，得到 ['sumida-aquarium', 'family-ueno-route', 'science-museum', 'roppongi-hills-visit']，实体 ['family-tips', 'tokyo-national-museum', 'mori-art-museum', 'tocho-observatory', 'yodobashi-akiba', 'tokyo-skytree', 'kabuki-za', 'roppongi-hills', 'tokyo-tower', 'ginza-department-store', 'national-museum-nature-science', 'sumida-aquarium', 'teamlab-planets', 'miraikan', 'edo-tokyo-museum', 'science-museum-kitanomaru', 'photographic-art-museum']

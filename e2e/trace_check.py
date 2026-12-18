@@ -16,7 +16,7 @@ It ends by printing the tree with durations: where the time went.
 Needs Tempo and a gateway exporting traces:
 
     cd llm-gateway && docker compose --profile monitoring up -d
-    TRACING_EXPORT=true GATEWAY_ADMIN_TOKEN=e2e-admin java -jar target/llm-gateway-*.jar
+    TRACING_EXPORT=true java -jar target/llm-gateway-*.jar
     cd travel/backend && OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \\
         .venv/bin/python ../e2e/trace_check.py
 

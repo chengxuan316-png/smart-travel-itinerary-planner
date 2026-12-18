@@ -22,10 +22,3 @@
 | japanese | 1 | 1.000 |
 | paraphrase | 5 | 1.000 |
 | rain | 2 | 0.500 |
-
-## full 配置的失败题
-
-- h04 晴空塔下面的水族馆：期望 ['sumida-aquarium', 'skytree-town']，得到 ['skytree-town', 'skytree-hours', 'skytree-price', 'skytree-access', 'skytree']，实体 ['tokyo-skytree']
-- h11 银座步行者天国是哪几天：期望 ['ginza-dori']，得到 空，实体 无
-- h19 JR东京广域周游券多少钱：期望 ['jr-passes']，得到 空，实体 无
-- h31 新宿下雨在哪逛：期望 ['subnade']，得到 ['sumida-aquarium', 'tocho', 'roppongi-hills-visit']，实体 ['tokyo-national-museum', 'mori-art-museum', 'tocho-observatory', 'yodobashi-akiba', 'tokyo-skytree', 'kabuki-za', 'roppongi-hills', 'tokyo-tower', 'ginza-department-store', 'national-museum-nature-science', 'sumida-aquarium', 'teamlab-planets', 'miraikan', 'edo-tokyo-museum', 'science-museum-kitanomaru', 'photographic-art-museum']

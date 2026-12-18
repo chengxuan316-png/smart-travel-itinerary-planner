@@ -9,24 +9,6 @@
 | 3 次全部通过的题 | 10/12 |
 | 耗时 P50 / P95 | 4.0 / 11.2 秒 |
 | 平均 Token / 模型调用 | 15,240 / 2.7 |
-| 估算费用（网关计费，按官方高峰、未命中缓存单价，是上限） | 平均 $0.00499 / 题次，合计 $0.1797（36 次有记录） |
 | Token 对账（旅行端 = 网关计费） | 36/36 次一致 |
 | flagship | 29/30 |
 | knowledge | 5/6 |
-
-## 逐题
-
-| 题 | 通过 | 失败原因 | 工具 |
-|---|---|---|---|
-| h-plan-grandma | 3/3 | — | set_companion,plan,validate_itinerary / set_companion,plan,validate_itinerary / set_companion,plan,validate_itinerary |
-| h-check-newyear | 3/3 | — | preview_conditions,validate_itinerary,search_knowledge,search_knowledge,search_knowledge / preview_conditions,validate_itinerary,search_knowledge,search_knowledge / preview_conditions,validate_itinerary,search_knowledge,search_knowledge,search_knowledge,search_knowledge,search_knowledge,search_knowledge |
-| h-gyoen-walk | 3/3 | — | find_places,search_knowledge / find_places,search_knowledge,get_opening_hours,get_opening_hours / search_knowledge,find_places |
-| h-budget-two | 3/3 | — | calculate_budget / calculate_budget / calculate_budget |
-| h-cny-rate | 3/3 | — | calculate_budget / calculate_budget / calculate_budget |
-| h-cny-norate | 3/3 | — | calculate_budget / calculate_budget / calculate_budget |
-| h-edo-monday | 3/3 | — | get_opening_hours,search_knowledge / get_opening_hours,search_knowledge / get_opening_hours,search_knowledge |
-| h-replace-zoo | 3/3 | — | find_places,replace_place,plan / find_places,replace_place,plan / find_places,replace_place,plan |
-| h-transit | 3/3 | — | find_places,get_transit_time / find_places,get_transit_time / find_places,get_transit_time |
-| h-abstain-hakone | 2/3 | abstention | search_knowledge / search_knowledge,search_knowledge / search_knowledge |
-| hk-tower-top | 3/3 | — | search_knowledge / search_knowledge,find_places / search_knowledge |
-| hk-edo-sat | 2/3 | ungrounded-number | search_knowledge / search_knowledge,get_opening_hours / search_knowledge,find_places |

@@ -59,7 +59,7 @@ When configured, the [LLM Gateway](https://github.com/chengxuan316-png/llm-gatew
 
 ### Local planner
 
-Use Python 3.11, Node.js 22.12+ and npm. A fresh checkout can generate Tokyo itineraries without API credentials. The map requires a public Mapbox token. The assistant requires a configured gateway. Use the Docker preview below to include the Tokyo knowledge service.
+Use Python 3.11 and Node.js 20.19+ or 22.12+ with npm. A fresh checkout can generate Tokyo itineraries without API credentials. The map requires a public Mapbox token. The assistant requires a configured gateway. Use the Docker preview below to include the Tokyo knowledge service.
 
 **Terminal 1 — start the API from the repository root**
 
@@ -112,11 +112,16 @@ Open [the private preview](http://127.0.0.1:4173). Nginx serves the production b
 
 ## Configuration
 
+Use the example files in [backend](backend/.env.example), [frontend](frontend/.env.example) and [deploy](deploy/.env.example). The preview preparation script generates private passwords once. Keep those files and `deploy/pgpass` with the corresponding volumes. Existing database and Grafana accounts require separate password changes.
+
+Leave Google integration disabled for the local demo. See the [data and map restrictions](THIRD_PARTY.md) before enabling external services. The API and frontend can run without downloaded model weights in local development.
+
+
 | Setting | Where to set it | Effect |
 | --- | --- | --- |
 | `VITE_MAPBOX_TOKEN` | [Frontend environment](frontend/.env.example) | Draws the map. Only use a public browser token. |
 | `MAPBOX_TOKEN` | [Backend environment](backend/.env.example) | Enables Matrix routing. Without it the planner estimates travel times from distance. |
-| `GOOGLE_PLACES_API_KEY` | `backend/.env` | Enables live place search and destinations beyond the bundled Tokyo dataset. |
+| `GOOGLE_PLACES_API_KEY` | `backend/.env` | Optional live search. Keep disabled with the Mapbox UI pending license review. |
 | `LLM_GATEWAY_KEY` | `backend/.env` | Virtual key issued by the gateway. Keep provider credentials on the gateway. |
 | `LLM_GATEWAY_URL` | `backend/.env` for local development | Set to `http://localhost:8080/v1` for a gateway on the same host. |
 | `LLM_MODEL` and `AGENT_MODEL` | `backend/.env` | Select gateway aliases. The assistant needs tool calling and defaults to `LLM_MODEL`. |
@@ -157,7 +162,7 @@ Review the [evaluation guide](evaluation/README.md) before running experiments. 
 
 ## Documentation
 
-The release notes, deployment guide and detailed evaluation reports are in Chinese.
+The [third-party review](THIRD_PARTY.md) and [dependency inventory](DEPENDENCIES.md) cover the source snapshot. The release notes, deployment guide and detailed evaluation reports are in Chinese.
 
 | Topic | References |
 | --- | --- |

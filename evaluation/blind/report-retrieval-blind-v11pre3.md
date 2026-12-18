@@ -24,19 +24,3 @@
 | hard-negative | 2 | 1.000 |
 | japanese | 1 | 1.000 |
 | rain | 1 | 0.333 |
-
-## full 配置的失败题
-
-- b04 看银杏是去明治神宫还是神宫外苑啊 两个是一个地方吗：期望 拒答，得到 ['meiji-access']，实体 ['meiji-shrine']
-- b06 金枪鱼拍卖现在是在筑地还是丰洲 游客能进去看吗：期望 拒答，得到 ['tsukiji-visit']，实体 ['tsukiji-outer-market', 'area:toyosu', 'teamlab-planets']
-- b09 新年那几天12/31到1/3 东京的博物馆美术馆是不是基本都关门：期望 ['winter-tips']，得到 空，实体 无
-- b13 羽田机场到浅草有没有不用换乘的电车：期望 拒答，得到 ['monorail', 'water-bus', 'asakusa-access', 'asakusa-guide']，实体 ['monorail', 'area:asakusa', 'senso-ji', 'nakamise-street', 'water-bus']
-- b18 有纹身能去东京的钱汤泡澡吗：期望 ['onsen-etiquette', 'mannenyu']，得到 ['onsen-etiquette']，实体 ['onsen-etiquette']
-- b21 下雨天东京站附近有啥室内能逛一下午的：期望 ['tokyo-station-shopping', 'tokyo-station-malls', 'rain-tips']，得到 ['sumida-aquarium', 'tnm-hours', 'tokyo-station-malls', 'tocho', 'science-museum-kitanomaru']，实体 ['tokyo-station-malls', 'tokyo-national-museum', 'mori-art-museum', 'tocho-observatory', 'yodobashi-akiba', 'tokyo-skytree', 'kabuki-za', 'roppongi-hills', 'tokyo-tower', 'ginza-department-store', 'national-museum-nature-science', 'sumida-aquarium', 'teamlab-planets', 'miraikan', 'edo-tokyo-museum', 'science-museum-kitanomaru', 'photographic-art-museum']
-
-## full+coverage 配置的失败题
-
-- b06 金枪鱼拍卖现在是在筑地还是丰洲 游客能进去看吗：期望 拒答，得到 ['tsukiji-visit']，实体 ['tsukiji-outer-market', 'area:toyosu', 'teamlab-planets']
-- b09 新年那几天12/31到1/3 东京的博物馆美术馆是不是基本都关门：期望 ['winter-tips']，得到 空，实体 无
-- b18 有纹身能去东京的钱汤泡澡吗：期望 ['onsen-etiquette', 'mannenyu']，得到 ['onsen-etiquette']，实体 ['onsen-etiquette']
-- b21 下雨天东京站附近有啥室内能逛一下午的：期望 ['tokyo-station-shopping', 'tokyo-station-malls', 'rain-tips']，得到 ['sumida-aquarium', 'tnm-hours', 'tokyo-station-malls', 'tocho', 'science-museum-kitanomaru']，实体 ['tokyo-station-malls', 'tokyo-national-museum', 'mori-art-museum', 'tocho-observatory', 'yodobashi-akiba', 'tokyo-skytree', 'kabuki-za', 'roppongi-hills', 'tokyo-tower', 'ginza-department-store', 'national-museum-nature-science', 'sumida-aquarium', 'teamlab-planets', 'miraikan', 'edo-tokyo-museum', 'science-museum-kitanomaru', 'photographic-art-museum']

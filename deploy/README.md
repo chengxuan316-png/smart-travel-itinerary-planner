@@ -11,6 +11,8 @@ curl http://127.0.0.1:4173/api/health
 
 访问 http://127.0.0.1:4173/ 。停止用 `docker compose down`（保留数据卷）。
 
+`sh prepare.sh` 会按 [.env.example](.env.example) 首次创建私有 `deploy/.env`。已有卷必须单独轮换数据库和 Grafana 账户密码，不能只替换环境文件。保留 `pgpass` 与已有卷。Google 位置数据与地图的使用限制见 [第三方说明](../THIRD_PARTY.md)。
+
 ## 服务
 
 | 服务 | 作用 |
@@ -46,7 +48,7 @@ cd ~/llm-gateway && docker compose --profile monitoring up -d tempo
 # 2. 网关本身，打开调用链导出
 TRACING_EXPORT=true ./mvnw spring-boot:run
 # 3. 旅行项目 + Prometheus + Grafana，后端把 span 发到同一个 Tempo
-cd ~/Claudecode_test/deploy
+cd ~/smart-travel-itinerary-planner/deploy
 TRAVEL_OTLP_ENDPOINT=http://host.docker.internal:4318 docker compose --profile monitoring up -d --build --wait
 ```
 
@@ -75,13 +77,14 @@ SPRING_APPLICATION_JSON={"gateway":{"models":{"deepseek-flash":{"input-price":0.
 网关代码不改，直接用它仓库里的 Dockerfile 构建，库和缓存是这份 Compose 里单独的 `gateway-db`、`gateway-cache`，和你手动运行的网关互不影响。密钥只在终端里设：
 
 ```sh
-export GATEWAY_ADMIN_TOKEN=...   DEEPSEEK_API_KEY=...
+# 将厂商密钥通过私有环境传入，管理令牌使用本机生成值
+export GATEWAY_ADMIN_TOKEN=$(sed -n 's/^GATEWAY_ADMIN_TOKEN=//p' .env)
 TRAVEL_GATEWAY_URL=http://gateway:8080/v1 docker compose --profile gateway up -d --build --wait
 curl -s -X POST http://127.0.0.1:8090/admin/keys -H "X-Admin-Token: $GATEWAY_ADMIN_TOKEN" \
      -H 'Content-Type: application/json' -d '{"name":"travel","balanceUsd":5}'
 ```
 
-新库里没有旧密钥，要把上面返回的 `key` 写进 `backend/.env` 的 `LLM_GATEWAY_KEY`，再 `docker compose up -d api`。网关源码位置默认 `../../llm-gateway`（相对 `deploy/`），可用 `GATEWAY_REPO` 指定。
+新库里没有旧密钥，要把上面返回的 `key` 写进 `backend/.env` 的 `LLM_GATEWAY_KEY`，再 `TRAVEL_GATEWAY_URL=http://gateway:8080/v1 docker compose --profile gateway up -d api`。网关源码位置默认 `../../llm-gateway`（相对 `deploy/`），可用 `GATEWAY_REPO` 指定。
 
 ## 东京资料的审核流程
 
