@@ -21,6 +21,7 @@ MUSEUM = CATEGORIES[0]
 
 @pytest.fixture
 def live(monkeypatch):
+    monkeypatch.setattr(settings, "prefer_live_places", True)
     monkeypatch.setattr(settings, "google_places_api_key", "test-key")
 
     def install(fake):

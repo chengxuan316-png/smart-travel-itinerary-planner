@@ -1,3 +1,5 @@
+import socket
+from ipaddress import ip_address
 from typing import List
 
 import pytest
@@ -7,6 +9,43 @@ from app.day_routes import catalog as day_routes
 from app.models.poi import POI, load_pois
 from app.optimization import travel
 from app.places import google_places
+
+
+@pytest.fixture(autouse=True)
+def block_external_network(request, monkeypatch):
+    """Offline tests may use loopback test servers, but never external services."""
+    if request.node.get_closest_marker("live"):
+        return
+
+    def check_host(host):
+        if isinstance(host, bytes):
+            host = host.decode("ascii")
+        if host is None or host == "localhost":
+            return
+        try:
+            if ip_address(host).is_loopback:
+                return
+        except ValueError:
+            pass
+        # pytest.fail bypasses the application's normal network error fallbacks.
+        pytest.fail(f"Offline test attempted external network access to {host!r}")
+
+    resolve = socket.getaddrinfo
+
+    def local_resolve(host, *args, **kwargs):
+        check_host(host)
+        return resolve(host, *args, **kwargs)
+
+    def local_connect(connect):
+        def guarded(sock, address):
+            if sock.family in (socket.AF_INET, socket.AF_INET6):
+                check_host(address[0])
+            return connect(sock, address)
+        return guarded
+
+    monkeypatch.setattr(socket, "getaddrinfo", local_resolve)
+    monkeypatch.setattr(socket.socket, "connect", local_connect(socket.socket.connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", local_connect(socket.socket.connect_ex))
 
 
 @pytest.fixture(autouse=True)

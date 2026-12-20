@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · offline tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Run offline suite
+        shell: bash
+        run: |
+          python -m pytest -q -m "not live" | tee "$RUNNER_TEMP/pytest.txt"
+          tail -n 1 "$RUNNER_TEMP/pytest.txt" >> "$GITHUB_STEP_SUMMARY"
+
+  frontend:
+    name: Frontend · lint and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Check that Mapbox stays lazy
+        run: |
+          test -f dist/assets/mapbox-gl-*.js
+          if grep -q 'assets/mapbox-gl-' dist/index.html; then
+            echo "::error::The initial page preloads the Mapbox SDK"
+            exit 1
+          fi

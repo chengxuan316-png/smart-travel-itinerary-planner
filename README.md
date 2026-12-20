@@ -1,12 +1,40 @@
 # 智能旅行计划
 
+[![持续集成](https://github.com/chengxuan316-png/smart-travel-itinerary-planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chengxuan316-png/smart-travel-itinerary-planner/actions/workflows/ci.yml)
+
 在地图上选好想去的地方，生成多日行程，再通过拖动站点或与助手对话调整安排。助手把自然语言需求转成规划约束，求解器根据营业时间、交通耗时和固定到达时间，排出每天的路线。
 
 **React · TypeScript · Mapbox · FastAPI · KMeans · OR-Tools · PostgreSQL / pgvector · Redis · OpenTelemetry**
 
-[快速开始](#快速开始) · [系统架构](#系统架构) · [配置说明](#配置说明) · [评测结果](#评测结果) · [测试与验证](#测试与验证) · [相关文档](#相关文档)
+[产品截图](#产品截图)｜[Agent 评测](evaluation/blind3/RERUN.md)｜[工具权限](V1.1.md#整轮操作权限)｜[跨服务追踪](deploy/README.md#全链路监控)｜[系统架构](#系统架构)
+
+[快速开始](#快速开始) · [配置说明](#配置说明) · [评测结果](#评测结果) · [测试与验证](#测试与验证) · [相关文档](#相关文档)
 
 当前的 [v1.1 开发版](V1.1.md)支持本机私有预览。[v1.0.0 标签](https://github.com/chengxuan316-png/smart-travel-itinerary-planner/tree/v1.0.0)保留了上一版代码和对应的部署配置。
+
+## 产品截图
+
+以下截图来自本机运行的同一份东京三日行程。点击图片可查看原图。
+
+### 地图与多日行程
+
+三天共 15 站。地图用三种颜色区分每天的路线，左侧时间线列出每站的到达时间、停留时长和下一段交通方式。
+
+![东京三日游地图，左侧为明治神宫、代代木公园和竹下通等站点的时间线](docs/screenshots/tokyo-itinerary.png)
+
+### 多轮对话与修改预览
+
+先问第一天几点出发，得到 09:00 后再要求推迟一小时。助手展示新旧时间和调整后的站点顺序，用户可以采用预览或保留原计划。
+
+![助手把第一天的起止时间从 09:00–13:58 调整为 10:00–14:57，等待用户确认](docs/screenshots/agent-preview.png)
+
+### 景点问答与证据
+
+询问东京国立博物馆的开放时间，助手在回答中标出引用编号。下方的资料链接和核验日期方便用户复查原文。
+
+![东京国立博物馆开放时间问答及对应的来源链接和核验日期](docs/screenshots/knowledge-sources.png)
+
+地图来自 [© Mapbox](https://www.mapbox.com/about/maps/) · [© OpenStreetMap](https://www.openstreetmap.org/copyright) · [地图反馈](https://www.mapbox.com/map-feedback/)
 
 ## 系统架构
 
@@ -147,6 +175,8 @@ curl -fsS http://127.0.0.1:4173/api/health
 - **检索取舍**。在另一套 48 道检索题上，开启覆盖检查后，对 36 道缺乏依据的问题，正确返回空结果的次数从 15/36 增至 24/36，Recall@5 从 75.0% 降至 66.7%。更严格的过滤也会误删有用资料。
 
 ## 测试与验证
+
+[GitHub Actions](https://github.com/chengxuan316-png/smart-travel-itinerary-planner/actions/workflows/ci.yml) 在推送到 `main` 或提交拉取请求时，分别运行后端离线测试、前端静态检查和生产构建。后端测试允许本机回环连接，拦截对外的域名解析和 TCP 连接。测试不需要模型密钥，实际通过数见每次运行的摘要。
 
 安装本地依赖后，从仓库根目录运行离线检查。
 

@@ -340,6 +340,8 @@ def test_a_calendar_answer_does_not_replace_the_passage_already_cited(monkeypatc
 def test_google_results_outside_the_city_are_left_out(monkeypatch):
     from types import SimpleNamespace
     from app.places import google_places
+    # Build the initial itinerary from local data. Only the search is stubbed.
+    monkeypatch.setattr("app.config.settings.prefer_live_places", False)
     far = SimpleNamespace(id="g-kamakura", name="Kamakura", lat=35.319, lng=139.546)
     near = SimpleNamespace(id="g-disney", name="Tokyo Disneyland", lat=35.6329, lng=139.8804)
     monkeypatch.setattr(google_places, "is_available", lambda: True)

@@ -52,7 +52,7 @@ from tests.test_agent import model,answer,tools,call,ask
 
 def test_empty_search_preserves_solver_diagnosis(model,monkeypatch):
     monkeypatch.setattr('app.agent.assistant._today', lambda: date(2026, 12, 13))
-    monkeypatch.setattr('app.knowledge.lookup',lambda *args: [])
+    monkeypatch.setattr('app.knowledge.lookup_checked', lambda *args: ([], None))
     model(tools(call('search_knowledge',{'query':'museum'})),
           tools(call('preview_conditions',{'start_date':'2026-12-15'})),
           answer('I could not find any reference'))

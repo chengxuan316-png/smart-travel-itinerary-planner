@@ -15,6 +15,21 @@ export default defineConfig({
       },
     },
   ],
+  // Keep the lazy SDK cacheable across changes to the map UI.
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{
+            name: 'mapbox-gl',
+            // Shared preload helpers must stay out of this lazy chunk.
+            includeDependenciesRecursively: false,
+            test: /[\\/]node_modules[\\/]mapbox-gl[\\/]dist[\\/]mapbox-gl\.js$/,
+          }],
+        },
+      },
+    },
+  },
   server: {
     // Lets the app call the backend on its own origin (VITE_API_BASE_URL=""),
     // for browsers that block a page from reaching another local port.
